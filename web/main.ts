@@ -1,0 +1,89 @@
+import { visit } from "./visit";
+import type { Consent } from "./groups";
+
+const choice = document.querySelector<HTMLElement>("#choice")!;
+const canvas = document.querySelector<HTMLInputElement>("#canvas")!;
+const agree = document.querySelector<HTMLButtonElement>("#agree")!;
+const decline = document.querySelector<HTMLButtonElement>("#decline")!;
+const entry = document.querySelector<HTMLFormElement>("#entry")!;
+const code = document.querySelector<HTMLInputElement>("#code")!;
+const submit = document.querySelector<HTMLButtonElement>("#submit")!;
+const status = document.querySelector<HTMLElement>("#status")!;
+const result = document.querySelector<HTMLElement>("#result")!;
+const heading = result.querySelector("h2")!;
+const message = document.querySelector<HTMLElement>("#message")!;
+const receipt = document.querySelector<HTMLOutputElement>("#receipt")!;
+let consent: Consent | undefined;
+let pending: AbortController | undefined;
+
+function clearVisit() {
+  pending?.abort();
+  pending = undefined;
+  consent = undefined;
+  canvas.checked = false;
+  code.value = "";
+  status.textContent = "";
+  receipt.value = "";
+  receipt.hidden = true;
+}
+
+function finish(title: string, explanation: string) {
+  clearVisit();
+  entry.hidden = choice.hidden = true;
+  result.hidden = false;
+  heading.textContent = title;
+  message.textContent = explanation;
+  heading.focus();
+}
+
+function start() {
+  clearVisit();
+  entry.hidden = result.hidden = true;
+  choice.hidden = false;
+  canvas.disabled = agree.disabled = decline.disabled = submit.disabled = code.disabled = false;
+  message.removeAttribute("role");
+}
+
+agree.addEventListener("click", () => {
+  if (choice.hidden) return;
+  consent = { revision: "study-v1", accepted: true, canvas: canvas.checked };
+  choice.hidden = true;
+  canvas.disabled = true;
+  entry.hidden = false;
+  code.focus();
+});
+
+decline.addEventListener("click", () => {
+  finish("Visit declined", "No study measurements were taken. You can close this page.");
+});
+
+document.querySelector("#cancel")!.addEventListener("click", () => {
+  finish("Visit cancelled", pending
+    ? "The visit may already have arrived. Ask your operator to check and withdraw it."
+    : "No study measurements were taken. You can close this page.");
+});
+
+entry.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!consent || pending) return;
+  const controller = pending = new AbortController();
+  const ticket = code.value;
+  code.value = "";
+  submit.disabled = code.disabled = true;
+  status.textContent = "Checking your browser and submitting this visit…";
+  try {
+    const response = await visit(ticket, consent, controller.signal);
+    if (controller.signal.aborted) return;
+    finish("Visit received", "Show this receipt to your study operator. Keep it in case you want to withdraw.");
+    receipt.hidden = false;
+    receipt.value = response.receipt;
+  } catch {
+    if (controller.signal.aborted) return;
+    message.setAttribute("role", "alert");
+    finish("Visit not confirmed", "Ask your study operator to check whether your visit arrived.");
+  }
+});
+
+window.addEventListener("pagehide", clearVisit);
+window.addEventListener("pageshow", event => { if (event.persisted) start(); });
+start();

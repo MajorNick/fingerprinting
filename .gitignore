@@ -44,3 +44,8 @@ artifacts/
 model*.json
 weights*.json
 *.pkl
+
+# Participant assets and test output
+dist/
+playwright-report/
+test-results/

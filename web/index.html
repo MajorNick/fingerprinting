@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Browser study · Fieldbook</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="./visit.css">
+    <script type="module" src="./main.ts"></script>
+  </head>
+  <body>
+    <header class="masthead">
+      <div class="brand">
+        <svg viewBox="0 0 42 42" width="40" height="40" fill="none" aria-hidden="true">
+          <path d="M5 14 27 4l9 21-21 12Z" fill="#e7b35d" stroke="#163e35" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M8 9 31 5l4 26-23 5Z" fill="#fffef9" stroke="#163e35" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M14 5c7 .8 16 1.8 23 3l-4 28c-7-1.1-16-2.5-23-3.1Z" fill="#126553" stroke="#163e35" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M19 13c3.5.3 8.1 1 12 1.8M18.4 17.6l9.3 1.4" stroke="#fffef9" stroke-width="1.7" stroke-linecap="round"/>
+        </svg>
+        Fieldbook
+      </div>
+      <span class="mode">Local rehearsal</span>
+    </header>
+    <main>
+      <section class="intro" aria-labelledby="title">
+        <p class="eyebrow">Browser study</p>
+        <h1 id="title">Can we recognize <em>your browser?</em></h1>
+        <p class="lead">We test whether this site can link visits across private sessions and network changes.</p>
+        <div class="notes">
+          <details>
+            <summary>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="2.5"/>
+                <path d="M3 9h18M7 6.5h.1M10 6.5h.1"/>
+              </svg>
+              What we compare
+            </summary>
+            <p>We compare your platform and browser vendor, screen size and color depth, touch capacity and processor count, languages and time zone. If you choose the drawing, we also compare how it looks.</p>
+            <p>Only comparison codes and availability results leave the page for these checks. They can link visits. The session cookie uses the same value for everyone. It can’t prove private browsing, and this local test can’t verify a network change.</p>
+          </details>
+          <details>
+            <summary>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="4.5" y="10" width="15" height="11" rx="2.5"/>
+                <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>
+              </svg>
+              Privacy and retention
+            </summary>
+            <p>The local host sees ordinary page requests, even if you decline. When you submit, the operator receives your one-use code, choices, comparison results and cookie check.</p>
+            <p>Rehearsal records are temporary. The study limits intake storage to 48 hours and removes individual records by day 45 or earlier on withdrawal. A named operator must provide contact and deletion details before a real study.</p>
+          </details>
+        </div>
+      </section>
+
+      <section class="card" aria-label="Study visit">
+        <div id="choice">
+          <h2>Your choice</h2>
+          <p>The local study operator receives codes for browser, screen, hardware and regional settings. A temporary cookie helps check for a new session.</p>
+          <label class="option">
+            <input id="canvas" type="checkbox" autocomplete="off" disabled>
+            <span>
+              <span class="option-title">Include a canvas drawing <small>Optional</small></span>
+              <span class="option-description">Compare how your browser draws a circle. The image stays on this device.</span>
+            </span>
+          </label>
+          <div class="actions">
+            <button id="agree" type="button" disabled>
+              I agree and continue
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+            </button>
+            <button id="decline" type="button" class="secondary" disabled>Decline</button>
+          </div>
+          <p class="hint">Checks begin only when you submit your code.</p>
+          <noscript>JavaScript is unavailable. No study measurements can be made. Please tell your operator.</noscript>
+        </div>
+
+        <form hidden id="entry" autocomplete="off" method="post">
+          <h2 tabindex="-1">Enter your code</h2>
+          <p>Use the code your study operator gave you for this visit. Submitting starts the checks you agreed to.</p>
+          <label for="code">One-use code</label>
+          <input id="code" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
+                 required pattern="[a-f0-9]{32}" aria-describedby="format" placeholder="Paste your code">
+          <p id="format" class="hint">Use 32 characters with digits and lowercase a–f.</p>
+          <div class="actions">
+            <button id="submit" type="submit">Submit visit</button>
+            <button id="cancel" type="button" class="secondary">Cancel</button>
+          </div>
+          <p class="hint" role="status" id="status"></p>
+        </form>
+
+        <div id="result" hidden>
+          <h2 tabindex="-1"></h2>
+          <p id="message"></p>
+          <output id="receipt" aria-label="Visit receipt" hidden></output>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M5 17a9 9 0 1 1 4 3L3 21Z"/>
+        <path d="M8 10h8m-8 4h5"/>
+      </svg>
+      <p>To withdraw, ask your study operator. Show your receipt if you have one.</p>
+    </footer>
+  </body>
+</html>
