@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Visit dashboard · Fieldbook</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/console.css">
+    <script type="module" src="/console.js"></script>
+  </head>
+  <body>
+    <svg width="0" height="0" aria-hidden="true" class="symbols">
+      <symbol id="sync-icon" viewBox="0 0 24 24">
+        <path d="M3 11a9 9 0 0 1 15-6l3 3m0-6v6h-6M21 13a9 9 0 0 1-15 6l-3-3m0 6v-6h6"/>
+      </symbol>
+      <symbol id="phone" viewBox="0 0 24 24">
+        <rect x="5.5" y="2" width="13" height="20" rx="2.7"/>
+        <path d="M10 5h4m-3 14h2"/>
+      </symbol>
+      <symbol id="desktop" viewBox="0 0 24 24">
+        <rect x="2" y="3" width="20" height="14" rx="2"/>
+        <path d="M12 17v4m-5 0h10"/>
+      </symbol>
+      <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    </svg>
+    <a class="skip" href="#slot-title">Skip to selected visit</a>
+    <header class="masthead">
+      <div class="brand">
+        <svg viewBox="0 0 42 42" width="40" height="40" fill="none" aria-hidden="true">
+          <path d="M5 14 27 4l9 21-21 12Z" fill="#e7b35d" stroke="#163e35" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M8 9 31 5l4 26-23 5Z" fill="#fffef9" stroke="#163e35" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M14 5c7 .8 16 1.8 23 3l-4 28c-7-1.1-16-2.5-23-3.1Z" fill="#126553" stroke="#163e35" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M19 13c3.5.3 8.1 1 12 1.8M18.4 17.6l9.3 1.4" stroke="#fffef9" stroke-width="1.7" stroke-linecap="round"/>
+        </svg>
+        Fieldbook
+      </div>
+      <span class="operator">Operator console</span>
+      <span class="mode">Local rehearsal</span>
+      <button class="sync wide" disabled>
+        <svg aria-hidden="true"><use href="#sync-icon"/></svg>Sync visits
+      </button>
+    </header>
+
+    <main>
+      <div class="overview">
+        <div class="title">
+          <p class="eyebrow">Browser study</p>
+          <h1>Visit dashboard</h1>
+        </div>
+        <dl class="totals">
+          <div><dt>Planned</dt><dd aria-label="Planned visits" data-count="planned">–</dd></div>
+          <div><dt>Pending</dt><dd aria-label="Pending visits" data-count="pending">–</dd></div>
+          <div><dt>To review</dt><dd aria-label="Visits to review" data-count="received">–</dd></div>
+          <div><dt>Checked</dt><dd aria-label="Checked visits" data-count="checked">–</dd></div>
+        </dl>
+        <button id="summary-open" class="quiet" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 4v16h17M9 15v-4m5 4V5m5 10V8"/>
+          </svg>All counts
+        </button>
+      </div>
+      <noscript>Enable JavaScript to use the local operator console.</noscript>
+      <p id="alert" role="alert"></p>
+      <p id="notice" role="status"></p>
+      <p id="lost" hidden>Intake expired before sync. See All counts for the number lost.</p>
+      <div id="workspace" hidden>
+        <div class="narrow toolbar">
+          <button id="toggle-roster">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5"/></svg>
+            <span>Device roster</span>
+          </button>
+          <button class="sync">
+            <svg aria-hidden="true"><use href="#sync-icon"/></svg>Sync visits
+          </button>
+        </div>
+
+        <section id="roster" aria-labelledby="roster-heading" class="panel">
+          <div class="roster-top">
+            <div class="row">
+              <h2 id="roster-heading">Device roster</h2>
+              <span id="result-count" role="status"></span>
+              <button id="filter-toggle" class="quiet" aria-expanded="false" aria-controls="filters">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>
+                </svg><span>Filters</span>
+              </button>
+            </div>
+            <label class="search">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+              <input id="search" type="search" autocomplete="off" spellcheck="false" aria-label="Search roster"
+                     autocapitalize="none" autocorrect="off" placeholder="Slot, browser or receipt">
+            </label>
+            <div id="filters" hidden>
+              <label>Browser<select id="browser"><option value="">All browsers</option></select></label>
+              <label>Role<select id="role">
+                <option value="">All roles</option>
+                <option value="normal">Normal anchor</option>
+                <option value="private">Private anchor</option>
+                <option value="unseen">Unseen device</option>
+              </select></label>
+              <label>Progress<select id="progress">
+                <option value="">All visits</option>
+                <option value="pending">Pending</option>
+                <option value="received">To review</option>
+                <option value="checked">Checked</option>
+                <option value="unusable">Exceptions</option>
+                <option value="withdrawn">Withdrawn</option>
+              </select></label>
+              <button class="quiet" id="reset">Clear filters</button>
+            </div>
+          </div>
+          <ul id="slots" aria-label="Matching slots"></ul>
+          <p id="empty" hidden>No matching slots. Try a different search or clear your filters.</p>
+        </section>
+
+        <section id="detail" class="panel" aria-labelledby="slot-title">
+          <div class="identity row">
+            <span class="device-icon"><svg aria-hidden="true"><use id="device-icon" href="#phone"/></svg></span>
+            <div>
+              <h2 id="slot-title" tabindex="-1"></h2>
+              <p id="slot-role"></p>
+            </div>
+            <button class="quiet danger" id="withdraw-open">Withdraw slot</button>
+          </div>
+          <ol id="timeline" aria-label="Visit order"></ol>
+          <div id="visit">
+            <div class="row">
+              <h3 id="visit-title" tabindex="-1"></h3>
+              <span id="status" class="badge"></span>
+            </div>
+            <p id="instruction"></p>
+            <div id="pending" hidden>
+              <div id="ticket" hidden>
+                <output aria-label="One-use code"></output>
+                <button id="copy">Copy code</button>
+                <button id="hide" class="quiet">Hide code</button>
+                <p id="copy-status" role="status"></p>
+              </div>
+              <div class="actions">
+                <button id="reveal" class="primary">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M3 5h18v5a2 2 0 1 0 0 4v5H3v-5a2 2 0 1 0 0-4Zm12 0v2m0 4v2m0 4v2"/>
+                  </svg>Reveal code
+                </button>
+                <a class="button" id="participant" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">
+                  Open participant page
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M9 5H4v15h15v-5m-8-2L20 4m-7 0h7v7"/>
+                  </svg>
+                </a>
+              </div>
+            </div>
+            <label class="receipt" hidden>Participant receipt<output aria-label="Participant receipt" id="receipt"></output></label>
+            <div id="review" hidden>
+              <p id="marker"></p>
+              <button id="resolve" hidden></button>
+              <form id="checklist" autocomplete="off">
+                <fieldset>
+                  <legend>Independent checks</legend>
+                  <div id="checks"></div>
+                </fieldset>
+                <button id="save" class="primary" disabled>Save checklist</button>
+                <p class="hint">This decision is final. If a check fails, record an exception.</p>
+              </form>
+            </div>
+            <div id="outcome" hidden>
+              <ul id="saved-checks"></ul>
+              <button id="next"></button>
+            </div>
+            <details id="exception">
+              <summary>Record an exception<svg aria-hidden="true"><use href="#chevron"/></svg></summary>
+              <form autocomplete="off">
+                <p>Close this visit if it didn’t happen or you cannot verify it. This ends the attempt and retires its code.</p>
+                <label>Reason<select id="reason" required></select></label>
+                <button id="mark" disabled>Save exception</button>
+              </form>
+            </details>
+          </div>
+          <div id="guidance">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/>
+            </svg>
+            <p id="window"></p>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <dialog id="summary" aria-labelledby="summary-title">
+      <h2 id="summary-title">Visit counts</h2>
+      <p>All scheduled visits in this rehearsal. Sync visits to include new receipts.</p>
+      <dl id="counts"></dl>
+      <p class="hint">Attempts include received visits and attempted exceptions. Checked means the local checklist is complete. No field results are approved here.</p>
+      <button id="summary-close">Close summary</button>
+    </dialog>
+    <dialog id="withdraw" aria-labelledby="withdraw-title" aria-describedby="withdraw-message">
+      <h2 id="withdraw-title"></h2>
+      <p id="withdraw-message"></p>
+      <div class="actions">
+        <button id="cancel" autofocus>Cancel</button>
+        <button id="confirm">Confirm withdrawal</button>
+      </div>
+    </dialog>
+  </body>
+</html>

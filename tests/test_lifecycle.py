@@ -192,6 +192,18 @@ class OperatorTests(unittest.TestCase):
         self.assertEqual(state["counts"]["attempted"], 1)
         self.assertEqual(state["counts"]["unusable"], 3)
 
+    def test_mark_rechecks_expected_receipt_after_sync(self):
+        receipt = self.submit("P01-0")
+        with self.assertRaises(StudyError):
+            self.study.mark("P01-0", "interrupted", expected_receipt=None)
+        self.assertEqual(visit(self.study.snapshot())["receipt"], receipt)
+        with self.assertRaises(StudyError):
+            self.study.mark("P01-0", "wrong_mode", expected_receipt="0" * 32)
+        state = self.study.mark("P01-0", "wrong_mode", expected_receipt=receipt)
+        self.assertEqual(visit(state)["status"], "deviation")
+        state = self.study.mark("P01-1", "declined", expected_receipt=None)
+        self.assertEqual(visit(state, 1, 1)["status"], "declined")
+
     def test_receipt_never_establishes_identity_or_newness(self):
         receipt = self.submit("P09-0")
         with self.assertRaises(StudyError):

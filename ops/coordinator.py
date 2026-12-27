@@ -19,6 +19,7 @@ NON_ATTEMPTS = ("pending", "no_show", "declined", "expired", "withdrawn")
 UNVERIFIED = ("unverified", "interrupted")
 DEVIATIONS = ("device_mismatch", "profile_mismatch", "wrong_mode", "open_context", "not_new", "deviation")
 ACCEPTED = ("checked", "valid", "collection_failed")
+_UNSET = object()
 
 
 def operation(fn):
@@ -238,10 +239,12 @@ class Coordinator:
         return self.snapshot()
 
     @operation
-    def mark(self, visit_id, reason):
+    def mark(self, visit_id, reason, *, expected_receipt=_UNSET):
         self.sync()
         row = self._rows()[visit_id]
         require(row["status"] in ("received", "pending"))
+        # A pending exception must not supersede a visit that just arrived.
+        require(expected_receipt is _UNSET or row["receipt"] == expected_receipt)
         require(reason in (*UNVERIFIED, *DEVIATIONS, "no_show", "declined"))
         if reason in ("no_show", "declined"):
             require(row["status"] == "pending")

@@ -1,0 +1,25 @@
+#!/bin/sh
+# Start a disposable local rehearsal. No package installs or hosted services.
+set -eu
+cd "$(dirname "$0")"
+
+has_node() {
+    node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 24 ? 0 : 1)' 2>/dev/null
+}
+
+if ! has_node; then
+    PATH="$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin:$PATH"
+    export PATH
+fi
+if ! has_node || ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 12))'; then
+    echo 'Fieldbook requires Node 24+ and Python 3.12+.' >&2
+    exit 1
+fi
+if [ ! -f node_modules/vite/bin/vite.js ] || [ ! -d node_modules/miniflare ]; then
+    echo 'Install the locked dependencies once with npm ci before starting Fieldbook.' >&2
+    exit 1
+fi
+
+export WRANGLER_SEND_METRICS=false WRANGLER_SEND_ERROR_REPORTS=false CLOUDFLARE_CF_FETCH_ENABLED=false
+node node_modules/vite/bin/vite.js build web --outDir ../dist --emptyOutDir --logLevel error
+exec python3 -m ops.dashboard
