@@ -1,8 +1,20 @@
 # Private browser recognition before login
 
-**Research and implementation plan · 27 December 2026**
+## Start here
 
-**Run a 60-device pilot before funding a live service.** The open question is whether the system can choose the **right** previous browser more than 90% of the time in each private-return condition while linking fewer than 0.1% of new browsers to anyone in the pool. A stable identifier shared by two phones can give the wrong answer on every return from one of them.
+**On this machine**, run `./start-study` from the project folder. Open the printed **Operator** link and use the **Participant** link in a separate clean test profile on the same computer. Keep both links private. Try the [two short walkthroughs](docs/study/pilot.md) or follow the [local rehearsal guide](docs/study/local-rehearsal.md).
+
+The rehearsal holds one-use codes, consented test observations, receipts and operator checks in temporary local storage. It uploads nothing and makes no recognition decisions. A receipt confirms delivery. An operator must independently verify the physical device, browser profile, native mode and private-session teardown. Loopback cannot verify a change of public address.
+
+**To erase**, use **Withdraw slot** for one slot or press **Ctrl+C** in the terminal to stop both pages and clear the temporary stores. Close test profiles and clear copied codes. After a hard kill, follow the [crash procedure](docs/study/local-rehearsal.md#limits). If an open-file checker such as `lsof` is missing or ownership is uncertain, leave unverified folders untouched and seek operator help.
+
+**For a separate offline check**, run `python3 -m study.cli rehearse --config configs/pilot.json`. It needs no account, uses only fabricated observations and prints exploratory counts. An [authorized field pilot](docs/study/labels.md) needs a separate private wave and independent labels. No real accuracy has been measured.
+
+**Fresh checkout** requires Linux with tmpfs at `/dev/shm`, Python 3.12+, Node 24 with npm, and Chromium for browser checks. Run `npm ci` once, then `./start-study`. With npm 12 the optional esbuild or workerd scripts may be blocked. On this Linux x64 host the platform binaries supported a clean install, build, tests, local Worker and dry run. Keep global script policy intact.
+
+## Study question
+
+Can the system choose the **right** previous browser more than 90% of the time in each private-return condition while linking fewer than 0.1% of new browsers to anyone in the pool? A stable identifier shared by two phones can give the wrong answer on every return from one of them.
 
 [Four-page brief](output/pdf/private-browser-study.pdf) · [Evidence review](docs/research/2026-12-27-evidence.md) · [Approved design](docs/superpowers/specs/2026-12-27-browser-recognition-design.md) · [Engineering plan](docs/superpowers/plans/2026-12-27-browser-recognition.md)
 
@@ -12,16 +24,11 @@ In a check of one million rows from the [public Firefox study](https://fingerpri
 
 The [aggregate table](docs/research/collision-counts.csv) and [reproduction notes](docs/research/reproduction.md) cover all four sizes, operating-system subsets and the statistical calculations. Only aggregate counts are included. The field materials are blank. There has been no deployment, trial use or live-device study.
 
-## How to run the study
-
-1. **Rehearse locally.** Follow tasks 1–6 of the [plan](docs/superpowers/plans/2026-12-27-browser-recognition.md). Test decisions, consent, separation of answers from measurements, withdrawal and deletion before collecting any participant data.
-2. **Check the setup.** Follow the [operator sheet](docs/research/field-protocol.md) with a copy of the [60-slot pilot roster](docs/research/pilot-roster.csv) on controlled storage. There are 40 enrollments, 80 returns and 20 never-enrolled visits. This is a rehearsal. Keep deliberately chosen lookalikes in their own panel.
-3. **Compare offline.** Give exact and interpretable weighted matching the same visits. Use separate fitting, tuning and blind cohorts. Fill one [80-row exploration grid](docs/research/study-grid.csv) per method and population. Each size and time has four return conditions and a separate new-browser check. Mark infeasible tests unmeasured.
-4. **Confirm one decision.** Lock the method, pool size, elapsed time, participants, attempts and sample sizes before evaluating blind results. Use the [qualification workbook](outputs/browser-study-20261227/qualification.xlsx) for the balanced five-group population. Keep service disabled unless all requirements pass and a shadow study is separately approved.
+The [operator sheet](docs/research/field-protocol.md) and [60-slot roster](docs/research/pilot-roster.csv) describe the proposed pilot. Discovery would need independent fitting, tuning and blind cohorts. Record each method and population on a separate [exploration grid](docs/research/study-grid.csv). Keep untested points unmeasured and serving disabled.
 
 ## Using the workbook
 
-Make a fresh copy for **one** prespecified pool size, time and locked method. Its five one-sided tests use a 1% error budget each. Claims across several sizes, times or separate platforms need their own adjustment. The workbook cannot verify independence or how a visit was collected.
+Make a fresh copy of the [qualification workbook](outputs/browser-study-20261227/qualification.xlsx) for **one** prespecified pool size, time and locked method. Its five one-sided tests use a 1% error budget each. Claims across several sizes, times or separate platforms need their own adjustment. The workbook cannot verify independence or how a visit was collected.
 
 - On **Decision**, set the pool and interval. Set **Verified?** to Yes only after checking consent, independent device and household labels, equal planned and eligible counts across groups within each condition, timing, private context, network evidence and sealed predictions against the field protocol.
 - On **Counts**, fill the yellow cells for each platform. Enter explicit zeros. Eligible includes verified collection failures. Unknown is calculated as eligible less correct and wrong. A wrong return is a link to another browser. Any link on a never-enrolled visit is wrong.

@@ -309,7 +309,9 @@ async function perform(action, data = {}) {
     if (action === "sync") $("#notice").textContent = "Visits synced. " + state.counts.received + " awaiting review.";
   } catch {
     if (controller.signal.aborted) return;
-    $("#alert").textContent = "Action not confirmed. Check the local server, then sync visits and review the selection.";
+    $("#alert").textContent = action === "state"
+      ? "Could not load visits. Check the local server, then reload this page to resume the same rehearsal."
+      : "Action not confirmed. Check the local server, then sync visits and review the selection.";
     $("#alert").scrollIntoView({ block: "nearest" });
     return;
   } finally {

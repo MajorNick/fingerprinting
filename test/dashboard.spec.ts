@@ -152,6 +152,23 @@ test("reload and Back clear codes and do not change the study", async ({ page, s
     .toEqual([0, 0, ""]);
 });
 
+test("a phone offers reload after the initial state fails and resumes the same rehearsal", async ({ page, study }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route(study.operator + "/api/state", route => route.abort(), { times: 1 });
+  await page.goto(study.operator);
+  const alert = page.getByRole("alert");
+  await expect(alert).toBeInViewport();
+  await expect(alert).toContainText(/reload/i);
+  await page.reload();
+  await expect(button(page, "Reveal code")).toBeInViewport();
+  await expect(page.getByLabel("Pending visits")).toHaveText("140");
+  await page.route(study.operator + "/api/sync", route => route.abort(), { times: 1 });
+  await button(page, "Sync visits").click();
+  await expect(alert).toContainText(/sync visits/i);
+  await button(page, "Sync visits").click();
+  await expect(page.getByText(/visits synced/i)).toBeVisible();
+});
+
 test("narrow roster filters, unseen checks and withdrawal stay usable by keyboard", async ({ page, study }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(study.operator);

@@ -1,0 +1,5 @@
+{
+  "checkpoint": "5-30 min",
+  "slots_per_platform": {"normal": 4, "private": 4, "unseen": 4},
+  "planned": {"slots": 60, "anchors": 40, "returns": 80, "U": 20, "visits": 140}
+}
