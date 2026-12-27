@@ -1,0 +1,8 @@
+case,step,mode,native,prior_closed,elapsed_s,marker,address,operator,environment,display,hardware,region,drawing,environment_pair,display_pair,hardware_pair,region_pair,drawing_pair
+B29,start,private,yes,na,,fresh,,,available,available,available,available,available,,,,,
+B29,r1,private,yes,yes,315,fresh,same,same,available,available,available,available,available,same,same,same,same,same
+B29,r2,private,yes,yes,379,fresh,same,same,available,available,available,available,available,same,same,same,same,same
+B05,start,private,yes,na,,fresh,,,available,available,available,available,available,,,,,
+B05,r1,private,yes,yes,315,fresh,same,same,available,available,available,available,available,same,same,same,same,diff
+B05,r2,private,yes,yes,361,fresh,same,same,available,available,available,available,available,same,same,same,same,diff
+B13,start,normal,yes,na,,fresh,,,available,available,available,available,available,,,,,

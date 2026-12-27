@@ -1,0 +1,316 @@
+"""Offline report checks, using only the frozen plan and synthetic observations."""
+
+import csv
+from html.parser import HTMLParser
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+PILOT = Path("docs/study/cloud-pilot")
+SESSION = "case,device,os,browser,ended,cleared,note"
+VISIT = ("case,step,mode,native,prior_closed,elapsed_s,marker,address,operator,"
+         "environment,display,hardware,region,drawing,environment_pair,display_pair,"
+         "hardware_pair,region_pair,drawing_pair")
+
+
+def visit(case, step="start", seconds="", **values):
+    start = step == "start"
+    fields = dict.fromkeys(VISIT.split(","), "available")
+    fields.update(case=case, step=step, mode="private", native="yes",
+                  prior_closed="na" if start else "yes", elapsed_s=seconds,
+                  marker="fresh", address="" if start else "same", operator="" if start else "same")
+    for key in fields:
+        if key.endswith("_pair"):
+            fields[key] = "" if start else "same"
+    fields.update(values)
+    return list(fields.values())
+
+
+def session(case, **values):
+    fields = dict(case=case, device="Phone", os="iOS 18", browser="Safari",
+                  ended="yes", cleared="yes", note="")
+    fields.update(values)
+    return list(fields.values())
+
+
+class Report(HTMLParser):
+    """Read visible table cells and expandable case summaries from the result."""
+
+    def __init__(self, source):
+        super().__init__()
+        self.tables = {}
+        self.summaries = []
+        self.external = []
+        self.links = set()
+        self.targets = set()
+        self.totals = {}
+        self.progress = []
+        self.regions = {}
+        self.feed(source)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        if attributes.get("role") == "region":
+            self.regions[attributes.get("aria-label")] = attributes
+        if tag == "progress":
+            bar = dict(attrs)
+            self.progress.append((int(bar["value"]), int(bar["max"])))
+        for key, value in attrs:
+            if key in {"src", "href", "action"} and not value.startswith("#"):
+                self.external.append(value)
+            if key == "href" and value.startswith("#"):
+                self.links.add(value[1:])
+            if key == "id":
+                self.targets.add(value)
+        if tag == "table":
+            self.rows = []
+        if tag == "tr":
+            self.row = []
+        if tag in {"th", "td", "caption", "summary", "dt", "dd"}:
+            self.parts = []
+
+    def handle_data(self, data):
+        if hasattr(self, "parts"):
+            self.parts.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == "tr":
+            self.rows.append(self.row)
+        if tag in {"th", "td", "caption", "summary", "dt", "dd"}:
+            value = " ".join("".join(self.parts).split())
+            if tag == "summary":
+                self.summaries.append(value)
+            elif tag == "dt":
+                self.metric = value
+            elif tag == "dd":
+                self.totals[self.metric] = value
+            elif tag == "caption":
+                self.tables[value] = self.rows
+            else:
+                self.row.append(value)
+            del self.parts
+
+
+class CloudReportTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.data = self.root / PILOT
+        self.data.mkdir(parents=True)
+        self.output = self.root / "output/fieldbook/lab/cloud-pilot.html"
+        shutil.copyfile(ROOT / PILOT / "schedule.csv", self.data / "schedule.csv")
+
+    def run_cli(self, visits=(), sessions=()):
+        for name, header, rows in (("visits", VISIT, visits), ("sessions", SESSION, sessions)):
+            with (self.data / f"{name}.csv").open("w", newline="", encoding="utf-8") as file:
+                writer = csv.writer(file)
+                writer.writerow(header.split(","))
+                writer.writerows(rows)
+        return subprocess.run([sys.executable, "-B", "-m", "ops.cloud_report"],
+                              env={**os.environ, "PYTHONPATH": str(ROOT)}, cwd=self.root,
+                              text=True, capture_output=True, check=False)
+
+    def render(self, *args):
+        result = self.run_cli(*args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return Report(self.output.read_text(encoding="utf-8"))
+
+    def test_empty_logs_do_not_turn_planned_visits_into_results(self):
+        page = self.render()
+        self.assertEqual(page.external, [])
+        rows = page.tables["Platform progress"]
+        self.assertEqual(len(rows), 7)
+        self.assertEqual(rows[1], ["iOS Safari", "0 / 12", "0", "0 / 28", "0"])
+        self.assertEqual(rows[-1], ["Total", "0 / 60", "0", "0 / 140", "0"])
+
+    def test_pending_and_incomplete_bookings_have_separate_counts(self):
+        page = self.render([visit("B01", mode="normal"), visit("B05"), visit("B09")],
+                           [session("B05"), session("B09")])
+        self.assertEqual(page.tables["Platform progress"][1],
+                         ["iOS Safari", "2 / 12", "1", "3 / 28", "1"])
+        self.assertEqual(page.tables["Platform progress"][-1],
+                         ["Total", "2 / 60", "1", "3 / 140", "1"])
+        self.assertEqual(page.totals, {"Bookings closed": "2 / 60", "Visits logged": "3 / 140",
+                                       "Provisional visits": "1", "Markers present": "0"})
+        self.assertEqual(page.progress[:2], [(2, 12), (3, 28)])
+        self.assertEqual(page.progress[-2:], [(2, 60), (3, 140)])
+
+    def test_returns_use_the_start_clock_and_include_both_endpoints(self):
+        page = self.render([
+            visit("B01", mode="normal"), visit("B01", "r1", 300), visit("B01", "r2", 1800),
+            visit("B05"), visit("B05", "r1", 299, native="unverified", marker="present"),
+            visit("B05", "r2", 1801, prior_closed="unverified", marker="unverified"),
+            visit("B09", marker="present"),
+        ])
+        self.assertIn("Visit checks", page.tables)
+        self.assertEqual(page.tables["Visit checks"][1:], [
+            ["Normal start", "1 / 20", "1", "—", "—", "1", "0", "0"],
+            ["Private start", "1 / 20", "1", "—", "—", "1", "0", "0"],
+            ["Standalone", "1 / 20", "1", "—", "—", "0", "1", "0"],
+            ["First return", "2 / 40", "1", "2", "1", "1", "1", "0"],
+            ["Second return", "2 / 40", "2", "1", "1", "1", "0", "1"],
+        ])
+
+    def test_address_comparison_preserves_order_and_unverified_rows(self):
+        page = self.render([
+            visit("B01", mode="normal"), visit("B01", "r1", 400), visit("B01", "r2", 700),
+            visit("B02", mode="normal"), visit("B02", "r1", 401, address="diff"),
+            visit("B02", "r2", 800, address="unverified", operator="unverified"),
+            visit("B05"), visit("B05", "r1", 340, address="diff", operator="diff"),
+        ])
+        self.assertIn("Address coverage", page.tables)
+        self.assertEqual(page.tables["Address coverage"][1:], [
+            ["First · same", "2 / 20", "1", "1", "0"],
+            ["First · changed", "1 / 20", "0", "1", "0"],
+            ["Second · same", "1 / 20", "0", "0", "1"],
+            ["Second · changed", "1 / 20", "1", "0", "0"],
+        ])
+        self.assertEqual(page.tables["Network operator"][1:], [
+            ["First return", "2", "1", "0"], ["Second return", "1", "0", "1"],
+        ])
+
+    def test_missing_groups_stay_in_the_return_denominator(self):
+        page = self.render([
+            visit("B01", mode="normal", drawing="skipped"),
+            visit("B01", "r1", 300, drawing_pair="unpaired", address="diff"),
+            visit("B01", "r2", 602, drawing="timeout", drawing_pair="unpaired"),
+            visit("B02", mode="normal"),
+            visit("B02", "r1", 360, drawing_pair="diff", address="diff"),
+            visit("B05"), visit("B05", "r1", 501, address="unverified"),
+            visit("B09", drawing="blocked"),
+        ])
+        self.assertIn("Group readings", page.tables.keys())
+        self.assertEqual(page.tables["Group readings"][-1],
+                         ["Drawing", "5 / 8", "3", "1 blocked, 1 skipped, 1 timeout"])
+        self.assertEqual(page.tables["First return"][-1], ["Drawing", "1", "1", "1"])
+        self.assertEqual(page.tables["Second return"][-1], ["Drawing", "0", "0", "1"])
+        self.assertEqual(page.tables["Returns by start and observed address"][1:], [
+            ["First", "Normal", "Changed", "2", *["2 · 0 · 0"] * 4, "0 · 1 · 1"],
+            ["First", "Private", "Unverified", "1", *["1 · 0 · 0"] * 5],
+            ["Second", "Normal", "Same", "1", *["1 · 0 · 0"] * 4, "0 · 0 · 1"],
+        ])
+
+    def test_repeatability_keeps_all_returns_and_counts_each_unpaired_return_once(self):
+        page = self.render([
+            visit("B01", mode="normal"), visit("B01", "r1", 299, marker="present"),
+            visit("B01", "r2", 840, drawing="skipped", drawing_pair="unpaired"),
+            visit("B02", mode="normal"),
+            visit("B02", "r1", 300, address="unverified", hardware="blocked", region="timeout",
+                  hardware_pair="unpaired", region_pair="unpaired"),
+            visit("B05"), visit("B05", "r1", 441, drawing_pair="diff"),
+            visit("B05", "r2", 1200, environment_pair="diff", address="diff"),
+            visit("B06"), visit("B06", "r1", 375), visit("B06", "r2", 951),
+            visit("B09", drawing="skipped"),
+        ], [session("B01"), session("B02"), session("B09")])
+        self.assertIn("Repeatability by start and return", page.tables.keys())
+        self.assertEqual(page.tables["Repeatability by start and return"][1:], [
+            ["Normal · first", "2", "1 (50%)", "1 (50%)", "1 (50%)"],
+            ["Normal · second", "1", "1 (100%)", "0 (0%)", "1 (100%)"],
+            ["Private · first", "2", "2 (100%)", "1 (50%)", "0 (0%)"],
+            ["Private · second", "2", "1 (50%)", "1 (50%)", "0 (0%)"],
+            ["All returns", "7", "5 (71.4%)", "3 (42.9%)", "2 (28.6%)"],
+        ])
+
+    def test_starts_alone_have_no_repeatability_percentages(self):
+        page = self.render([visit("B01", mode="normal"), visit("B05"), visit("B09")])
+        self.assertIn("Repeatability by start and return", page.tables.keys())
+        rows = page.tables["Repeatability by start and return"][1:]
+        self.assertEqual(len(rows), 5)
+        for row in rows:
+            self.assertEqual(row[1:], ["0", "—", "—", "—"])
+
+    def test_review_list_locates_multiple_return_issues_without_counting_blank_visits(self):
+        page = self.render([
+            visit("B01", mode="normal"),
+            visit("B01", "r1", 298, marker="present", prior_closed="unverified"),
+            visit("B01", "r2", 1801, marker="unverified", native="unverified"),
+            visit("B05", native="unverified"),
+        ])
+        self.assertIn("Checks to review", page.tables.keys())
+        self.assertEqual(page.tables["Checks to review"][1:], [
+            ["Marker present", "1", "B01 · first"],
+            ["Marker unverified", "1", "B01 · second"],
+            ["Native mode unverified", "2", "B01 · second, B05 · start"],
+            ["Closure unverified", "1", "B01 · first"],
+            ["Early return", "1", "B01 · first"],
+            ["Late return", "1", "B01 · second"],
+        ])
+
+    def test_expandable_case_keeps_a_missing_return_blank_and_shows_actual_device(self):
+        page = self.render([
+            visit("B01", mode="normal"),
+            visit("B01", "r1", 1840, marker="present", region="absent", region_pair="unpaired"),
+            visit("B09"),
+        ], [session("B01", device="Phone <test> & spare", note="withheld-note")])
+        self.assertEqual(sum(s.startswith("B") and s[1:3].isdigit() for s in page.summaries), 60)
+        summary = next(s for s in page.summaries if s.startswith("B01"))
+        self.assertIn("Phone <test> & spare", summary)
+        self.assertIn("Partial", summary)
+        self.assertIn("Provisional", next(s for s in page.summaries if s.startswith("B09")))
+        self.assertIn("Pending", next(s for s in page.summaries if s.startswith("B02")))
+        rows = page.tables["B01 visits"]
+        self.assertIn(["Gap", "—", "1840 s · outside", "—"], rows)
+        self.assertIn(["Marker", "Fresh", "Present", "—"], rows)
+        self.assertIn(["Planned address", "—", "Same", "Changed"], rows)
+        self.assertIn(["Observed address", "—", "Same", "—"], rows)
+        self.assertIn(["Region", "Available", "Absent · unpaired", "—"], rows)
+        self.assertIn(["Mode", "Private"], page.tables["B09 visits"])
+        source = self.output.read_text(encoding="utf-8")
+        self.assertNotIn("withheld-note", source)
+        self.assertNotIn("<test>", source)
+
+    def test_duplicate_or_incomplete_input_never_overwrites_a_good_snapshot(self):
+        self.render([visit("B05")])
+        saved = self.output.read_bytes()
+        for rows in ([visit("B05")] * 2,
+                     [visit("B05", drawing="private-data")],
+                     [visit("B09"), visit("B09", "r1", 350)],
+                     [visit("B01", mode="normal")[:-2]],
+                     [visit("private-data")]):
+            result = self.run_cli(rows)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn("private-data", result.stderr + result.stdout)
+            self.assertEqual(self.output.read_bytes(), saved)
+        self.assertNotEqual(self.run_cli([], [session("B05")] * 2).returncode, 0)
+        self.assertEqual(self.output.read_bytes(), saved)
+
+    def test_full_synthetic_schedule_has_no_unlogged_or_provisional_visits(self):
+        visits, sessions = [], []
+        with (self.data / "schedule.csv").open(encoding="utf-8", newline="") as file:
+            for row in csv.DictReader(file):
+                case = row["case"]
+                sessions.append(session(case))
+                if row["start"] == "standalone":
+                    visits.append(visit(case))
+                else:
+                    visits.extend([visit(case, mode=row["start"]), visit(case, "r1", 450),
+                                   visit(case, "r2", 900, marker="present")])
+        page = self.render(visits, sessions)
+        self.assertEqual(page.totals, {"Bookings closed": "60 / 60", "Visits logged": "140 / 140",
+                                       "Provisional visits": "0", "Markers present": "40"})
+        self.assertEqual(page.tables["Platform progress"][-1],
+                         ["Total", "60 / 60", "60", "140 / 140", "0"])
+        self.assertTrue(page.links)
+        self.assertFalse(page.links - page.targets)
+        self.assertFalse(page.external)
+
+    def test_wide_tables_offer_keyboard_navigation_and_link_the_scroll_hint(self):
+        page = self.render([visit("B01", mode="normal"), visit("B01", "r1", 450)])
+        self.assertIn("B01 visits", page.regions)
+        self.assertIn("Visit checks", page.regions)
+        self.assertEqual(page.tables.keys(), page.regions.keys())
+        for name, region in page.regions.items():
+            self.assertEqual(region.get("tabindex"), "0", name)
+            self.assertIn(region.get("aria-describedby"), page.targets, name)
+
+
+if __name__ == "__main__":
+    unittest.main()

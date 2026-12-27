@@ -28,3 +28,19 @@ The operator checked consent and group statuses for the specific disposable tick
 Count a single visit with five missing groups as one incomplete visit. If the start is incomplete, both return comparisons can be incomplete. A missing visit is absent from the measurements and visible against the schedule. Keep timing, marker, browser, submission and network exceptions visible independently. Use completed sessions as the denominator for operational completion only when explicitly stated. Use all scheduled cases to show coverage.
 
 Agreement on all four basic groups requires four `same` values. Agreement on all five also requires an equal drawing. Missing readings never earn agreement. Count each accepted return once within its original role and order. The first and second returns share an allocation and a reference. They are correlated. An agreement count measures repeatability only. It does not measure discrimination among enrolled browsers or the error on browsers outside the pool.
+
+## Reproduce the offline report
+
+From the repository root, use Python 3.12 or newer. The first command checks the log and prints counts. The second rebuilds the [offline report](../../../output/fieldbook/lab/cloud-pilot.html). No live session or credentials are required.
+
+```sh
+python3 -m ops.cloud_review && python3 -m ops.cloud_report
+```
+
+For machine-readable counts add `--json` to the reviewer. With `--complete` it exits 1 if any scheduled session lacks an end and cleanup record. Invalid input exits 2. A recorded interruption with an explanation still counts as an ended session. Check both the fully logged cases and missing visits before interpreting the results. A review of the saved rows cannot independently confirm hardware identity or database deletion.
+
+To exercise the checks on synthetic logs, run the following from the same folder.
+
+```sh
+python3 -m unittest tests.test_cloud_review tests.test_cloud_report tests.test_lab_pairs
+```

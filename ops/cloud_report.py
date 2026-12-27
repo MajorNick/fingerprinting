@@ -1,0 +1,557 @@
+"""Render an offline compatibility report from the de-identified cloud pilot logs."""
+
+import csv
+from collections import Counter
+from dataclasses import dataclass, field
+from html import escape
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+
+SOURCE = Path("docs/study/cloud-pilot")
+OUTPUT = Path("output/fieldbook/lab/cloud-pilot.html")
+Row = dict[str, str]
+ORDERS = {"r1": "First", "r2": "Second"}
+RELATIONS = {"same": "Same", "diff": "Changed", "unverified": "Unverified"}
+BASIC = ("environment", "display", "hardware", "region")
+GROUPS = (*BASIC, "drawing")
+PAIR = ("same", "diff", "unpaired")
+STATUSES = {"available", "absent", "skipped", "unsupported", "unstable", "blocked", "timeout",
+            "error", "missing", "unavailable", "unverified"}
+HEADINGS = {
+    "schedule": "case platform device os browser start planned_r1 planned_r2 visits".split(),
+    "sessions": "case device os browser ended cleared note".split(),
+    "visits": [*"case step mode native prior_closed elapsed_s marker address operator".split(),
+               *GROUPS, *(g + "_pair" for g in GROUPS)],
+}
+
+
+@dataclass
+class Booking:
+    plan: Row
+    session: Row = field(default_factory=dict)
+    visits: dict[str, Row] = field(default_factory=dict)
+
+    @property
+    def closed(self):
+        return self.session.get("ended") == self.session.get("cleared") == "yes"
+
+    @property
+    def size(self):
+        return int(self.plan["visits"])
+
+    @property
+    def complete(self):
+        return self.closed and len(self.visits) == self.size
+
+    @property
+    def status(self):
+        if self.closed:
+            return "Complete" if self.complete else "Partial"
+        return "Provisional" if self.visits else "Pending"
+
+
+def read_csv(name):
+    with (SOURCE / f"{name}.csv").open(encoding="utf-8-sig", newline="") as file:
+        reader = csv.DictReader(file, strict=True)
+        if reader.fieldnames != HEADINGS[name]:
+            raise ValueError
+        for row in reader:
+            if None in row or None in row.values():
+                raise ValueError
+            yield row
+
+
+def load():
+    """Check table shape and joins here. The separate reviewer audits the protocol."""
+    bookings = {}
+    for row in read_csv("schedule"):
+        if row["case"] in bookings or row["start"] not in {"normal", "private", "standalone"}:
+            raise ValueError
+        bookings[row["case"]] = Booking(row)
+    if not bookings:
+        raise ValueError
+    for row in read_csv("sessions"):
+        case = bookings[row["case"]]
+        if case.session:
+            raise ValueError
+        case.session = row
+    for row in read_csv("visits"):
+        case = bookings[row["case"]]
+        if row["step"] in case.visits or row["step"] not in ("start", *ORDERS)[:case.size]:
+            raise ValueError
+        if any(row[g] not in STATUSES for g in GROUPS):
+            raise ValueError
+        case.visits[row["step"]] = row
+    return list(bookings.values())
+
+
+def cell(item):
+    if isinstance(item, tuple):
+        value, total = item
+        return (f'<span class="counts"><progress aria-hidden="true" value="{value}" max="{total}">'
+                f'</progress>{value} / {total}</span>')
+    return escape(str(item))
+
+
+def table(caption, headings, rows):
+    head = "".join(f'<th scope="col">{escape(h)}</th>' for h in headings)
+    hint = "scroll-" + "-".join(caption.lower().split())
+    body = []
+    for label, *items in rows:
+        cells = "".join(f"<td>{cell(item)}</td>" for item in items)
+        body.append(f'<tr><th scope="row">{escape(label)}</th>{cells}</tr>')
+    return (f'<div class="scroll" tabindex="0" role="region" aria-label="{escape(caption)}" '
+            f'aria-describedby="{escape(hint)}"><span class="hint" id="{escape(hint)}">'
+            'Swipe or use ← → to see more columns</span>'
+            f'<table><caption>{escape(caption)}</caption><thead><tr>{head}</tr></thead>'
+            f'<tbody>{"".join(body)}</tbody></table></div>')
+
+
+def by_platform(bookings):
+    platforms = {}
+    for case in bookings:
+        platforms.setdefault(case.plan["platform"], []).append(case)
+    return platforms
+
+
+def progress(bookings):
+    def row(name, cases):
+        closed = sum(case.closed for case in cases)
+        logged = sum(len(case.visits) for case in cases)
+        return (name, (closed, len(cases)), sum(case.complete for case in cases),
+                (logged, sum(case.size for case in cases)),
+                sum(len(case.visits) for case in cases if not case.closed))
+
+    rows = [row(name, cases) for name, cases in by_platform(bookings).items()]
+    return table("Platform progress",
+                 ("Platform", "Closed", "Fully logged", "Visits", "Provisional"),
+                 [*rows, row("Total", bookings)])
+
+
+def in_window(visit):
+    return 300 <= int(visit["elapsed_s"]) <= 1800
+
+
+def counts(visits, field, keys):
+    values = Counter(v[field] for v in visits)
+    return [values[k] for k in keys]
+
+
+def repeatability(bookings):
+    def row(label, returns):
+        total = len(returns)
+        if not total:
+            return (label, 0, "—", "—", "—")
+
+        def rate(count):
+            percent = f"{100 * count / total:.1f}".removesuffix(".0")
+            return f"{count} ({percent}%)"
+
+        basic = sum(all(v[g + "_pair"] == "same" for g in BASIC) for v in returns)
+        full = sum(all(v[g + "_pair"] == "same" for g in GROUPS) for v in returns)
+        unpaired = sum(any(v[g + "_pair"] == "unpaired" for g in GROUPS) for v in returns)
+        return (label, total, rate(basic), rate(full), rate(unpaired))
+
+    rows, logged = [], []
+    for mode in ("normal", "private"):
+        for step, order in ORDERS.items():
+            returns = [c.visits[step] for c in bookings if c.plan["start"] == mode and step in c.visits]
+            rows.append(row(f"{mode.title()} · {order.lower()}", returns))
+            logged.extend(returns)
+    rows.append(row("All returns", logged))
+    return table("Repeatability by start and return",
+                 ("Start · order", "Count", "Basic four equal", "All five equal", "Any unpaired"), rows)
+
+
+def visit_checks(bookings):
+    def row(label, step, cases):
+        visits = [case.visits[step] for case in cases if step in case.visits]
+        initial = step == "start"
+        return (label, f"{len(visits)} / {len(cases)}",
+                sum(v["native"] == "yes" for v in visits),
+                "—" if initial else sum(v["prior_closed"] == "yes" for v in visits),
+                "—" if initial else sum(in_window(v) for v in visits),
+                *counts(visits, "marker", ("fresh", "present", "unverified")))
+
+    rows = [row(label, "start", [c for c in bookings if c.plan["start"] == mode])
+            for mode, label in (("normal", "Normal start"), ("private", "Private start"),
+                                ("standalone", "Standalone"))]
+    anchors = [case for case in bookings if case.size == 3]
+    rows.extend(row(label + " return", step, anchors) for step, label in ORDERS.items())
+    return table("Visit checks", ("Visit", "Logged", "Native", "Prior closed", "In window",
+                                  "Fresh", "Present", "Unverified"), rows)
+
+
+def exceptions(bookings):
+    tests = {
+        "Marker present": lambda v: v["marker"] == "present",
+        "Marker unverified": lambda v: v["marker"] == "unverified",
+        "Native mode unverified": lambda v: v["native"] == "unverified",
+        "Closure unverified": lambda v: v["prior_closed"] == "unverified",
+        "Early return": lambda v: v["step"] != "start" and int(v["elapsed_s"]) < 300,
+        "Late return": lambda v: v["step"] != "start" and int(v["elapsed_s"]) > 1800,
+    }
+    rows = []
+    for issue, applies in tests.items():
+        affected = [c.plan["case"] + " · " + ORDERS.get(s, "Start").lower()
+                    for c in bookings for s, v in c.visits.items() if applies(v)]
+        if affected:
+            rows.append((issue, len(affected), ", ".join(affected)))
+    if not rows:
+        return ""
+    return ('<details class="issues"><summary>Review marker, mode and timing exceptions</summary>'
+            + table("Checks to review", ("Observation", "Count", "Booking and visit"), rows)
+            + "</details>")
+
+
+def network_checks(bookings):
+    addresses, operators = [], []
+    for step, label in ORDERS.items():
+        for plan in ("same", "changed"):
+            cases = [c for c in bookings if c.plan[f"planned_{step}"] == plan]
+            visits = [c.visits[step] for c in cases if step in c.visits]
+            addresses.append((f"{label} · {plan}", f"{len(visits)} / {len(cases)}",
+                              *counts(visits, "address", RELATIONS)))
+        visits = [c.visits[step] for c in bookings if step in c.visits]
+        operators.append((label + " return", *counts(visits, "operator", RELATIONS)))
+    return (table("Address coverage", ("Plan", "Logged", *RELATIONS.values()), addresses)
+            + table("Network operator", ("Order", *RELATIONS.values()), operators))
+
+
+def group_checks(bookings):
+    visits = [v for c in bookings for v in c.visits.values()]
+    readings = []
+    for group in GROUPS:
+        missing = Counter(v[group] for v in visits if v[group] != "available")
+        reasons = ", ".join(f"{n} {cause}" for cause, n in sorted(missing.items()))
+        readings.append((group.title(), f"{len(visits) - missing.total()} / {len(visits)}",
+                         missing.total(), reasons or "—"))
+
+    comparisons, breakdown = [], []
+    for step, order in ORDERS.items():
+        returns = [c.visits[step] for c in bookings if step in c.visits]
+        comparisons.append(table(order + " return", ("Group", "Same", "Different", "Unpaired"),
+                                 [(g.title(), *counts(returns, g + "_pair", PAIR)) for g in GROUPS]))
+        for mode in ("normal", "private"):
+            for code, address in RELATIONS.items():
+                rows = [c.visits[step] for c in bookings if step in c.visits
+                        and c.plan["start"] == mode and c.visits[step]["address"] == code]
+                if rows:
+                    values = [" · ".join(map(str, counts(rows, g + "_pair", PAIR))) for g in GROUPS]
+                    breakdown.append((order, mode.title(), address, len(rows), *values))
+    details = table("Returns by start and observed address",
+                    ("Order", "Start", "Address", "Logged", *(g.title() for g in GROUPS)),
+                    breakdown) if breakdown else "<p>No returns logged.</p>"
+    return (table("Group readings", ("Group", "Available", "Missing", "Causes"), readings)
+            + '<div class="split">' + "".join(comparisons) + "</div>"
+            + "<details><summary>Breakdown by start, address and return order</summary>"
+            + "<p>Each group shows same · different · unpaired, in that order.</p>"
+            + details + "</details>")
+
+
+def visit_column(case, step):
+    column = ["—"] * (8 + len(GROUPS))
+    if step != "start":
+        column[5] = case.plan["planned_" + step].title()
+    visit = case.visits.get(step)
+    if visit:
+        column[0] = visit["mode"].title()
+        column[1] = visit["native"].title()
+        column[4] = visit["marker"].title()
+        if step != "start":
+            column[2] = visit["prior_closed"].title()
+            column[3] = visit["elapsed_s"] + (" s" if in_window(visit) else " s · outside")
+            column[6] = RELATIONS[visit["address"]]
+            column[7] = RELATIONS[visit["operator"]]
+        for index, group in enumerate(GROUPS, 8):
+            column[index] = visit[group].title()
+            if step != "start":
+                pair = visit[group + "_pair"]
+                column[index] += " · " + ("different" if pair == "diff" else pair)
+    return column
+
+
+def configuration(row):
+    return " · ".join(escape(row[k]) for k in ("device", "os", "browser"))
+
+
+def case_detail(case):
+    plan = case.plan
+    key = escape(plan["case"])
+    target = configuration(plan)
+    actual = configuration(case.session) if case.session else target
+    steps = ["start", *ORDERS] if case.size == 3 else ["start"]
+    summary = (f'<strong>{key}</strong> <span>{actual}</span> <span>{plan["start"].title()}</span> '
+               f'<span>{len(case.visits)} / {case.size} {"visit" if case.size == 1 else "visits"}</span> '
+               f'<b class="{case.status.lower()}">{case.status}</b>')
+    info = f"Planned for {target}." if target != actual else ""
+    if not case.session:
+        info = "The configuration shown is the scheduled target. Closure is pending."
+    elif case.closed:
+        info += " Session ended and ticket removal verified."
+    if case.session.get("note"):
+        info += " The session log includes a note."
+    if case.visits:
+        headings = ["Check", "Start"] + [ORDERS[s] + " return" for s in steps[1:]]
+        labels = ["Mode", "Native", "Prior closed", "Gap", "Marker", "Planned address",
+                  "Observed address", "Network operator", *(g.title() for g in GROUPS)]
+        columns = [visit_column(case, s) for s in steps]
+        data = table(plan["case"] + " visits", headings, zip(labels, *columns, strict=True))
+    else:
+        data = "<p>No visits logged.</p>"
+    return (f'<details class="booking"><summary>{summary}</summary>'
+            f'<div class="observations"><p>{info}</p>{data}</div></details>')
+
+
+def case_list(bookings):
+    groups = []
+    for platform, cases in by_platform(bookings).items():
+        closed = sum(c.closed for c in cases)
+        items = "".join(case_detail(case) for case in cases)
+        groups.append(f'<details class="platform"><summary>{escape(platform)}'
+                      f' <span>{closed} / {len(cases)} closed</span></summary>{items}</details>')
+    return "".join(groups)
+
+
+MARK = """<svg viewBox="0 0 42 42" width="39" height="39" fill="none" aria-hidden="true"
+    stroke="#163e35" stroke-width="1.6" stroke-linejoin="round">
+  <path d="M5 14 27 4l9 21-21 12Z" fill="#e7b35d"/>
+  <path d="M8 9 31 5l4 26-23 5Z" fill="#fffef9"/>
+  <path d="M14 5c7 .8 16 1.8 23 3l-4 28c-7-1.1-16-2.5-23-3.1Z" fill="#126553"/>
+  <path d="M19 13c3.5.3 8.1 1 12 1.8M18.4 17.6l9.3 1.4" stroke="#fffef9" stroke-linecap="round"/>
+</svg>"""
+
+STYLE = """
+:root {
+  --ink:#172e29; --muted:#546862; --green:#086352; --line:#d6dfd8; --mint:#edf6f1;
+  --serif:Georgia,"Times New Roman",serif;
+  color:var(--ink); background:#f9f8f3; font:100%/1.5 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+* {box-sizing:border-box}
+body {width:min(91%,1100px);margin:auto}
+header,footer,nav,.brand,.heading,.counts {display:flex;align-items:center}
+header,footer,.heading {justify-content:space-between;gap:.8rem;flex-wrap:wrap}
+header,footer {padding:1.1rem 0; border-bottom:1px solid var(--line)}
+.brand {gap:.5rem;font:bold 1.9rem/1 var(--serif);letter-spacing:-.05em}
+nav {gap:clamp(.65rem,2vw,1.6rem);flex-wrap:wrap}
+a {font-size:.89rem;font-weight:600;color:var(--green);text-underline-offset:.3em}
+nav a {text-decoration:none;padding:.4rem 0}
+a:hover {text-decoration:underline}
+:focus-visible {outline:3px solid #946110;outline-offset:3px}
+.intro {padding:clamp(1.7rem,4vw,3rem) 0 1.6rem}
+h1,h2 {font:400 2rem/1.13 var(--serif);letter-spacing:-.035em;margin:0}
+h1 {font-size:clamp(2.5rem,5vw,4.1rem);letter-spacing:-.047em;margin:.45rem 0 .75rem}
+p {color:var(--muted);max-width:84ch;margin:.55rem 0 1.15rem;font-size:.95rem}
+.intro p {margin:0}
+.intro p:last-child {font-size:1.03rem;max-width:76ch}
+.kicker {font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.105em;color:var(--green)}
+.kicker::before {content:"";display:inline-block;vertical-align:middle;width:2rem;height:2px;
+  margin-right:.75rem;background:#c4923b}
+dl {margin:0;display:grid;grid-template-columns:repeat(4,1fr);background:#104f44;color:white;
+  padding:1.45rem 0;border-radius:1rem}
+dl div {padding:0 clamp(1.1rem,3vw,2.5rem);border-left:1px solid #ffffff38}
+dl div:first-child {border:0}
+dt {font-size:.9rem;color:#d9ebe4;font-weight:500}
+dd {font:400 2.55rem/1.05 var(--serif);margin:.32rem 0 0;font-variant-numeric:lining-nums}
+small {font:.56em/1 var(--serif);color:#c1d9d1}
+section {padding:clamp(1.8rem,4vw,2.7rem) 0;border-bottom:1px solid var(--line)}
+.heading span,.note,footer {font-size:.88rem;color:var(--muted)}
+.heading span {font-weight:600}
+.note {margin:1rem 0 0}
+.split {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.2rem;margin-top:1.2rem}
+.network {grid-template-columns:1.2fr 1fr;align-items:start}
+.scroll {overflow:auto;min-width:0;max-width:100%;border:1px solid var(--line);border-radius:.9rem;
+  background:white;overscroll-behavior-inline:contain}
+.hint {display:none}
+table {border-spacing:0;border-collapse:separate;width:100%;font-size:.88rem;white-space:nowrap;text-align:right}
+caption {text-align:left;font:400 1.35rem/1.2 var(--serif);letter-spacing:-.025em;padding:1rem 1.12rem}
+th,td {padding:.72rem 1rem;font-weight:400;border-bottom:1px solid #e4e9e4}
+th {font-weight:600}
+th:first-child {text-align:left}
+thead th {font-size:.805rem;color:#425b53;background:#f2f6f3}
+tbody tr:last-child>* {border:0}
+tbody tr:hover {background:#fafbf8}
+#progress tbody tr:last-child>*,#repeatability tbody tr:last-child>* {
+  background:var(--mint);font-weight:650;color:#104f44}
+#repeatability {margin-bottom:1.3rem}
+#progress caption {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.counts {gap:.7rem;justify-content:space-between}
+progress {appearance:none;flex:1;width:clamp(3rem,9vw,7rem);height:.42rem;
+  border:0;background:#e1ebe5;border-radius:.5rem;overflow:hidden;accent-color:var(--green)}
+progress::-webkit-progress-bar {background:#e1ebe5}
+progress::-webkit-progress-value {background:var(--green)}
+progress::-moz-progress-bar {background:var(--green)}
+details {border-top:1px solid var(--line)}
+summary {display:flex;list-style:none;cursor:pointer;gap:1rem;align-items:center;
+  padding:1rem .5rem;font-size:.94rem;color:var(--green);font-weight:600}
+summary::-webkit-details-marker {display:none}
+summary:hover {background:#edf3ed}
+summary::after {content:"+";margin-left:auto;font:400 1.45rem/1 var(--serif);color:var(--green)}
+details[open]>summary::after {content:"−"}
+#groups details,.issues {margin-top:1.4rem}
+.issues summary {color:#8b4e12}
+.issues td:last-child {white-space:normal;min-width:12rem;text-align:left}
+.issues th:last-child {text-align:left}
+.platform>summary {font:400 1.35rem/1.3 var(--serif);color:var(--ink)}
+.platform>summary span {font:500 .82rem/1.4 system-ui,sans-serif;color:var(--muted)}
+.booking {background:white}
+.booking>summary {display:grid;grid-template-columns:3rem 1fr 6rem 6rem 6rem 1rem;
+  padding:.85rem 1rem;font-size:.875rem;color:var(--ink);font-weight:400;overflow-wrap:anywhere}
+.booking strong,.complete {color:var(--green)}
+.booking b {font-weight:600}
+.pending {color:var(--muted)}
+.provisional,.partial {color:#8b4e12}
+.observations {padding:0 1rem 1rem}
+.observations p {font-size:.875rem}
+.observations td {text-align:right}
+@media(max-width:1020px) {
+  .split {grid-template-columns:minmax(0,1fr)}
+  .booking>summary {gap:.6rem;grid-template-columns:2.3rem 1fr 5.3rem 5.4rem 5.5rem .9rem}
+}
+@media(max-width:760px) {
+  dl {grid-template-columns:1fr 1fr;row-gap:1.2rem}
+  dl div:nth-child(odd) {border:0}
+  dt {font-size:.825rem}
+  dd {font-size:2rem}
+  nav {width:100%;justify-content:space-between}
+  nav a {font-size:.8rem}
+  .heading {gap:.3rem}
+  th,td {font-size:.815rem;padding:.7rem .65rem}
+  .hint {display:block;position:sticky;left:0;color:var(--green);background:var(--mint);
+    font-size:.77rem;font-weight:600;padding:.45rem .65rem}
+  th:first-child {position:sticky;left:0;background:#f4f7f4;box-shadow:1px 0 var(--line)}
+  .booking>summary {grid-template-columns:2.2rem 1fr auto 1rem;padding:.85rem .55rem;font-size:.79rem}
+  .booking strong {grid-row:span 2;align-self:start}
+  .booking span:first-of-type {grid-column:2/4}
+  .booking b {grid-column:2/4}
+  .booking>summary::after {grid-column:4;grid-row:1}
+  .observations {padding:0 .5rem .5rem}
+  .observations table {table-layout:fixed;white-space:normal}
+  .observations th,.observations td {font-size:clamp(.75rem,3vw,.85rem);line-height:1.35;
+    text-align:left;vertical-align:top;padding:.55rem .21rem;overflow-wrap:anywhere;hyphens:auto}
+  .observations th:first-child {width:29%;padding-left:.35rem}
+  .observations .hint {display:none}
+  .observations caption {padding:.75rem .5rem}
+  #repeatability table {table-layout:fixed;white-space:normal}
+  #repeatability th,#repeatability td {padding:.6rem .16rem;font-size:clamp(.72rem,3.4vw,.875rem);
+    line-height:1.35;overflow-wrap:anywhere;text-align:center}
+  #repeatability th:first-child {width:24%;text-align:left;padding-left:.36rem}
+  #repeatability th:nth-child(2) {width:15%}
+  #repeatability .hint {display:none}
+}
+@media print {
+  body {width:100%}
+  nav,footer a {display:none}
+  dl,dt,small {background:white;color:var(--ink)}
+  table {white-space:normal}
+  th,td,thead th {padding:.3rem;font-size:9pt}
+  .scroll {overflow:visible;break-inside:avoid}
+}
+"""
+
+
+def report(bookings):
+    all_visits = [v for case in bookings for v in case.visits.values()]
+    closed = sum(case.closed for case in bookings)
+    planned = sum(case.size for case in bookings)
+    provisional = sum(len(case.visits) for case in bookings if not case.closed)
+    present = sum(v["marker"] == "present" for v in all_visits)
+    pending = len(bookings) - closed
+    partial = sum(case.closed and not case.complete for case in bookings)
+    state = "All bookings closed" if not pending else f"{pending} pending"
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>BrowserStack pilot · Fieldbook</title>
+  <style>{STYLE}</style>
+</head>
+<body id="top">
+<header>
+  <div class="brand">{MARK} Fieldbook</div>
+  <nav aria-label="Report sections">
+    <a href="#progress">Progress</a><a href="#checks">Visits</a><a href="#network">Network</a>
+    <a href="#groups">Groups</a><a href="#cases">Cases</a>
+  </nav>
+</header>
+<main>
+  <div class="intro">
+    <p class="kicker">Exploratory compatibility study · Started 27 Dec 2026 UTC</p>
+    <h1>BrowserStack pilot</h1>
+    <p>The plan covers {len(bookings)} cloud bookings and {planned} scheduled visits. Each comparison stays within one booking.
+      These records cannot establish distinct physical devices or independent people.</p>
+  </div>
+  <dl>
+    <div><dt>Bookings closed</dt><dd>{closed} <small>/ {len(bookings)}</small></dd></div>
+    <div><dt>Visits logged</dt><dd>{len(all_visits)} <small>/ {planned}</small></dd></div>
+    <div><dt>Provisional visits</dt><dd>{provisional}</dd></div>
+    <div><dt>Markers present</dt><dd>{present}</dd></div>
+  </dl>
+  <section id="progress">
+    <div class="heading"><h2>Booking progress</h2><span>{state} · {partial} partial</span></div>
+    <p>A booking closes when the session ends and ticket removal is verified. A fully logged booking
+       also has every scheduled visit. All tables include provisional visits from pending bookings.</p>
+    {progress(bookings)}
+  </section>
+  <section id="checks">
+    <h2>Starts and private returns</h2>
+    <p>Both returns use the original start time. The window includes gaps of 300 to 1,800 seconds.
+       Standalone private visits check the workflow once.</p>
+    <div id="repeatability">
+      {repeatability(bookings)}
+      <p class="note">The four basic groups are environment, display, hardware and region. The fifth is
+         the optional drawing. Each percentage includes every logged return in its row, even when a group
+         is unpaired. <strong>Repeatability does not establish recognition accuracy.</strong></p>
+    </div>
+    {visit_checks(bookings)}
+    <p class="note">The native mode and prior closure columns count confirmed observations. The final
+       three columns describe the temporary marker. A present marker is unexpected. A fresh marker cannot prove first use.</p>
+    {exceptions(bookings)}
+  </section>
+  <section id="network">
+    <h2>Network observations</h2>
+    <p>The schedule specifies an address relation for each return. No network change was requested.
+       The observed address and operator are compared with the start. A spontaneous change cannot confirm a controlled switch.</p>
+    <div class="split network">{network_checks(bookings)}</div>
+  </section>
+  <section id="groups">
+    <h2>Reading availability and agreement</h2>
+    <p>Availability covers every logged visit. Each return counts once per group, including when
+       one or both readings are missing. The drawing was optional.</p>
+    {group_checks(bookings)}
+  </section>
+  <section id="cases">
+    <h2>Case records</h2>
+    <p>Expand a platform and a booking to review its configuration and visits. Closed bookings show
+       the recorded device, OS and browser. Pending bookings show the scheduled target. Dashes indicate
+       an unlogged or inapplicable check.</p>
+    {case_list(bookings)}
+  </section>
+</main>
+<footer><span>Fieldbook · Offline snapshot</span><a href="#top">Back to top ↑</a></footer>
+</body>
+</html>
+"""
+
+
+def main():
+    try:
+        page = report(load())
+    except (KeyError, ValueError, csv.Error, OSError):
+        raise SystemExit("Report unchanged. Check the cloud pilot files for incomplete or invalid rows.") from None
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    temp = NamedTemporaryFile(mode="w", dir=OUTPUT.parent, encoding="utf-8", delete=False)
+    try:
+        with temp as file:
+            file.write(page)
+        Path(temp.name).replace(OUTPUT)
+    finally:
+        Path(temp.name).unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    main()
