@@ -17,3 +17,9 @@ B25,Desktop,Windows 11,Chrome 159,yes,yes,Resize notice blocked the initial keyb
 B37,Desktop,macOS Golden Gate,Safari 27,yes,yes,
 B49,Desktop,Windows 11,Firefox 162,yes,yes,
 B54,Desktop,macOS Golden Gate,Firefox 161,yes,yes,Remote Firefox showed a disabled sandbox warning. Settings unchanged.
+B08,iPhone 16 Pro Max,iOS 18,Safari,yes,yes,Managed restriction blocked private browsing on iPhone 17 Pro and 17 Pro Max with iOS 26. Ended both without tickets or submissions. Used iPhone 16 Pro Max with iOS 18 before measuring. Delayed screen readback before R1.
+B32,Desktop,Windows 10,Chrome 156,yes,yes,The first status check was pending. The original private start arrived after a delay with no resubmission. First return accepted with all five groups timed out. Second return arrived with a different edge address. No switch requested.
+B44,Desktop,macOS Sonoma,Safari 17.3,yes,yes,
+B15,Galaxy S24,Android 16,Chrome,yes,yes,Remote keyboard dropped one hostname letter. Cleared it before navigation and verified the secure lab connection after re-entry.
+B27,Desktop,Windows 11,Chrome 158,yes,yes,
+B39,Desktop,macOS Sequoia,Safari 18.4,yes,yes,
