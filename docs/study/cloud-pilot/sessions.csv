@@ -1,3 +1,7 @@
 case,device,os,browser,ended,cleared,note
 B29,Desktop,Windows 11,Chrome 157,yes,yes,
 B05,iPhone 16 Pro,iOS 18,Safari,yes,yes,
+B13,Galaxy S25,Android 15,Chrome,yes,yes,
+B42,Desktop,macOS Tahoe,Safari 26.4,yes,yes,
+B56,Desktop,Windows 10,Firefox 161,yes,yes,
+B50,Desktop,macOS Golden Gate,Firefox 162,yes,yes,Remote Firefox showed a disabled sandbox warning. Settings unchanged.
