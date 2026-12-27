@@ -41,3 +41,9 @@ B34,Desktop,Windows 10,Chrome 155,yes,yes,Delayed page load and confirmation of 
 B46,Desktop,macOS Tahoe,Safari 26.4,yes,yes,
 B41,Desktop,macOS Golden Gate,Safari 27,yes,yes,
 B53,Desktop,Windows 11,Firefox 161,yes,yes,Delayed first return arrived with all five groups timed out. Rechecked the missing readings and kept the original result. Second return arrived from a different edge address with the same operator. No switch requested.
+B36,Desktop,Windows 10,Chrome 154,yes,yes,
+B48,Desktop,macOS Monterey,Safari 15.6,yes,yes,
+B60,Desktop,Windows 10,Firefox 160,yes,yes,Unmeasured launch tab showed Not Secure while loading. Verified the full HTTPS origin and secure connection in the private window before issuing a code.
+B12,iPhone 15 Pro Max,iOS 17,Safari,yes,yes,Private browsing was unavailable on managed iPhone 17e with iOS 26. Ended that launch before issuing codes. Used iPhone 15 Pro Max with iOS 17 for the standalone visit.
+B24,Pixel 11,Android 17,Chrome,yes,yes,Android showed the screen sharing timer during Live. The BrowserStack Record Session control was idle.
+B40,Desktop,macOS Sonoma,Safari 17.3,yes,yes,
