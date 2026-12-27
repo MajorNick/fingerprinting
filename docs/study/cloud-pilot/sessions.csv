@@ -23,3 +23,9 @@ B44,Desktop,macOS Sonoma,Safari 17.3,yes,yes,
 B15,Galaxy S24,Android 16,Chrome,yes,yes,Remote keyboard dropped one hostname letter. Cleared it before navigation and verified the secure lab connection after re-entry.
 B27,Desktop,Windows 11,Chrome 158,yes,yes,
 B39,Desktop,macOS Sequoia,Safari 18.4,yes,yes,
+B51,Desktop,macOS Tahoe,Firefox 162,yes,yes,Remote Firefox showed a disabled sandbox warning. Settings unchanged.
+B02,iPhone 15,iOS 17,Safari,yes,yes,First normal visit reported the fixed marker present. Rechecked the status and confirmed cookie persistence was off. Cause unknown. Empty private group observed before the normal start.
+B17,Pixel 9 Pro,Android 15,Chrome,yes,yes,
+B03,iPhone 14,iOS 18,Safari,yes,yes,
+B35,Desktop,Windows 11,Chrome 154,yes,yes,Delayed confirmation of the original visit. No resubmission.
+B47,Desktop,macOS Ventura,Safari 16.5,yes,yes,

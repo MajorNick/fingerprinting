@@ -59,3 +59,17 @@ B27,r2,private,yes,yes,389,fresh,diff,same,available,available,available,availab
 B39,start,normal,yes,na,,fresh,,,available,available,available,available,available,,,,,
 B39,r1,private,yes,yes,317,fresh,same,same,available,available,available,available,available,same,diff,same,same,diff
 B39,r2,private,yes,yes,359,fresh,same,same,available,available,available,available,available,same,diff,same,same,diff
+B51,start,normal,yes,na,,fresh,,,available,available,available,available,available,,,,,
+B51,r1,private,yes,yes,321,fresh,same,same,available,available,available,available,available,same,same,diff,same,same
+B51,r2,private,yes,yes,363,fresh,same,same,available,available,available,available,available,same,same,diff,same,same
+B02,start,normal,yes,na,,present,,,available,available,available,available,available,,,,,
+B02,r1,private,yes,yes,316,fresh,same,same,available,available,available,available,available,same,diff,same,same,diff
+B02,r2,private,yes,yes,365,fresh,same,same,available,available,available,available,available,same,diff,same,same,diff
+B17,start,private,yes,na,,fresh,,,available,available,available,available,available,,,,,
+B17,r1,private,yes,yes,320,fresh,same,same,available,available,available,available,available,same,same,same,same,same
+B17,r2,private,yes,yes,400,fresh,same,same,available,available,available,available,available,same,same,same,same,same
+B03,start,normal,yes,na,,fresh,,,available,available,available,available,available,,,,,
+B03,r1,private,yes,yes,316,fresh,same,same,available,available,available,available,available,same,same,same,same,diff
+B03,r2,private,yes,yes,360,fresh,same,same,available,available,available,available,available,same,same,same,same,diff
+B35,start,private,yes,na,,fresh,,,available,available,available,available,available,,,,,
+B47,start,private,yes,na,,fresh,,,available,available,available,available,available,,,,,
