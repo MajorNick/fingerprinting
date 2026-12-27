@@ -30,7 +30,7 @@ class Slot:
 
     def __post_init__(self):
         for label in (self.visit_id, self.unit_id, self.device_id, self.household_id):
-            if type(label) is not str or not label.strip():
+            if type(label) is not str or not label or label != label.strip():
                 raise ValueError("Missing schedule identifier")
         if self.split not in SPLITS or self.platform not in PLATFORMS:
             raise ValueError("Unknown split or platform")
