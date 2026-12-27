@@ -6,6 +6,8 @@
 
 The public page is for supervised test devices. A fresh one-use code and consent are required before measurements start. Open the [local code tool](ops/lab-codes/index.html) as a file on the operator computer. Only the operator uses the Cloudflare console. Delete tickets after testing, within 48 hours. No participant recruitment or identity decisions run on this site.
 
+**First device results.** Across 40 accepted visits, we made [12 timed comparisons](docs/study/device-results.md#timed-observations). Four basic groups stayed equal in 8 of 12 returns. Including the drawing reduced that to 6 of 12. In a [separate check](docs/study/device-results.md#separate-comparison-of-similar-phones), a Galaxy S24 and S26 agreed on all five groups even between private windows on different phones. The exact rule would return **unknown** with both enrolled. Recognition accuracy and the false-link rate remain unmeasured. All sessions ended and the active D1 tables were empty after cleanup.
+
 **On this machine**, run `./start-study` from the project folder. Open the printed **Operator** link and use the **Participant** link in a separate clean test profile on the same computer. Keep both links private. Try the [two short walkthroughs](docs/study/pilot.md) or follow the [local rehearsal guide](docs/study/local-rehearsal.md).
 
 The rehearsal holds one-use codes, consented test observations, receipts and operator checks in temporary local storage. It uploads nothing and makes no recognition decisions. A receipt confirms delivery. An operator must independently verify the physical device, browser profile, native mode and private-session teardown. Loopback cannot verify a change of public address.

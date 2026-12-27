@@ -1,0 +1,11 @@
+system,reference_model,reference_mode,comparison_model,comparison_mode,scope,elapsed_s,marker,address,operator,environment,display,hardware,region,drawing
+iOS 18 Safari,iPhone 13,normal,iPhone 13,private,same allocation,101,fresh,same,same,same,same,same,same,diff
+iOS 18 Safari,iPhone 13,normal,iPhone 14,normal,between models,188,fresh,diff,diff,same,same,same,diff,same
+iOS 18 Safari,iPhone 14,normal,iPhone 14,private,same allocation,69,fresh,same,same,same,same,same,same,diff
+iOS 18 Safari,iPhone 13,normal,iPhone 14,private,between models,257,fresh,diff,diff,same,same,same,diff,diff
+iOS 18 Safari,iPhone 13,private,iPhone 14,private,between models,156,fresh,diff,diff,same,same,same,diff,diff
+Android 16 Chrome,Galaxy S24,normal,Galaxy S24,private,same allocation,183,fresh,same,same,same,same,same,same,same
+Android 16 Chrome,Galaxy S24,normal,Galaxy S26,normal,between models,298,present,diff,diff,same,same,same,same,same
+Android 16 Chrome,Galaxy S26,normal,Galaxy S26,private,same allocation,111,fresh,same,same,same,same,same,same,same
+Android 16 Chrome,Galaxy S24,normal,Galaxy S26,private,between models,409,fresh,diff,diff,same,same,same,same,same
+Android 16 Chrome,Galaxy S24,private,Galaxy S26,private,between models,226,fresh,diff,diff,same,same,same,same,same

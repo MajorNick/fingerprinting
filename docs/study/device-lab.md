@@ -47,7 +47,7 @@ For a small lookalike check, select two different catalog models in one family w
 
 Keep the first phone's two operator tabs and D1 tickets when you end its BrowserStack session. Use two more local operator tabs for the second phone. Use the pair query to compare the first model's normal visit with the second model's normal and private visits. Also compare the two private visits. Retain differences, missing readings and agreement. A tie across models shows that the tested evidence cannot always distinguish catalog labels. A difference on one pair cannot establish uniqueness. Keep these comparisons outside the timed returns and any estimate of errors on new browsers. Record unavailable combinations without substituting another OS after seeing the results. Remove all four tickets once the checks are recorded.
 
-If remote typing changes punctuation in the URL, enter only the hostname, then open the address field again and verify the complete HTTPS origin before continuing. Never type a ticket into an address field.
+If remote typing changes punctuation in the URL, enter only the hostname, then open the address field again and verify the complete HTTPS origin before continuing. If a browser offers an insecure connection, go back and enter the full HTTPS address slowly. Verify the connection in the browser's site information panel. Stop if the warning persists. Never type a ticket into an address field.
 
 ## Remove every ticket
 
