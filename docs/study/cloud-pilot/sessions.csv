@@ -11,3 +11,9 @@ B33,Desktop,Windows 11,Chrome 155,yes,yes,
 B45,Desktop,macOS Golden Gate,Safari 27,yes,yes,
 B57,Desktop,Windows 11,Firefox 160,yes,yes,
 B58,Desktop,macOS Sequoia,Firefox 160,yes,yes,Remote Firefox showed a disabled sandbox warning. Settings unchanged.
+B01,iPhone 16,iOS 18,Safari,yes,yes,
+B20,Galaxy S26,Android 16,Chrome,yes,yes,Samsung Internet opened before testing. Switched to Chrome on the listed model before issuing any codes. No readings on the first launch.
+B25,Desktop,Windows 11,Chrome 159,yes,yes,Resize notice blocked the initial keyboard entry. No delivery. Cancelled and cleared unused codes. Reopened the same configuration with remote resolution fixed at 1440 x 900 before measuring. Orca stayed at 1440 x 971 during visits.
+B37,Desktop,macOS Golden Gate,Safari 27,yes,yes,
+B49,Desktop,Windows 11,Firefox 162,yes,yes,
+B54,Desktop,macOS Golden Gate,Firefox 161,yes,yes,Remote Firefox showed a disabled sandbox warning. Settings unchanged.
