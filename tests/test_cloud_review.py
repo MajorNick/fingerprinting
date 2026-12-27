@@ -1,0 +1,235 @@
+"""Exercise the read-only compatibility report against artificial logs."""
+
+import csv
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+HEADERS = {
+    "schedule": "case,platform,device,os,browser,start,planned_r1,planned_r2,visits",
+    "sessions": "case,device,os,browser,ended,cleared,note",
+    "visits": ("case,step,mode,native,prior_closed,elapsed_s,marker,address,operator,"
+               "environment,display,hardware,region,drawing,"
+               "environment_pair,display_pair,hardware_pair,region_pair,drawing_pair"),
+}
+PLATFORMS = ("iOS Safari", "Android Chrome", "Windows Chrome", "macOS Safari", "Desktop Firefox")
+
+
+def visit(case="B01", step="start", mode="normal", **changes):
+    start = step == "start"
+    row = [case, step, mode, "yes", "na" if start else "yes",
+           {"start": "", "r1": 300, "r2": 1800}[step], "fresh",
+           *(["", ""] if start else ["same", "same"]),
+           *(["available"] * 5), *(["" if start else "same"] * 5)]
+    fields = dict(zip(HEADERS["visits"].split(","), row, strict=True))
+    return list((fields | changes).values())
+
+
+class CloudReviewTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.folder = self.root / "docs/study/cloud-pilot"
+        self.folder.mkdir(parents=True)
+        self.plan = []
+        for i in range(60):
+            start = ("normal", "private", "standalone")[i // 20]
+            sequence = ["same", "changed", 3] if i % 2 == 0 else ["changed", "same", 3]
+            self.plan.append([f"B{i + 1:02}", PLATFORMS[i % 20 // 4], "Phone", "OS", "Browser", start,
+                              *(sequence if i < 40 else ["", "", 1])])
+        self.write("schedule", self.plan)
+        self.write("sessions", [])
+        self.write("visits", [])
+
+    def write(self, name, rows):
+        with (self.folder / (name + ".csv")).open("w", newline="") as file:
+            writer = csv.writer(file)
+            writer.writerow(HEADERS[name].split(","))
+            writer.writerows(rows)
+
+    def run_cli(self, *args):
+        env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1]))
+        return subprocess.run([sys.executable, "-B", "-m", "ops.cloud_review", *args],
+                              cwd=self.root, env=env, capture_output=True, text=True, timeout=10)
+
+    def report(self, *args):
+        result = self.run_cli("--json", *args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)
+
+    def invalid(self, name, rows):
+        self.write(name, rows)
+        result = self.run_cli("--json")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        self.assertIn(name + ".csv", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertNotIn("private-note", result.stderr)
+
+    def test_empty_files_have_plans_but_no_results(self):
+        report = self.report()
+        self.assertEqual(report["sessions"], 0)
+        self.assertEqual(report["accepted_visits"], 0)
+        self.assertEqual(report["missing_visits"], 140)
+        self.assertEqual(report["missing_steps"]["B01"], ["start", "r1", "r2"])
+        self.assertEqual(report["missing_steps"]["B60"], ["start"])
+        self.assertEqual(len(report["missing_sessions"]), 60)
+        self.assertEqual(report.get("agreement"), [])
+        self.assertNotEqual(self.run_cli("--complete").returncode, 0)
+
+    def test_noted_interruptions_account_for_sessions_without_completing_cases(self):
+        self.write("visits", [visit(), visit("B41", mode="private")])
+        self.write("sessions", [[r[0], "Tablet", "OS", "Browser", "yes", "yes",
+                                 "" if r[0] == "B41" else "interrupted"] for r in self.plan])
+        report = self.report("--complete")
+        self.assertEqual(report["sessions"], 60)
+        self.assertEqual(report["completed_cases"], 1)
+        self.assertEqual(report["accepted_visits"], 2)
+        self.assertEqual(report["standalone"], 1)
+        self.assertEqual(report["missing_visits"], 138)
+        self.assertEqual(report["missing_steps"]["B01"], ["r1", "r2"])
+        self.assertNotIn("B41", report["missing_steps"])
+
+    def test_open_session_cannot_be_counted_as_completed(self):
+        self.write("visits", [visit("B41", mode="private")])
+        self.assertEqual(self.report()["completed_cases"], 0)
+
+    def test_reject_incomplete_or_duplicate_schedule(self):
+        for rows in (self.plan[:-1], self.plan + [self.plan[0]],
+                     [[*self.plan[0][:-1], 1], *self.plan[1:]]):
+            self.invalid("schedule", rows)
+
+    def test_reject_unbalanced_mode_platform_or_address_order(self):
+        for index, bad in ((1, "other"), (1, "Android Chrome"), (5, "private")):
+            rows = [r.copy() for r in self.plan]
+            rows[0][index] = bad
+            self.invalid("schedule", rows)
+        self.plan[0][6:8] = ["changed", "same"]
+        self.invalid("schedule", self.plan)
+
+    def test_reject_unaccounted_or_unverified_session_rows(self):
+        session = ["B01", "Phone", "OS", "Browser", "yes", "yes", "private-note"]
+        for index, bad in enumerate(["B61", " ", "", "", "no", "no", " "]):
+            with self.subTest(field=index):
+                self.invalid("sessions", [[*session[:index], bad, *session[index + 1:]]])
+        self.invalid("sessions", [session, session])
+        self.invalid("sessions", [session[:-1]])
+        self.invalid("sessions", [[*session, "extra"]])
+
+    def test_only_ordered_steps_from_the_scheduled_case_are_allowed(self):
+        first = visit()
+        r1 = visit("B01", "r1", "private")
+        r2 = visit("B01", "r2", "private")
+        for i, rows in enumerate((
+            [visit("B99")], [first, first], [r1], [first, r2], [first, r1, r1],
+            [first, r1, r2, r2], [first, r1, visit("B01", "r2", "private", elapsed_s=299)],
+            [visit("B21")], [visit("B41")], [visit("B01", mode="private")],
+            [first, visit("B01", "r1")], [visit("B41", mode="private"), visit("B41", "r1", "private")],
+        )):
+            with self.subTest(i=i):
+                self.invalid("visits", rows)
+
+    def test_reject_unknown_values_and_comparisons_on_start(self):
+        for field, bad in dict(marker="", native="no", prior_closed="yes", elapsed_s=0,
+                               hardware="unknown", region_pair="same", address="same", operator="diff").items():
+            with self.subTest(start=field):
+                self.invalid("visits", [visit(**{field: bad})])
+        for field, bad in dict(marker="unknown", native="na", prior_closed="na", elapsed_s=-1,
+                               address="changed", operator="", drawing_pair="private-note").items():
+            with self.subTest(r1=field):
+                self.invalid("visits", [visit(), visit("B01", "r1", "private", **{field: bad})])
+
+    def test_unpaired_requires_and_follows_a_missing_endpoint(self):
+        for first, later, pair in (("available", "available", "unpaired"),
+                                   ("absent", "available", "same"),
+                                   ("available", "timeout", "diff")):
+            with self.subTest(pair=pair):
+                self.invalid("visits", [visit(hardware=first),
+                                        visit("B01", "r1", "private", hardware=later, hardware_pair=pair)])
+
+    def test_original_is_reference_even_after_unavailable_first_return(self):
+        self.write("visits", [
+            visit(marker="present"),
+            visit("B01", "r1", "private", region="timeout", region_pair="unpaired"),
+            visit("B01", "r2", "private", address="diff", drawing_pair="diff"),
+            visit("B02"), visit("B02", "r1", "private", marker="unverified", elapsed_s=299),
+            visit("B02", "r2", "private", elapsed_s=1801, address="unverified"),
+            visit("B21", mode="private", native="unverified", drawing="skipped"),
+            visit("B21", "r1", "private", drawing_pair="unpaired", prior_closed="unverified"),
+        ])
+        report = self.report()
+        self.assertEqual(report.get("unavailable"), {"skipped": 1, "timeout": 1})
+        self.assertEqual(report["platforms"]["iOS Safari"]["accepted_visits"], 8)
+        self.assertEqual(report["platforms"]["macOS Safari"]["accepted_visits"], 0)
+        self.assertEqual(report["visits_basic_available"], 7)
+        self.assertEqual(report["visits_all_available"], 6)
+        steps = report["steps"]
+        self.assertEqual(steps["start"]["markers"], {"fresh": 2, "present": 1})
+        self.assertEqual(steps["start"]["native_unverified"], 1)
+        self.assertEqual(steps["r1"]["markers"], {"fresh": 2, "unverified": 1})
+        self.assertEqual(steps["r1"]["closure_unverified"], 1)
+        self.assertEqual(steps["r1"]["timing"], {"early": 1, "in_window": 2, "late": 0})
+        self.assertEqual(steps["r2"]["timing"], {"early": 0, "in_window": 1, "late": 1})
+        self.assertEqual(steps["r1"]["planned"]["changed"],
+                         {"same": 1, "diff": 0, "unverified": 0, "missing": 19})
+        self.assertEqual(steps["r2"]["planned"]["same"],
+                         {"same": 0, "diff": 0, "unverified": 1, "missing": 19})
+        cells = {(r["step"], r["start"], r["address"]): r for r in report["agreement"]}
+        self.assertEqual(len(cells), 4)
+        group = cells["r1", "normal", "same"]
+        self.assertEqual(group["returns"], 2)
+        self.assertEqual(group["in_window"], 1)
+        self.assertEqual(group["basic_same"], 1)
+        self.assertEqual(group["basic_unpaired"], 1)
+        self.assertEqual(group.get("all_unpaired"), 1)
+        self.assertEqual(group["groups"]["region"], {"same": 1, "unpaired": 1})
+        self.assertEqual(cells["r1", "private", "same"]["basic_same"], 1)
+        self.assertEqual(cells["r1", "private", "same"]["all_same"], 0)
+        self.assertEqual(cells["r1", "private", "same"]["all_unpaired"], 1)
+        self.assertEqual(cells["r2", "normal", "diff"]["groups"]["drawing"], {"diff": 1})
+        self.assertEqual(cells["r2", "normal", "diff"]["all_unpaired"], 0)
+
+    def test_count_failed_visits_separately_from_missing_groups(self):
+        self.write("visits", [
+            visit(environment="timeout", display="timeout", hardware="timeout",
+                  region="timeout", drawing="timeout"),
+            visit("B41", mode="private", environment="absent", display="unsupported",
+                  hardware="unstable", region="blocked", drawing="error"),
+        ])
+        report = self.report()
+        self.assertEqual(report.get("visits_none_available"), 2)
+        self.assertEqual(report["unavailable"]["timeout"], 5)
+        self.assertEqual(report["visits_basic_available"], 0)
+
+    def test_readable_review_retains_incomplete_cases_and_excludes_notes(self):
+        self.write("visits", [visit(), visit("B01", "r1", "private", marker="present")])
+        self.write("sessions", [["B01", "Tablet", "OS", "Browser", "yes", "yes", "private-note"]])
+        result = self.run_cli("--complete")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("59", result.stderr)
+        self.assertNotIn("private-note", result.stdout)
+        self.assertRegex(result.stdout, r"138 missing")
+        self.assertRegex(result.stdout, r"(?i)missing r2\b.*B01")
+        self.assertRegex(result.stdout, r"(?i)r1\s+normal\s+same\s+1")
+        self.assertRegex(result.stdout, r"(?i)unexpected marker.*B01")
+
+    def test_all_rows_accounted_for_in_fully_recorded_schedule(self):
+        visits = []
+        for r in self.plan:
+            visits.append(visit(r[0], mode="normal" if r[5] == "normal" else "private"))
+            if r[5] != "standalone":
+                visits += [visit(r[0], "r1", "private"), visit(r[0], "r2", "private", operator="diff")]
+        self.write("visits", visits)
+        self.write("sessions", [[r[0], "Mobile", "OS", "Browser", "yes", "yes", ""] for r in self.plan])
+        report = self.report("--complete")
+        self.assertEqual(report["completed_cases"], 60)
+        self.assertEqual(report["missing_visits"], 0)
+        self.assertEqual(report["platforms"]["Desktop Firefox"]["completed_cases"], 12)
+        self.assertEqual(report["steps"]["r2"].get("operator"), {"diff": 40})
+        self.assertEqual(report["steps"]["r1"]["operator"], {"same": 40})
+        self.assertEqual(report["standalone"], 20)
+        self.assertEqual(report["accepted_visits"], 140)

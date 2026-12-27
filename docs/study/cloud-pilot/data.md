@@ -1,0 +1,30 @@
+# How to read the BrowserStack pilot files
+
+The [schedule](schedule.csv) was fixed before the new lab sessions. It mirrors the [original roster](../../research/pilot-roster.csv), with the prefix B and the role `standalone` for the 20 private-only workflow checks. Never import these observations as verified field labels.
+
+## One row per accepted visit
+
+[visits.csv](visits.csv) is in collection order. A case has one start and up to two returns named `r1` and `r2`. A standalone visit uses `start`. The unmeasured normal landing page at session launch is outside the counts when the initial submission is private.
+
+| Column | Recorded meaning |
+| --- | --- |
+| case | Local schedule position. It confers no device or user identity. |
+| mode, native | Normal or private and whether the operator saw the native browser UI for that mode. |
+| prior_closed | For a return, whether the operator observed the previous private windows or tabs closed or an empty private state before opening a new one. An original normal window can stay open. |
+| elapsed_s | Worker seconds from **start** to this return, blank for the start. The timing rule is 300 to 1,800 seconds inclusive. |
+| marker | The status on this visit. Fresh means the fixed cookie was absent and could be written and read. Present is unexpected. Unverified is inconclusive. This cannot prove the window closed or the unit was new. |
+| address, operator | Observed relation to **start** at the Cloudflare edge. Same, diff or unverified. Blank for the start. No actual network switch was requested. |
+| environment through drawing | The five status fields for this visit, including any timeouts or unavailable values. |
+| fields ending in _pair | Each of the five groups compared with **start**. Same or diff requires both values. Unpaired means one or both were unavailable. Blank for the start. |
+
+## One row per ended case
+
+[sessions.csv](sessions.csv) records the observed catalog configuration after ending the session and checking cleanup. Desktop is a remote session. Browser names without a version indicate the catalog browser supplied with the phone. A missing session row means the case has no recorded closeout yet. A closeout can include a partial case, with the reason in its note. An accepted visit does not imply a complete reading.
+
+The operator checked consent and group statuses for the specific disposable tickets and used the [comparison query](../../../ops/lab-codes/pair.sql) for each accepted return, always from the original start. The initial marker was read directly with the initial visit's statuses. A scoped ticket removal was checked against ten counts per ticket. Active-table removal and the provider's recovery history are distinct. See [operation and retention](../device-lab.md#remove-every-ticket).
+
+## Counting rules
+
+Count a single visit with five missing groups as one incomplete visit. If the start is incomplete, both return comparisons can be incomplete. A missing visit is absent from the measurements and visible against the schedule. Keep timing, marker, browser, submission and network exceptions visible independently. Use completed sessions as the denominator for operational completion only when explicitly stated. Use all scheduled cases to show coverage.
+
+Agreement on all four basic groups requires four `same` values. Agreement on all five also requires an equal drawing. Missing readings never earn agreement. Count each accepted return once within its original role and order. The first and second returns share an allocation and a reference. They are correlated. An agreement count measures repeatability only. It does not measure discrimination among enrolled browsers or the error on browsers outside the pool.
