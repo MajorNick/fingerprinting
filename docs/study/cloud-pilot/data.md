@@ -31,7 +31,13 @@ Agreement on all four basic groups requires four `same` values. Agreement on all
 
 ## Reproduce the offline report
 
-From the repository root, use Python 3.12 or newer. The first command checks the log and prints counts. The second rebuilds the [offline report](../../../output/fieldbook/lab/cloud-pilot.html). No live session or credentials are required.
+From the repository root, use Python 3.12 or newer. Check the original assignments first, including when using a source archive without Git history. Swapping two return orders can preserve the overall totals. These tests verify the original schedule digest with normalized line endings and check each assignment against its corresponding field slot.
+
+```sh
+python3 -m unittest tests.test_cloud_schedule
+```
+
+Once those checks pass, validate the logs, print counts and rebuild the [offline report](../../../output/fieldbook/lab/cloud-pilot.html). No live session or credentials are required.
 
 ```sh
 python3 -m ops.cloud_review && python3 -m ops.cloud_report
