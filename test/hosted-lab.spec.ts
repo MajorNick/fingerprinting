@@ -134,6 +134,34 @@ test("lab waits for consent and code approval, then clears the completed visit",
   expect(unexpected).toEqual([]);
 });
 
+test("a code check longer than three seconds leaves the collection deadline intact", async ({ page, context }) => {
+  let approve!: () => void;
+  const check = new Promise<void>(resolve => { approve = resolve; });
+  const { checks, visits, measurements, unexpected, calls } = await mockLab(context, { check });
+  await page.goto(origin);
+  await page.getByLabel(/Include a canvas drawing/).check();
+  await page.getByRole("button", { name: "I agree and continue" }).click();
+  await page.getByLabel("One-use code").fill(valid);
+  try {
+    await page.getByRole("button", { name: "Submit visit" }).click();
+    await expect.poll(() => checks.length).toBe(1);
+    // Hold the check past the real three-second collection window before approving it.
+    await page.evaluate(() => new Promise<void>(resolve => setTimeout(resolve, 3100)));
+    expect(measurements).toHaveLength(0);
+    expect(visits).toHaveLength(0);
+    expect(await context.cookies()).toEqual([]);
+  } finally {
+    approve();
+  }
+  await expect(page.locator("#receipt")).toHaveText(receipt);
+  expect(calls).toEqual(["check", "module", "submit"]);
+  expect(visits[0].postDataJSON()).toMatchObject({
+    ticket: valid, consent: { accepted: true, canvas: true }, freshness: "fresh",
+    observation: { version: 1, groups: Array(5).fill({ status: "available" }) },
+  });
+  expect(unexpected).toEqual([]);
+});
+
 test("a slow module yields one timeout report and no late reads even after the receipt", async ({ page, context }) => {
   let release!: () => void;
   // Keep the request open while the visible page uses its actual collection deadline.
