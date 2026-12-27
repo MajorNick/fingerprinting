@@ -1,4 +1,4 @@
-import { visit } from "./visit";
+import { CodeCheckError, deviceLab, visit } from "./visit";
 import type { Consent } from "./groups";
 
 const choice = document.querySelector<HTMLElement>("#choice")!;
@@ -13,6 +13,9 @@ const result = document.querySelector<HTMLElement>("#result")!;
 const heading = result.querySelector("h2")!;
 const message = document.querySelector<HTMLElement>("#message")!;
 const receipt = document.querySelector<HTMLOutputElement>("#receipt")!;
+const noVisit = deviceLab
+  ? "No measurements were taken. You can close this page."
+  : "No study measurements were taken. You can close this page.";
 let consent: Consent | undefined;
 let pending: AbortController | undefined;
 
@@ -54,14 +57,21 @@ agree.addEventListener("click", () => {
 });
 
 decline.addEventListener("click", () => {
-  finish("Visit declined", "No study measurements were taken. You can close this page.");
+  finish("Visit declined", noVisit);
 });
 
 document.querySelector("#cancel")!.addEventListener("click", () => {
   finish("Visit cancelled", pending
     ? "The visit may already have arrived. Ask your operator to check and withdraw it."
-    : "No study measurements were taken. You can close this page.");
+    : noVisit);
 });
+
+if (deviceLab) {
+  document.querySelector("#restart")!.addEventListener("click", () => {
+    start();
+    choice.querySelector("h2")!.focus();
+  });
+}
 
 entry.addEventListener("submit", async event => {
   event.preventDefault();
@@ -70,17 +80,27 @@ entry.addEventListener("submit", async event => {
   const ticket = code.value;
   code.value = "";
   submit.disabled = code.disabled = true;
-  status.textContent = "Checking your browser and submitting this visit…";
+  status.textContent = deviceLab
+    ? "Checking your code before measuring and submitting…"
+    : "Checking your browser and submitting this visit…";
   try {
     const response = await visit(ticket, consent, controller.signal);
     if (controller.signal.aborted) return;
-    finish("Visit received", "Show this receipt to your study operator. Keep it in case you want to withdraw.");
+    finish("Visit received", deviceLab
+      ? "Show this receipt to the test operator. Use a different code for the next visit."
+      : "Show this receipt to your study operator. Keep it in case you want to withdraw.");
     receipt.hidden = false;
     receipt.value = response.receipt;
-  } catch {
+  } catch (error) {
     if (controller.signal.aborted) return;
     message.setAttribute("role", "alert");
-    finish("Visit not confirmed", "Ask your study operator to check whether your visit arrived.");
+    if (deviceLab && error instanceof CodeCheckError) {
+      finish(error.message, "No measurements were taken. Ask the test operator for a new one-use code.");
+    } else {
+      finish("Visit not confirmed", deviceLab
+        ? "Ask the test operator to check whether your visit arrived before starting again."
+        : "Ask your study operator to check whether your visit arrived.");
+    }
   }
 });
 

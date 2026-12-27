@@ -46,7 +46,7 @@ function validate(value: unknown): Visit | 400 | 403 {
   return value as Visit;
 }
 
-async function readVisit(request: Request): Promise<Visit | 400 | 403 | 413> {
+export async function readJsonBody(request: Request): Promise<{ json: unknown } | 400 | 413> {
   if (Number(request.headers.get("Content-Length")) > maxBytes) return 413;
   if (!request.body) return 400;
   const reader = request.body.getReader();
@@ -63,7 +63,7 @@ async function readVisit(request: Request): Promise<Visit | 400 | 403 | 413> {
     length += chunk.value.byteLength;
   }
   try {
-    return validate(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, length))));
+    return { json: JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, length))) };
   } catch {
     return 400;
   }
@@ -92,7 +92,9 @@ export default {
       if (request.headers.get("Origin") !== url.origin) return failure(403);
       const type = request.headers.get("Content-Type") ?? "";
       if (!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(type)) return failure(400);
-      const visit = await readVisit(request);
+      const body = await readJsonBody(request);
+      if (typeof body === "number") return failure(body);
+      const visit = validate(body.json);
       if (typeof visit === "number") return failure(visit);
       const result = await redeem(env.DB, env.STUDY_KEY, visit, env.TRUSTED_EDGE === true ? request : undefined);
       if (typeof result === "number") return failure(result);

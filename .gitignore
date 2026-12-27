@@ -47,5 +47,6 @@ weights*.json
 
 # Participant assets and test output
 dist/
+dist-lab/
 playwright-report/
 test-results/
