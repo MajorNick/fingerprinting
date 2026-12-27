@@ -35,3 +35,9 @@ B23,Galaxy A17,Android 16,Chrome,yes,yes,
 B14,Pixel 9,Android 15,Chrome,yes,yes,
 B26,Desktop,Windows 10,Chrome 159,yes,yes,Both private returns arrived from an edge address different from the normal start. Operator unchanged. Rechecked both comparisons. No switch requested.
 B38,Desktop,macOS Tahoe,Safari 26.4,yes,yes,
+B10,iPhone 13,iOS 18,Safari,yes,yes,
+B22,Pixel 8,Android 14,Chrome,yes,yes,
+B34,Desktop,Windows 10,Chrome 155,yes,yes,Delayed page load and confirmation of the original visit. Waited for delivery with no resubmission.
+B46,Desktop,macOS Tahoe,Safari 26.4,yes,yes,
+B41,Desktop,macOS Golden Gate,Safari 27,yes,yes,
+B53,Desktop,Windows 11,Firefox 161,yes,yes,Delayed first return arrived with all five groups timed out. Rechecked the missing readings and kept the original result. Second return arrived from a different edge address with the same operator. No switch requested.

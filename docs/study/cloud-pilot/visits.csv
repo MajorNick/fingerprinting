@@ -85,3 +85,13 @@ B26,r2,private,yes,yes,360,fresh,diff,same,available,available,available,availab
 B38,start,normal,yes,na,,fresh,,,available,available,available,available,available,,,,,
 B38,r1,private,yes,yes,315,fresh,same,same,available,available,available,available,available,same,diff,same,same,diff
 B38,r2,private,yes,yes,353,fresh,same,same,available,available,available,available,available,same,diff,same,same,diff
+B10,start,private,yes,na,,fresh,,,available,available,available,available,available,,,,,
+B22,start,private,yes,na,,fresh,,,available,available,available,available,available,,,,,
+B34,start,private,yes,na,,fresh,,,available,available,available,available,available,,,,,
+B46,start,private,yes,na,,fresh,,,available,available,available,available,available,,,,,
+B41,start,private,yes,na,,fresh,,,available,available,available,available,available,,,,,
+B41,r1,private,yes,yes,316,fresh,same,same,available,available,available,available,available,same,same,same,same,diff
+B41,r2,private,yes,yes,355,fresh,same,same,available,available,available,available,available,same,same,same,same,diff
+B53,start,private,yes,na,,fresh,,,available,available,available,available,available,,,,,
+B53,r1,private,yes,yes,340,fresh,same,same,timeout,timeout,timeout,timeout,timeout,unpaired,unpaired,unpaired,unpaired,unpaired
+B53,r2,private,yes,yes,391,fresh,diff,same,available,available,available,available,available,same,same,same,same,same
