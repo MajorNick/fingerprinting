@@ -4,6 +4,7 @@ import csv
 from html.parser import HTMLParser
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -45,8 +46,11 @@ class Report(HTMLParser):
         self.totals = {}
         self.progress = []
         self.regions = {}
+        self.before_tables = False
+        self.overview = ""
         self.feed(source)
         self.close()
+        self.overview = " ".join(self.overview.split())
 
     def handle_starttag(self, tag, attrs):
         attributes = dict(attrs)
@@ -63,6 +67,7 @@ class Report(HTMLParser):
             if key == "id":
                 self.targets.add(value)
         if tag == "table":
+            self.before_tables = False
             self.rows = []
         if tag == "tr":
             self.row = []
@@ -70,10 +75,14 @@ class Report(HTMLParser):
             self.parts = []
 
     def handle_data(self, data):
+        if self.before_tables:
+            self.overview += data
         if hasattr(self, "parts"):
             self.parts.append(data)
 
     def handle_endtag(self, tag):
+        if tag == "dl":
+            self.before_tables = True
         if tag == "tr":
             self.rows.append(self.row)
         if tag in {"th", "td", "caption", "summary", "dt", "dd"}:
@@ -130,6 +139,35 @@ class CloudReportTests(unittest.TestCase):
         self.assertEqual(len(rows), 7)
         self.assertEqual(rows[1], ["iOS Safari", "0 / 12", "0", "0 / 28", "0"])
         self.assertEqual(rows[-1], ["Total", "0 / 60", "0", "0 / 140", "0"])
+
+    def test_first_return_overview_with_no_records_has_no_agreement_denominator(self):
+        text = self.render().overview
+        self.assertRegex(text, r"40 first returns remain unlogged")
+        self.assertNotRegex(text, r"\d+ of \d+|%")
+
+    def test_first_return_overview_excludes_standalone_starts_and_later_returns(self):
+        text = self.render([
+            visit("B01", mode="normal"), visit("B01", "r1", 299, marker="present"),
+            visit("B01", "r2", 600, hardware_pair="diff"),
+            visit("B02", mode="normal"), visit("B02", "r1", 400, drawing_pair="diff"),
+            visit("B05"), visit("B09"),
+        ]).overview
+        self.assertEqual(re.findall(r"\d+ of \d+", text), ["2 of 2", "1 of 2"])
+        self.assertRegex(text, r"normal starts.*2 of 2.*1 of 2")
+        self.assertIn("38 first returns remain unlogged", text)
+        self.assertNotIn("%", text)
+
+    def test_first_return_overview_keeps_unpaired_groups_in_each_start_denominator(self):
+        text = self.render([
+            visit("B01", mode="normal", display="blocked"),
+            visit("B01", "r1", 320, display_pair="unpaired"),
+            visit("B05"), visit("B05", "r1", 530),
+            visit("B06"), visit("B06", "r1", 540, drawing="skipped", drawing_pair="unpaired"),
+            visit("B07"), visit("B07", "r1", 560, hardware="timeout", hardware_pair="unpaired"),
+        ]).overview
+        self.assertEqual(re.findall(r"\d+ of \d+", text), ["0 of 1", "0 of 1", "2 of 3", "1 of 3"])
+        self.assertRegex(text, r"normal starts.*0 of 1.*private starts.*2 of 3.*1 of 3")
+        self.assertIn("36 first returns remain unlogged", text)
 
     def test_pending_and_incomplete_bookings_have_separate_counts(self):
         page = self.render([visit("B01", mode="normal"), visit("B05"), visit("B09")],
@@ -381,6 +419,8 @@ class CloudReportTests(unittest.TestCase):
                                        "Provisional visits": "0", "Markers present": "40"})
         self.assertEqual(page.tables["Platform progress"][-1],
                          ["Total", "60 / 60", "60", "140 / 140", "0"])
+        self.assertEqual(re.findall(r"\d+ of \d+", page.overview), ["20 of 20"] * 4)
+        self.assertNotIn("unlogged", page.overview)
         self.assertTrue(page.links)
         self.assertFalse(page.links - page.targets)
         self.assertFalse(page.external)

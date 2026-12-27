@@ -105,6 +105,34 @@ def counts(visits, field, keys):
     return [values[k] for k in keys]
 
 
+def agreement_counts(returns):
+    basic = sum(all(v[g + "_pair"] == "same" for g in BASIC) for v in returns)
+    full = sum(all(v[g + "_pair"] == "same" for g in GROUPS) for v in returns)
+    return basic, full
+
+
+def first_return_summary(bookings):
+    planned = sum(c.size == 3 for c in bookings)
+    missing = planned
+    lines = []
+    for mode in ("normal", "private"):
+        returns = [c.visits["r1"] for c in bookings if c.plan["start"] == mode and "r1" in c.visits]
+        total = len(returns)
+        missing -= total
+        if total:
+            basic, full = agreement_counts(returns)
+            lines.append(f"After {mode} starts, all four basic groups agreed in "
+                         f"<strong>{basic} of {total}</strong> and all five in <strong>{full} of {total}</strong>.")
+        else:
+            lines.append(f"No first returns are logged after {mode} starts.")
+    if missing == planned:
+        return f"All {planned} first returns remain unlogged."
+    if missing:
+        lines.append("1 first return remains unlogged." if missing == 1
+                     else f"{missing} first returns remain unlogged.")
+    return " ".join(lines)
+
+
 def repeatability(bookings):
     def row(label, returns):
         total = len(returns)
@@ -115,8 +143,7 @@ def repeatability(bookings):
             percent = f"{100 * count / total:.1f}".removesuffix(".0")
             return f"{count} ({percent}%)"
 
-        basic = sum(all(v[g + "_pair"] == "same" for g in BASIC) for v in returns)
-        full = sum(all(v[g + "_pair"] == "same" for g in GROUPS) for v in returns)
+        basic, full = agreement_counts(returns)
         unpaired = sum(any(v[g + "_pair"] == "unpaired" for g in GROUPS) for v in returns)
         return (label, total, rate(basic), rate(full), rate(unpaired))
 
@@ -351,6 +378,11 @@ dt {font-size:.9rem;color:#d9ebe4;font-weight:500}
 dd {font:400 2.55rem/1.05 var(--serif);margin:.32rem 0 0;font-variant-numeric:lining-nums}
 small {font:.56em/1 var(--serif);color:#c1d9d1}
 section {padding:clamp(1.8rem,4vw,2.7rem) 0;border-bottom:1px solid var(--line)}
+#first-returns {padding-block:1.4rem}
+#first-returns h2 {font-size:1.55rem}
+#first-returns p {max-width:96ch;margin:.45rem 0 0}
+#first-returns p:first-of-type {color:var(--ink);font-size:1rem}
+#first-returns strong {white-space:nowrap;color:var(--green)}
 .heading span,.note,footer {font-size:.88rem;color:var(--muted)}
 .heading span {font-weight:600}
 .note {margin:1rem 0 0}
@@ -503,6 +535,12 @@ def report(bookings):
     <div><dt>Provisional visits</dt><dd>{provisional}</dd></div>
     <div><dt>Markers present</dt><dd>{present}</dd></div>
   </dl>
+  <section id="first-returns">
+    <h2>Agreement on the first private return</h2>
+    <p>{first_return_summary(bookings)}</p>
+    <p>An exact match requires agreement. Different browsers can share the same readings.
+       This lab does not measure recognition accuracy or false links.</p>
+  </section>
   <section id="progress">
     <div class="heading"><h2>Booking progress</h2><span>{state} · {partial} partial</span></div>
     <p>A booking closes when the session ends and ticket removal is verified. A fully logged booking
