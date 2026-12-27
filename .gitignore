@@ -1,0 +1,46 @@
+# Local environments and development state
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+.wrangler/
+.d1/
+*.sqlite*
+*.db
+*.db-*
+
+# Credentials and study keys
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+credentials/
+credentials*.json
+secrets/
+secrets*.json
+keys/
+*.pem
+*.key
+
+# Private wave data, rosters and derived artifacts
+private/
+raw/
+raw-exports/
+raw*.csv
+raw*.json
+exports/
+export*.csv
+export*.json
+roster/
+rosters/
+*roster*.csv
+!docs/research/pilot-roster.csv
+*roster*.json
+*roster*.xlsx
+*.jsonl
+model/
+models/
+artifacts/
+model*.json
+weights*.json
+*.pkl

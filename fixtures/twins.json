@@ -1,0 +1,86 @@
+[
+  {
+    "ref_id": "0cf5638e1437323dcb0f85bb16801b9f",
+    "observation": {
+      "version": 1,
+      "groups": [
+        {
+          "status": "available",
+          "token": "c716b939c91e455fd3e3b5a2eaddbd71f27acdb6299b34123fa1c5ef85345665"
+        },
+        {
+          "status": "available",
+          "token": "780a027b68b7c890583a930bddcb80eae4b762c91a55ab53c3cdf5dce81db7b7"
+        },
+        {
+          "status": "available",
+          "token": "98928b72d842a30cb3459510c0af0f416427dc226e4d844c67322ca6e861bd3c"
+        },
+        {
+          "status": "available",
+          "token": "c7ea881d1909385dd3d6a02f2c255adba5190e801cfedcd2f5759053edc11336"
+        },
+        {
+          "status": "available",
+          "token": "60bbab47c96ccdef0372be44d9cf141abff57fce68a19fab98401030525543ae"
+        }
+      ]
+    }
+  },
+  {
+    "ref_id": "d47b72bde7eed1f863955024dfd33c6e",
+    "observation": {
+      "version": 1,
+      "groups": [
+        {
+          "status": "available",
+          "token": "c716b939c91e455fd3e3b5a2eaddbd71f27acdb6299b34123fa1c5ef85345665"
+        },
+        {
+          "status": "available",
+          "token": "780a027b68b7c890583a930bddcb80eae4b762c91a55ab53c3cdf5dce81db7b7"
+        },
+        {
+          "status": "available",
+          "token": "98928b72d842a30cb3459510c0af0f416427dc226e4d844c67322ca6e861bd3c"
+        },
+        {
+          "status": "available",
+          "token": "c7ea881d1909385dd3d6a02f2c255adba5190e801cfedcd2f5759053edc11336"
+        },
+        {
+          "status": "available",
+          "token": "60bbab47c96ccdef0372be44d9cf141abff57fce68a19fab98401030525543ae"
+        }
+      ]
+    }
+  },
+  {
+    "ref_id": "b0ec08c409d6b2dfd66cec973401d4ad",
+    "observation": {
+      "version": 1,
+      "groups": [
+        {
+          "status": "available",
+          "token": "4cbfda072a2e14d065c7c66830b2f1af290568da5099bf357bc328626522d1ee"
+        },
+        {
+          "status": "available",
+          "token": "9d844e7c98e841d21ea01cd09a54a720cb3c708991754271799a9c43f82c789b"
+        },
+        {
+          "status": "available",
+          "token": "e5a3fc8b7714ea0bb78a3bb9ac51ed04d42ee19943d72eb175fc9969c9f15c8c"
+        },
+        {
+          "status": "available",
+          "token": "e1f6ce3eaa5593ab08eb08d60a3ad617574652b0d579017153ad3b75daa3bb11"
+        },
+        {
+          "status": "available",
+          "token": "8dece24e615d7828ee289f1cda778d5db371221e126aba797c140497c89c0227"
+        }
+      ]
+    }
+  }
+]
