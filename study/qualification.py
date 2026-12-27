@@ -2,12 +2,12 @@
 
 import math
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass, replace
 from decimal import Context, Decimal, localcontext
 from types import MappingProxyType
 
 from .manifest import PLATFORMS
-from .metrics import CASES, Counts
+from .metrics import CASES, Counts, Outcomes
 
 
 def upper_error(n: int, errors: int, family: int = 5) -> float | None:
@@ -60,6 +60,34 @@ def _firefox_balanced(counts):
     return counts["Windows"] - counts["macOS"] in (0, 1)
 
 
+def _reconciles(cell):
+    """Each case has exactly one query type, with the same outcomes at both levels."""
+    unseen = cell.case == "U"
+    tables = (cell.total, *cell.by_platform.values())
+    for stage, denominator in (("observed", "valid"), ("conservative", "attempted")):
+        rows = []
+        for table in tables:
+            outcome, n = getattr(table, stage), getattr(table, denominator)
+            if type(outcome) is not Outcomes or type(n) is not int:
+                return False
+            values = astuple(outcome)
+            if any(type(v) is not int or v < 0 for v in values):
+                return False
+            if (outcome.returns, outcome.unseen) != ((0, n) if unseen else (n, 0)):
+                return False
+            rows.append(values)
+        if any(total != sum(parts) for total, *parts in zip(*rows)):
+            return False
+    for table in tables:
+        lost = table.attempted - table.valid
+        observed = table.observed
+        expected = replace(observed, false_links=observed.false_links + (lost if unseen else 0),
+                           return_unknown=observed.return_unknown + (0 if unseen else lost))
+        if lost < 0 or table.conservative != expected:
+            return False
+    return True
+
+
 def _quota_issues(cell):
     if set(cell.by_platform) != set(PLATFORMS):
         yield f"{cell.case} is missing a platform"
@@ -106,6 +134,9 @@ def qualify(counts: dict[str, Counts], family: int) -> Verdict:
         cell = counts.get(case)
         if not cell or cell.case != case:
             continue
+        if not _reconciles(cell):
+            reasons.append(f"{case} outcomes do not reconcile with coverage and platform counts")
+            continue
         if not cell.total.valid:
             reasons.append(f"{case} has no valid attempts")
         reasons.extend(_quota_issues(cell))
@@ -128,6 +159,8 @@ def qualify(counts: dict[str, Counts], family: int) -> Verdict:
             if (errors + 1) * limit > n or upper >= 1 / limit:
                 reasons.append(f"{case} {label} bound does not clear the target")
 
+    if audited and (None in bounds.values() or None in conservative.values()):
+        reasons.append("All observed and conservative bounds are required")
     status = "inconclusive" if reasons else "numerical_pass"
     if exploratory:
         status = "exploratory"

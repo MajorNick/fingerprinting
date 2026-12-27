@@ -180,6 +180,7 @@ class QualificationTests(unittest.TestCase):
         self.assertFalse(result.reasons)
         self.assertEqual(self.cells["N-S"].pool_size, 1000)
         self.assertEqual(result.bounds, result.conservative_bounds)
+        self.assertTrue(all(result.bounds[case] is not None for case in CASES))
         self.assertGreater(result.bounds["N-S"], 0.90)
         self.assertLess(result.bounds["U"], 0.001)
         self.assertEqual(qualify(self.cells, 20).status, "inconclusive")
@@ -295,6 +296,58 @@ class QualificationTests(unittest.TestCase):
         partial = {p: table for p, table in cell.by_platform.items() if p != PLATFORMS[3]}
         result = qualify({**self.cells, "N-S": replace(cell, by_platform=partial)}, 5)
         self.assertEqual(result.status, "inconclusive")
+
+    def test_wrong_query_type_never_skips_a_required_bound(self):
+        for case, other in (("U", "N-S"), ("N-S", "U")):
+            cell = self.cells[case]
+            wrong = self.cells[other].total.observed
+            for stages in (("observed",), ("conservative",), ("observed", "conservative")):
+                total = replace(cell.total, **dict.fromkeys(stages, wrong))
+                result = qualify({**self.cells, case: replace(cell, total=total)}, 5)
+                with self.subTest(case=case, stages=stages):
+                    self.assertEqual(result.status, "inconclusive")
+                    self.assertTrue(result.reasons)
+
+    def test_platform_outcomes_must_add_up_even_when_denominators_match(self):
+        for case, changes in (("N-S", dict(wrong=1, return_unknown=5)),
+                              ("U", dict(false_links=1, u_unknown=920))):
+            cell = self.cells[case]
+            group = cell.by_platform[PLATFORMS[0]]
+            altered = replace(group.observed, **changes)
+            group = replace(group, observed=altered, conservative=altered)
+            changed = replace(cell, by_platform={**cell.by_platform, PLATFORMS[0]: group})
+            with self.subTest(case=case):
+                self.assertEqual(qualify({**self.cells, case: changed}, 5).status, "inconclusive")
+
+    def test_invalid_outcomes_cannot_be_hidden_in_reconciled_totals(self):
+        for case, changes in (
+            ("N-S", dict(wrong=-1, return_unknown=1)), ("U", dict(false_links=-1, u_unknown=1)),
+            ("N-S", dict(correct=1)), ("U", dict(u_unknown=1)),
+        ):
+            def alter(table):
+                data = table.observed
+                new = replace(data, **{k: getattr(data, k) + v for k, v in changes.items()})
+                return replace(table, observed=new, conservative=new)
+
+            cell = self.cells[case]
+            groups = dict(cell.by_platform)
+            groups[PLATFORMS[0]] = alter(groups[PLATFORMS[0]])
+            changed = replace(cell, total=alter(cell.total), by_platform=groups)
+            with self.subTest(case=case, changes=changes):
+                self.assertEqual(qualify({**self.cells, case: changed}, 5).status, "inconclusive")
+
+    def test_conservative_counts_cannot_change_observed_decisions(self):
+        cell = self.cells["N-S"]
+
+        def improve(table):
+            data = table.conservative
+            new = replace(data, correct=data.correct + 1, return_unknown=data.return_unknown - 1)
+            return replace(table, conservative=new)
+
+        groups = dict(cell.by_platform)
+        groups[PLATFORMS[0]] = improve(groups[PLATFORMS[0]])
+        changed = replace(cell, total=improve(cell.total), by_platform=groups)
+        self.assertEqual(qualify({**self.cells, "N-S": changed}, 5).status, "inconclusive")
 
     def test_unbalanced_enrollment_cannot_hide_behind_balanced_query_groups(self):
         extra = Slot("extra", "extra", "extra", "extra", "blind", PLATFORMS[0], "normal")
