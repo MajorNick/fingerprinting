@@ -15,6 +15,7 @@ ORDERS = {"r1": "First", "r2": "Second"}
 RELATIONS = {"same": "Same", "diff": "Changed", "unverified": "Unverified"}
 BASIC = GROUPS[:-1]
 PAIR = ("same", "diff", "unpaired")
+CATALOG_FIELDS = ("device", "os", "browser")
 
 
 @dataclass
@@ -38,6 +39,14 @@ class Booking:
     @property
     def has_note(self):
         return bool(self.session.get("note", "").strip())
+
+    @property
+    def configuration_changed(self):
+        return self.closed and any(self.session[k] != self.plan[k] for k in CATALOG_FIELDS)
+
+    @property
+    def has_both_returns(self):
+        return ORDERS.keys() <= self.visits.keys()
 
     @property
     def status(self):
@@ -161,7 +170,7 @@ def repeatability(bookings):
 def booking_repeatability(bookings):
     """Count each timed booking once, requiring both comparisons against its own start."""
     def row(label, cases):
-        pairs = [(c.visits["r1"], c.visits["r2"]) for c in cases if ORDERS.keys() <= c.visits.keys()]
+        pairs = [(c.visits["r1"], c.visits["r2"]) for c in cases if c.has_both_returns]
         coverage = (label, f"{len(pairs)} / {len(cases)}", len(cases) - len(pairs))
         if not pairs:
             return (*coverage, "—", "—", "—")
@@ -237,8 +246,26 @@ def network_checks(bookings):
             + table("Network operator", ("Order", *RELATIONS.values()), operators))
 
 
+def address_order_summary(bookings):
+    timed = [c for c in bookings if c.size == 3]
+    paired = [c for c in timed if c.has_both_returns]
+    total = len(paired)
+    coverage = f"Both returns were logged for <strong>{total} / {len(timed)}</strong> timed bookings."
+    if not paired:
+        return coverage + " No address orders can be compared yet."
+
+    expected = {"same": "same", "changed": "diff"}
+    matched = sum(all(c.visits[s]["address"] == expected[c.plan["planned_" + s]] for s in ORDERS)
+                  for c in paired)
+    unknown = sum(any(c.visits[s]["address"] == "unverified" for s in ORDERS) for c in paired)
+    return (coverage + f" Of these, <strong>{matched} / {total}</strong> followed the planned address order "
+            f"and <strong>{unknown} / {total}</strong> had at least one unverified address comparison.")
+
+
 def group_checks(bookings):
     visits = [v for c in bookings for v in c.visits.values()]
+    incomplete = sum(any(v[g] != "available" for g in GROUPS) for v in visits)
+    coverage = f"Incomplete visits · {incomplete} / {len(visits)}" if visits else "No visits logged"
     readings = []
     for group in GROUPS:
         missing = Counter(v[group] for v in visits if v[group] != "available")
@@ -261,7 +288,11 @@ def group_checks(bookings):
     details = table("Returns by start and observed address",
                     ("Order", "Start", "Address", "Logged", *(g.title() for g in GROUPS)),
                     breakdown) if breakdown else "<p>No returns logged.</p>"
-    return (table("Group readings", ("Group", "Available", "Missing", "Causes"), readings)
+    return (f"<p><strong>{coverage}</strong>. A visit counts once if any group was unavailable, "
+            "including the optional drawing. The table counts missing readings separately for each group.</p>"
+            + table("Group readings", ("Group", "Available", "Missing", "Causes"), readings)
+            + '<p class="note">Every accepted return counts once per group. A difference requires two available '
+              'readings. If either reading is unavailable, the comparison is unpaired.</p>'
             + '<div class="split">' + "".join(comparisons) + "</div>"
             + "<details><summary>Breakdown by start, address and return order</summary>"
             + "<p>Each group shows same · different · unpaired, in that order.</p>"
@@ -291,7 +322,7 @@ def visit_column(case, step):
 
 
 def configuration(row):
-    return " · ".join(escape(row[k]) for k in ("device", "os", "browser"))
+    return " · ".join(escape(row[k]) for k in CATALOG_FIELDS)
 
 
 def case_detail(case):
@@ -304,7 +335,7 @@ def case_detail(case):
     summary = (f'<strong>{key}</strong> <span>{actual}{note}</span> <span>{plan["start"].title()}</span> '
                f'<span>{len(case.visits)} / {case.size} {"visit" if case.size == 1 else "visits"}</span> '
                f'<b class="{case.status.lower()}">{case.status}</b>')
-    info = f"Planned for {target}." if target != actual else ""
+    info = f"Planned for {target}." if case.configuration_changed else ""
     if not case.session:
         info = "The configuration shown is the scheduled target. Closure is pending."
     elif case.closed:
@@ -499,6 +530,9 @@ details[open]>summary::after {content:"−"}
 def report(bookings):
     all_visits = [v for case in bookings for v in case.visits.values()]
     closed = sum(case.closed for case in bookings)
+    changed = sum(case.configuration_changed for case in bookings)
+    configs = (f"Configurations differing from plan · {changed} / {closed} closed "
+               f"{'slot' if closed == 1 else 'slots'}" if closed else "No closed slots to compare")
     planned = sum(case.size for case in bookings)
     provisional = sum(len(case.visits) for case in bookings if not case.closed)
     present = sum(v["marker"] == "present" for v in all_visits)
@@ -526,7 +560,7 @@ def report(bookings):
   <div class="intro">
     <p class="kicker">Exploratory compatibility study · Started 27 Dec 2026 UTC</p>
     <h1>BrowserStack pilot</h1>
-    <p>The plan covers {len(bookings)} cloud bookings and {planned} scheduled visits. Each comparison stays within one booking.
+    <p>The plan assigns {planned} visits to {len(bookings)} booking slots. Each comparison stays within one booking.
       These records cannot establish distinct physical devices or independent people.</p>
   </div>
   <dl>
@@ -538,14 +572,18 @@ def report(bookings):
   <section id="first-returns">
     <h2>Agreement on the first private return</h2>
     <p>{first_return_summary(bookings)}</p>
-    <p>An exact match requires agreement. Different browsers can share the same readings.
+    <p>These counts include every accepted first return, even when readings are missing or the timing
+       falls outside the window. Different browsers can share the same readings.
        This lab does not measure recognition accuracy or false links.</p>
   </section>
   <section id="progress">
     <div class="heading"><h2>Booking progress</h2><span>{state} · {partial} partial</span></div>
-    <p>A booking closes when the session ends and ticket removal is verified. A fully logged booking
-       also has every scheduled visit. All tables include provisional visits from pending bookings.</p>
+    <p>Each scheduled slot counts once, even if setup took several attempts. The operator records closure after ending the session
+       and verifying ticket removal. A fully logged booking also has every scheduled visit.
+       All tables include provisional visits from pending bookings.</p>
     {progress(bookings)}
+    <p class="note"><strong>{configs}</strong>. When a substitute fills a slot, its results apply only to
+       the configuration used. See <code>setups.csv</code> for setup attempts abandoned before measurement.</p>
   </section>
   <section id="checks">
     <h2>Starts and private returns</h2>
@@ -572,11 +610,10 @@ def report(bookings):
     <p>The schedule specifies an address relation for each return. No network change was requested.
        The observed address and operator are compared with the start. A spontaneous change cannot confirm a controlled switch.</p>
     <div class="split network">{network_checks(bookings)}</div>
+    <p class="note">{address_order_summary(bookings)}</p>
   </section>
   <section id="groups">
     <h2>Reading availability and agreement</h2>
-    <p>Availability covers every logged visit. Each return counts once per group, including when
-       one or both readings are missing. The drawing was optional.</p>
     {group_checks(bookings)}
   </section>
   <section id="cases">

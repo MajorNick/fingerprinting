@@ -245,6 +245,22 @@ class CloudReviewTests(unittest.TestCase):
             with self.subTest(r1=field):
                 self.invalid("visits", [visit(), visit("B01", "r1", "private", **{field: bad})])
 
+    def test_reject_skipped_basic_group_even_when_correctly_unpaired(self):
+        for group in ("environment", "display", "hardware", "region"):
+            with self.subTest(group=group, step="start"):
+                self.invalid("visits", [visit(**{group: "skipped"})])
+            with self.subTest(group=group, step="r1"):
+                later = visit("B01", "r1", "private", **{group: "skipped", group + "_pair": "unpaired"})
+                self.invalid("visits", [visit(), later])
+
+    def test_allow_skipped_drawing_and_measurement_failures_in_any_group(self):
+        failures = ("absent", "unsupported", "unstable", "blocked", "timeout", "error")
+        rows = [visit(f"B{i:02}", environment=status, display=status, hardware=status,
+                      region=status, drawing=status) for i, status in enumerate(failures, 1)]
+        rows.extend([visit("B07"), visit("B07", "r1", "private", drawing="skipped", drawing_pair="unpaired")])
+        self.write("visits", rows)
+        self.assertEqual(self.report()["unavailable"], {**dict.fromkeys(failures, 5), "skipped": 1})
+
     def test_unpaired_requires_and_follows_a_missing_endpoint(self):
         for first, later, pair in (("available", "available", "unpaired"),
                                    ("absent", "available", "same"),

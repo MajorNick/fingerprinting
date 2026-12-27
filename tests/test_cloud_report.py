@@ -40,6 +40,7 @@ class Report(HTMLParser):
         super().__init__()
         self.tables = {}
         self.summaries = []
+        self.paragraphs = []
         self.external = []
         self.links = set()
         self.targets = set()
@@ -71,7 +72,7 @@ class Report(HTMLParser):
             self.rows = []
         if tag == "tr":
             self.row = []
-        if tag in {"th", "td", "caption", "summary", "dt", "dd"}:
+        if tag in {"th", "td", "caption", "summary", "dt", "dd", "p"}:
             self.parts = []
 
     def handle_data(self, data):
@@ -85,10 +86,12 @@ class Report(HTMLParser):
             self.before_tables = True
         if tag == "tr":
             self.rows.append(self.row)
-        if tag in {"th", "td", "caption", "summary", "dt", "dd"}:
+        if tag in {"th", "td", "caption", "summary", "dt", "dd", "p"}:
             value = " ".join("".join(self.parts).split())
             if tag == "summary":
                 self.summaries.append(value)
+            elif tag == "p":
+                self.paragraphs.append(value)
             elif tag == "dt":
                 self.metric = value
             elif tag == "dd":
@@ -181,6 +184,20 @@ class CloudReportTests(unittest.TestCase):
         self.assertEqual(page.progress[:2], [(2, 12), (3, 28)])
         self.assertEqual(page.progress[-2:], [(2, 60), (3, 140)])
 
+    def test_configuration_changes_use_closed_slots_even_when_partial_and_ignore_unrelated_notes(self):
+        page = self.render([
+            visit("B01", mode="normal"), visit("B05"), visit("B09"), visit("B10"),
+        ], [
+            self.session("B01", device="iPhone 15", os="iOS 17", note="Changed then interrupted"),
+            self.session("B09", note="Delayed confirmation"),
+            self.session("B10", os="iOS 17", note="Different release"),
+        ])
+        self.assertRegex(" ".join(page.paragraphs), r"Configurations differing from plan · 2 / 3 closed slots")
+        self.assertEqual(page.tables["Platform progress"][-1],
+                         ["Total", "3 / 60", "2", "4 / 140", "1"])
+        self.assertTrue(any("iPhone 16 · iOS 18 · Safari" in p for p in page.paragraphs))
+        self.assertEqual(page.external, [])
+
     def test_returns_use_the_start_clock_and_include_both_endpoints(self):
         page = self.render([
             visit("B01", mode="normal"), visit("B01", "r1", 300), visit("B01", "r2", 1800),
@@ -215,6 +232,27 @@ class CloudReportTests(unittest.TestCase):
             ["First return", "2", "1", "0"], ["Second return", "1", "0", "1"],
         ])
 
+    def test_address_order_requires_both_observations_in_the_same_booking(self):
+        page = self.render([
+            visit("B01", mode="normal"), visit("B01", "r1", 299), visit("B01", "r2", 600, address="diff"),
+            visit("B02", mode="normal"), visit("B02", "r1", 350, address="diff"), visit("B02", "r2", 650),
+            visit("B03", mode="normal"), visit("B03", "r1", 310, address="diff"), visit("B03", "r2", 610),
+            visit("B04", mode="normal"), visit("B04", "r1", 320), visit("B04", "r2", 620),
+            visit("B05"), visit("B05", "r1", 315, address="diff"), visit("B05", "r2", 640, address="diff"),
+            visit("B06"), visit("B06", "r1", 330, address="unverified", operator="unverified"),
+            visit("B06", "r2", 630), visit("B07"), visit("B07", "r1", 370), visit("B09"),
+        ], [self.session("B02"), self.session("B07", note="Interrupted"), self.session("B09")])
+        # B01 and B02 followed the two different planned sequences. B03 saw the reverse.
+        summary = [p for p in page.paragraphs if "address order" in p.lower()]
+        self.assertEqual(len(summary), 1)
+        self.assertEqual(re.findall(r"\d+ / \d+", summary[0]), ["6 / 40", "2 / 6", "1 / 6"])
+
+    def test_no_joint_address_result_without_a_second_return(self):
+        page = self.render([visit("B01", mode="normal"), visit("B01", "r1", 310), visit("B09")])
+        summary = [p for p in page.paragraphs if "address order" in p.lower()]
+        self.assertEqual(len(summary), 1)
+        self.assertEqual(re.findall(r"\d+ / \d+", summary[0]), ["0 / 40"])
+
     def test_missing_groups_stay_in_the_return_denominator(self):
         page = self.render([
             visit("B01", mode="normal", drawing="skipped"),
@@ -235,6 +273,21 @@ class CloudReportTests(unittest.TestCase):
             ["First", "Private", "Unverified", "1", *["1 · 0 · 0"] * 5],
             ["Second", "Normal", "Same", "1", *["1 · 0 · 0"] * 4, "0 · 0 · 1"],
         ])
+
+    def test_incomplete_visits_count_each_visit_once_even_when_two_returns_are_unpaired(self):
+        page = self.render([
+            visit("B01", mode="normal", environment="timeout", display="timeout",
+                  hardware="timeout", region="timeout", drawing="timeout"),
+            visit("B01", "r1", 300, environment_pair="unpaired", display_pair="unpaired",
+                  hardware_pair="unpaired", region_pair="unpaired", drawing_pair="unpaired"),
+            visit("B01", "r2", 600, environment_pair="unpaired", display_pair="unpaired",
+                  hardware_pair="unpaired", region_pair="unpaired", drawing_pair="unpaired"),
+            visit("B05"), visit("B05", "r1", 320, drawing_pair="diff"),
+            visit("B09", drawing="skipped"),
+        ])
+        self.assertRegex(" ".join(page.paragraphs), r"Incomplete visits\s*·\s*2 / 6\b")
+        self.assertEqual(page.tables["First return"][-1], ["Drawing", "0", "1", "1"])
+        self.assertEqual(page.tables["Second return"][-1], ["Drawing", "0", "0", "1"])
 
     def test_repeatability_keeps_all_returns_and_counts_each_unpaired_return_once(self):
         page = self.render([

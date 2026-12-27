@@ -118,6 +118,7 @@ def read_visits(plan):
         check(row["native"] in ("yes", "unverified"), where, "invalid native status")
         check(row["marker"] in ("fresh", "present", "unverified"), where, "invalid marker")
         check(all(row[g] in STATUSES for g in GROUPS), where, "invalid group status")
+        check(all(row[g] != "skipped" for g in GROUPS[:-1]), where, "only drawing may be skipped")
         if not prior:
             check(row["prior_closed"] == "na" and
                   not any(row[k] for k in ("elapsed_s", "address", "operator", *PAIRS)),
