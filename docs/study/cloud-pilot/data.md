@@ -17,6 +17,12 @@ The [schedule](schedule.csv) was fixed before the new lab sessions. It mirrors t
 | environment through drawing | The five status fields for this visit, including any timeouts or unavailable values. |
 | fields ending in _pair | Each of the five groups compared with **start**. Same or diff requires both values. Unpaired means one or both were unavailable. Blank for the start. |
 
+## Setup attempts outside the visit count
+
+[setups.csv](setups.csv) lists configurations abandoned before measurement. Each row identifies the planned slot and the order of its setup attempts. A switch through the Live toolbar does not establish a separate hardware allocation. An ended launch with no accepted visit contributes no comparison. The issued and removed columns count single-use tickets. A zero means no ticket was needed. An ordinary landing page, a corrected address or a rejected keystroke on an otherwise successful launch does not create another row.
+
+If the catalog target changes, [schedule.csv](schedule.csv) retains the original plan and [sessions.csv](sessions.csv) identifies the measured configuration and reason. The planned configuration remains unmeasured. Never count a substitute as a success for a blocked OS release. Review the setup file separately when describing availability. A completed slot can have several unsuccessful setup attempts.
+
 ## One row per ended case
 
 [sessions.csv](sessions.csv) records the observed catalog configuration after ending the session and checking cleanup. Desktop is a remote session. Browser names without a version indicate the catalog browser supplied with the phone. A missing session row means the case has no recorded closeout yet. A closeout can include a partial case, with the reason in its note. An accepted visit does not imply a complete reading.

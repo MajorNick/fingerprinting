@@ -18,6 +18,26 @@ class CloudScheduleTests(unittest.TestCase):
         content = SCHEDULE.read_bytes().replace(b"\r\n", b"\n")
         self.assertEqual(hashlib.sha256(content).hexdigest(), ORIGINAL)
 
+    def test_abandoned_setups_have_no_visits_or_outstanding_tickets(self):
+        with SCHEDULE.open(encoding="utf-8", newline="") as source:
+            cases = {row["case"]: row for row in csv.DictReader(source)}
+        with SCHEDULE.with_name("sessions.csv").open(encoding="utf-8", newline="") as source:
+            closed = {row["case"]: row for row in csv.DictReader(source)}
+        attempts = {}
+        with SCHEDULE.with_name("setups.csv").open(encoding="utf-8", newline="") as source:
+            for row in csv.DictReader(source, strict=True):
+                case = row["case"]
+                with self.subTest(case=case, attempt=row["attempt"]):
+                    self.assertIn(case, cases)
+                    attempts[case] = attempts.get(case, 0) + 1
+                    self.assertEqual(row["attempt"], str(attempts[case]))
+                    self.assertEqual(row["accepted"], "0")
+                    self.assertIn(row["issued"], ("0", cases[case]["visits"]))
+                    self.assertEqual(row["issued"], row["removed"])
+                    self.assertTrue(row["issue"].strip() and row["disposition"].strip())
+                    if case in closed:
+                        self.assertTrue(closed[case]["note"].strip())
+
     def test_every_cloud_assignment_corresponds_to_its_field_slot(self):
         with SCHEDULE.open(encoding="utf-8", newline="") as source:
             bookings = list(csv.DictReader(source))
