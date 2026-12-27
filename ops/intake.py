@@ -58,7 +58,8 @@ class NodeQueue:
     def purge(self, digests):
         self._request("purge", digests=digests)
 
-    def revoke_unused(self, digest):
+    def revoke_unused(self, digest, *, attempted=True):
+        # The disposable Worker never receives offline attempt information.
         return self._request("revoke_unused", digest=digest) is True
 
     def close(self):
@@ -85,8 +86,9 @@ class NodeQueue:
 class DiskQueue:
     """Private, on-machine D1-format copy. No hosted credentials or transport."""
 
-    def __init__(self, db):
+    def __init__(self, db, remember):
         self.db = db
+        self.remember = remember
 
     def expire(self):
         now = int(time.time())
@@ -99,7 +101,9 @@ class DiskQueue:
                 SELECT digest,NULL FROM tickets WHERE valid_until <= ?
                 AND NOT EXISTS (SELECT 1 FROM redemptions WHERE digest=tickets.digest)
             """, (now - INTAKE_LIMIT, now)).fetchall()
-            self.db.executemany("DELETE FROM tickets WHERE digest=?", [(r["digest"],) for r in expired])
+            if expired:
+                self.remember({r["digest"]: r["receipt"] is not None for r in expired})
+                self.db.executemany("DELETE FROM tickets WHERE digest=?", [(r["digest"],) for r in expired])
         return expired
 
     def snapshot(self):
@@ -118,6 +122,9 @@ class DiskQueue:
         return packet
 
     def purge(self, digests):
+        # Keep the verified receipt closed even if only older copies survive
+        # a crash immediately after this purge.
+        self.remember()
         with self.db:
             self.db.executemany("DELETE FROM tickets WHERE digest=?", [(d,) for d in digests])
             require(not self.db.execute("""
@@ -125,9 +132,13 @@ class DiskQueue:
             """, (json.dumps(digests),)).fetchone())
             require(not self.db.execute("PRAGMA foreign_key_check").fetchone())
 
-    def revoke_unused(self, digest):
+    def revoke_unused(self, digest, *, attempted=True):
         with self.db:
-            return self.db.execute("""
+            removed = self.db.execute("""
                 DELETE FROM tickets WHERE digest=? AND NOT EXISTS (
                     SELECT 1 FROM redemptions WHERE digest=tickets.digest)
             """, (digest,)).rowcount == 1
+            if removed:
+                # The independent guard must commit before the queue transaction.
+                self.remember({digest: attempted})
+            return removed

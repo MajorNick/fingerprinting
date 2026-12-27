@@ -751,3 +751,235 @@ class FieldTests(unittest.TestCase):
             input=duplicate.encode(), capture_output=True, timeout=10)
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse(b"invalid" in result.stderr + result.stdout)
+
+    def test_early_review_preserves_the_same_return_for_later_decision(self):
+        self.submit("P01-0")
+        receipt = self.submit("P01-1", 360)
+        with FieldStudy("trial") as field:
+            field.sync()
+            with self.assertRaises(StudyError):
+                field.review("P01-1", PRIVATE)
+            pending = visit(field.snapshot(), 1, 1)
+            self.assertEqual(pending["status"], "received")
+            self.assertTrue(pending["receipt"] == receipt)
+            field.review("P01-0", NORMAL)
+            approved = visit(field.review("P01-1", PRIVATE), 1, 1)
+            self.assertEqual(approved["status"], "valid")
+            self.assertTrue(approved["receipt"] == receipt)
+
+    def test_early_witnessed_failure_does_not_revoke_code(self):
+        self.submit("P01-0")
+        proof = dict(attempted_at=self.started + 360, revision="study-v1", canvas=False, address_tag="a" * 64)
+        with FieldStudy("trial") as field:
+            code = field.reveal("P01-1")
+            with self.assertRaises(StudyError):
+                field.record_failure("P01-1", PRIVATE, proof)
+            self.assertTrue(field.reveal("P01-1") == code)
+            field.review("P01-0", NORMAL)
+            state = field.record_failure("P01-1", PRIVATE, proof)
+            self.assertEqual(visit(state, 1, 1)["status"], "collection_failed")
+
+    def test_second_return_waits_for_first_return_timestamp(self):
+        self.submit("P01-0")
+        self.submit("P01-2", 600, "b")
+        with FieldStudy("trial") as field:
+            field.sync()
+            field.review("P01-0", NORMAL)
+            with self.assertRaises(StudyError):
+                field.review("P01-2", PRIVATE)
+            self.submit("P01-1", 360)
+            field.sync()
+            self.assertEqual(visit(field.review("P01-2", PRIVATE), 1, 2)["status"], "valid")
+            self.assertEqual(visit(field.review("P01-1", PRIVATE), 1, 1)["status"], "valid")
+
+    def test_restore_only_derivatives_removes_stale_copies_and_preserves_refreeze(self):
+        self.submit("P01-0")
+        self.submit("P02-0")
+        backup = self.home / "backup"
+        backup.mkdir(mode=0o700)
+        with FieldStudy("trial") as field:
+            field.sync()
+            field.review("P01-0", NORMAL)
+            field.review("P02-0", NORMAL)
+            self.finish_remaining(field)
+            freeze(field)
+            original = field.model_directory() / "candidate"
+            original.write_text("old")
+            (self.root / "models" / "candidate").write_text("old")
+            shutil.copytree(self.root / "models", backup / "models")
+            for name in ("scoring.json", "evaluation.json"):
+                shutil.copy2(self.root / name, backup / name)
+            field.withdraw("P01")
+        shutil.copytree(backup, self.root, dirs_exist_ok=True)
+        with FieldStudy("trial") as field:
+            for name in ("scoring.json", "evaluation.json", "models"):
+                self.assertFalse((self.root / name).exists())
+            freeze(field)
+            rebuilt = field.model_directory() / "candidate"
+            rebuilt.write_text("new")
+        self.assertEqual(len(load_scoring("trial")["references"]), 1)
+        self.assertEqual(sum(row["status"] == "withdrawn" for row in load_labels("trial")), 3)
+        # A repeated withdrawal must leave the newly frozen, compliant files in service.
+        with FieldStudy("trial") as field:
+            field.withdraw("P01")
+        self.assertEqual(len(load_scoring("trial")["references"]), 1)
+        # A later partial restore cannot revive a pre-withdrawal model.
+        shutil.copytree(backup / "models", self.root / "models", dirs_exist_ok=True)
+        self.assertEqual(len(load_scoring("trial")["references"]), 1)
+        self.assertFalse((self.root / "models" / "candidate").exists())
+        self.assertFalse(original.exists())
+        self.assertEqual(rebuilt.read_text(), "new")
+        shutil.copy2(backup / "scoring.json", self.root / "scoring.json")
+        with self.assertRaises(StudyError):
+            load_scoring("trial")
+        self.assertFalse((self.root / "scoring.json").exists())
+        self.assertFalse(rebuilt.exists())
+
+    def test_damaged_restore_cannot_block_derivative_purge_or_withdrawal(self):
+        for damage in ("permissions", "seal"):
+            FieldStudy.create(damage, inventory(), encrypted_storage=True)
+            with self.subTest(damage=damage), FieldStudy(damage) as field:
+                field.withdraw("P01")
+                self.finish_remaining(field)
+                freeze(field)
+                stale = field.root / "evaluation.json"
+                stale.write_text("old")
+                if damage == "permissions":
+                    stale.chmod(0o644)
+                else:
+                    with closing(sqlite3.connect(field.root / "control.sqlite")) as db, db:
+                        db.execute("UPDATE study SET seal='incomplete'")
+                field.maintenance()
+                self.assertFalse(stale.exists())
+                self.assertFalse((field.root / "scoring.json").exists())
+                self.assertEqual(field.withdraw("P02")["counts"]["withdrawn"], 6)
+
+    def test_interrupted_expiry_still_allows_loss_reporting_and_withdrawal(self):
+        self.submit("P01-0", evidence=False)
+        with FieldStudy("trial") as field:
+            with self._db("control.sqlite") as db, db:
+                db.execute("""CREATE TRIGGER fail_expiry BEFORE UPDATE ON visits
+                              WHEN NEW.reason='lost_intake'
+                              BEGIN SELECT RAISE(ABORT, 'interrupted'); END""")
+            with patch("time.time", return_value=self.started + 172800):
+                with self.assertRaises(StudyError):
+                    field.maintenance()
+        with self._db("control.sqlite") as db, db:
+            db.execute("DROP TRIGGER fail_expiry")
+        with patch("time.time", return_value=self.started + 172800):
+            with FieldStudy("trial") as field:
+                state = field.snapshot()
+                self.assertEqual(state["counts"]["lost"], 1)
+                self.assertEqual(state["counts"]["attempted"], 1)
+                self.assertEqual(state["counts"]["pending"], 0)
+                self.assertEqual(field.withdraw("P01")["counts"]["withdrawn"], 3)
+
+    def test_interrupted_revocation_never_counts_decline_as_attempt(self):
+        with FieldStudy("trial") as field:
+            with self._db("control.sqlite") as db, db:
+                db.execute("""CREATE TRIGGER fail_mark BEFORE UPDATE ON visits
+                              WHEN NEW.status='declined'
+                              BEGIN SELECT RAISE(ABORT, 'interrupted'); END""")
+            with self.assertRaises(StudyError):
+                field.mark("P09-0", "declined")
+        with self._db("control.sqlite") as db, db:
+            db.execute("DROP TRIGGER fail_mark")
+        with FieldStudy("trial") as field:
+            self.assertEqual(field.snapshot()["counts"]["attempted"], 0)
+            with self.assertRaises(StudyError):
+                field.reveal("P09-0")
+            self.assertEqual(field.withdraw("P09")["counts"]["withdrawn"], 1)
+
+    def test_missing_queue_digest_without_intent_is_quarantined(self):
+        with self._db("intake.sqlite") as queue, self._db("control.sqlite") as db, queue:
+            digest = db.execute("SELECT digest FROM visits WHERE visit_id='P09-0'").fetchone()[0]
+            queue.execute("DELETE FROM tickets WHERE digest=?", (digest,))
+        with FieldStudy("trial") as field:
+            state = field.snapshot()
+            self.assertEqual(state["counts"]["lost"], 1)
+            self.assertEqual(state["counts"]["attempted"], 0)
+            with self.assertRaises(StudyError):
+                field.reveal("P09-0")
+            self.assertEqual(field.withdraw("P09")["counts"]["withdrawn"], 1)
+
+    def test_failed_provisioning_leaves_no_partial_wave_or_guard(self):
+        from ops.field import MIGRATION
+        broken = self.home / "broken.sql"
+        broken.write_text(MIGRATION.read_text() + """
+            CREATE TRIGGER stop BEFORE INSERT ON tickets BEGIN SELECT RAISE(ABORT, 'stop'); END;
+        """)
+        before = set(self.home.iterdir())
+        with patch("ops.field.MIGRATION", broken):
+            with self.assertRaises(StudyError):
+                FieldStudy.create("interrupted", inventory(), encrypted_storage=True)
+        self.assertTrue(set(self.home.iterdir()) == before)
+        FieldStudy.create("interrupted", inventory(), encrypted_storage=True)
+        with FieldStudy("interrupted") as field:
+            self.assertEqual(field.snapshot()["counts"]["pending"], 140)
+        with FieldStudy("trial") as field:
+            self.assertEqual(field.snapshot()["counts"]["pending"], 140)
+
+    def test_interrupted_expiry_retires_tags_after_the_last_comparison(self):
+        self.submit("P01-0")
+        with FieldStudy("trial") as field:
+            field.sync()
+            field.review("P01-0", NORMAL)
+            with self._db("control.sqlite") as db, db:
+                db.execute("""CREATE TRIGGER fail_expiry BEFORE UPDATE ON visits
+                              WHEN NEW.status='expired'
+                              BEGIN SELECT RAISE(ABORT, 'interrupted'); END""")
+            with patch("time.time", return_value=self.started + 172800), self.assertRaises(StudyError):
+                field.maintenance()
+        with self._db("control.sqlite") as db, db:
+            db.execute("DROP TRIGGER fail_expiry")
+        with FieldStudy("trial") as field:
+            self.assertEqual(field.snapshot()["counts"]["pending"], 0)
+        with self._db("control.sqlite") as db:
+            self.assertEqual(db.execute("SELECT count(address_tag) FROM quality").fetchone()[0], 0)
+
+    def test_verified_transfer_waits_for_restore_guard_before_purge(self):
+        receipt = self.submit("P01-0")
+        guard = self.home / ".trial.retention.sqlite"
+        with FieldStudy("trial") as field:
+            with closing(sqlite3.connect(guard)) as db, db:
+                db.execute("""CREATE TRIGGER fail_close BEFORE INSERT ON closed
+                              WHEN NEW.visit_id='P01-0'
+                              BEGIN SELECT RAISE(ABORT, 'interrupted'); END""")
+            with self.assertRaises(StudyError):
+                field.sync()
+        with self._db("intake.sqlite") as queue:
+            self.assertEqual(queue.execute("SELECT count(*) FROM redemptions").fetchone()[0], 1)
+        with closing(sqlite3.connect(guard)) as db, db:
+            db.execute("DROP TRIGGER fail_close")
+        with FieldStudy("trial") as field:
+            self.assertTrue(visit(field.sync())["receipt"] == receipt)
+        with self._db("intake.sqlite") as queue:
+            self.assertEqual(queue.execute("SELECT count(*) FROM redemptions").fetchone()[0], 0)
+
+    def test_maintenance_applies_withdrawal_after_interruption_in_open_wave(self):
+        self.submit("P01-0")
+        with FieldStudy("trial") as field:
+            field.sync()
+            with self._db("control.sqlite") as db, db:
+                db.execute("""CREATE TRIGGER fail_removal BEFORE DELETE ON inventory
+                              BEGIN SELECT RAISE(ABORT, 'interrupted'); END""")
+            with self.assertRaises(StudyError):
+                field.withdraw("P01")
+            with self._db("control.sqlite") as db, db:
+                db.execute("DROP TRIGGER fail_removal")
+            field.maintenance()
+            state = field.snapshot()
+            self.assertEqual(state["counts"]["withdrawn"], 3)
+            self.assertIsNone(visit(state)["receipt"])
+
+    def test_maintenance_removes_derivatives_restored_in_open_wave(self):
+        (self.root / "models" / "candidate").write_text("old")
+        backup = self.home / "backup"
+        shutil.copytree(self.root / "models", backup)
+        with FieldStudy("trial") as field:
+            field.withdraw("P01")
+            shutil.copytree(backup, self.root / "models")
+            (self.root / "evaluation.json").write_text("old")
+            field.maintenance()
+            self.assertFalse((self.root / "models").exists())
+            self.assertFalse((self.root / "evaluation.json").exists())

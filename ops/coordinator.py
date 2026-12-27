@@ -178,18 +178,23 @@ class Coordinator:
         return dict(rehearsal=self._rehearsal, counts=counts, slots=slots)
 
     def _classify(self, rows, row, plan):
+        # A pending prerequisite is not a failed prerequisite. Leave the visit
+        # available until the operator can make a decision on complete facts.
+        if plan.network:
+            anchor = rows[row["slot"] + "-0"]
+            require(anchor["status"] not in ("pending", "received"))
+            if row["visit_id"].endswith("-2"):
+                first = rows[row["slot"] + "-1"]
+                require(first["status"] != "pending")
         if row["freshness"] == "present":
             return "deviation", "marker_present"
         if plan.network:
-            anchor = rows[row["slot"] + "-0"]
             if anchor["status"] not in ACCEPTED:
                 return "unverified", "missing_anchor"
             if not 300 <= row["received_at"] - anchor["received_at"] <= 1800:
                 return "deviation", "outside_window"
             if row["visit_id"].endswith("-2"):
-                first = rows[row["slot"] + "-1"]
-                if first["status"] == "pending" or (first["received_at"] and
-                                                    first["received_at"] >= row["received_at"]):
+                if first["received_at"] is not None and first["received_at"] >= row["received_at"]:
                     return "deviation", "out_of_order"
             actual = _network(anchor, row)
             if actual == "unverified":
@@ -245,7 +250,7 @@ class Coordinator:
             require(reason != "not_new" or self._plan[visit_id].role == "unseen")
             status = "unverified" if reason in UNVERIFIED else "deviation"
         if row["status"] == "pending":
-            require(self._queue.revoke_unused(row["digest"]))
+            require(self._queue.revoke_unused(row["digest"], attempted=status not in NON_ATTEMPTS))
         with self._db:
             self._finish(row, status, reason, {})
         return self.snapshot()

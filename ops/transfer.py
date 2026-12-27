@@ -67,7 +67,7 @@ def freeze(field):
     require(isinstance(field, FieldStudy) and time.time() <= field._started + 37 * DAY)
     field.sync()
     outputs = _prepare(field)
-    seal = {}
+    seal = {"withdrawn": field._withdrawals(), "generation": secrets.token_hex(16)}
     for name, data in zip(FIELD_FILES, outputs, strict=True):
         path = field.root / name
         path.unlink(missing_ok=True)

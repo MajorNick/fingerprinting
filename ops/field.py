@@ -1,14 +1,17 @@
 """Restricted pilot custody on an independently encrypted operator volume."""
 
 import fcntl
+import hashlib
+import json
 import os
 import re
 import secrets
 import shutil
 import sqlite3
 import stat
+import tempfile
 import time
-from contextlib import ExitStack, closing
+from contextlib import ExitStack, closing, contextmanager
 from pathlib import Path
 
 from . import StudyError, require
@@ -39,6 +42,25 @@ def locations(wave):
     return home / wave, home / f".{wave}.retention.sqlite"
 
 
+@contextmanager
+def _stage(root, guard_path):
+    """Only publish closed, complete databases. Never replace another wave."""
+    require(not root.exists() and not root.is_symlink() and not guard_path.exists())
+    with tempfile.TemporaryDirectory(prefix=".fieldbook-create-", dir=root.parent) as stage:
+        wave = Path(stage) / "wave"
+        wave.mkdir(mode=0o700)
+        guard = Path(stage) / "guard"
+        yield wave, guard
+        os.link(guard, guard_path)  # exclusive publication, even for a racing creator
+        try:
+            require(not root.exists() and not root.is_symlink())
+            wave.rename(root)
+        except BaseException:
+            if guard_path.exists() and os.path.samestat(guard_path.lstat(), guard.lstat()):
+                guard_path.unlink()
+            raise
+
+
 def _open_db(resources, path, create=False):
     if create:
         path.touch(mode=0o600, exist_ok=False)
@@ -67,13 +89,19 @@ def _verify_directory(root, info):
                             (info["wave"], info["started"]))
 
 
-def _remove_derivatives(root, marker):
-    for name in FIELD_FILES:
-        (root / name).unlink(missing_ok=True)
+def _models(root, marker):
     models = root / "models"
     if models.exists():
         private(models, directory=True)
         require(private(models / ".fieldbook").read_text(encoding="ascii") == marker)
+    return models
+
+
+def _remove_derivatives(root, marker):
+    models = _models(root, marker)
+    for name in FIELD_FILES:
+        (root / name).unlink(missing_ok=True)
+    if models.exists():
         shutil.rmtree(models)
 
 
@@ -102,10 +130,7 @@ class FieldStudy(Coordinator):
         require(encrypted_storage is True and type(inventory) is dict)
         try:
             manifest = pilot_manifest(inventory)
-            root, guard_path = locations(wave)
-            require(not guard_path.exists())
-            root.mkdir(mode=0o700)
-            with ExitStack() as resources:
+            with _stage(*locations(wave)) as (root, guard_path), ExitStack() as resources:
                 guard = _open_db(resources, guard_path, create=True)
                 control = _open_db(resources, root / "control.sqlite", create=True)
                 intake = _open_db(resources, root / "intake.sqlite", create=True)
@@ -153,9 +178,9 @@ class FieldStudy(Coordinator):
                 require(intake.execute("PRAGMA application_id").fetchone()[0] == info["scope"])
                 saved = control.execute("SELECT wave,started FROM study").fetchone()
                 require(saved and saved["wave"] == wave and saved["started"] == info["started"])
-                self._setup(control, DiskQueue(intake), False)
+                self._setup(control, DiskQueue(intake, self._remember), False)
                 self._resources = resources
-                self._restore()
+                self.maintenance()
                 self._resources = resources.pop_all()
             except (OSError, sqlite3.Error, ValueError, TypeError):
                 raise StudyError("Private wave unavailable") from None
@@ -166,55 +191,106 @@ class FieldStudy(Coordinator):
         finally:
             self.close()
 
-    def _remember(self):
-        # Keep only blank schedule positions in this separate restore safeguard.
+    def _remember(self, closing=None):
+        # Persist the attempt bit and blank position before committing a deletion.
+        closing = closing or {}
+        withdrawn = set(self._withdrawals())
         with self._guard:
             self._guard.executemany("INSERT OR IGNORE INTO closed VALUES(?,?)", [
-                (row["visit_id"], row["status"] not in NON_ATTEMPTS)
-                for row in self._rows().values() if row["status"] != "pending"
+                (row["visit_id"], closing.get(row["digest"], row["status"] not in NON_ATTEMPTS))
+                for row in self._rows().values()
+                if row["slot"] not in withdrawn and
+                (row["status"] != "pending" or row["digest"] in closing)
             ])
 
-    def _restore(self):
-        # Apply the independent record of withdrawals before any operator access.
-        withdrawn = [r[0] for r in self._guard.execute("SELECT slot FROM withdrawn")]
+    def _reconcile_withdrawals(self):
+        # A prior removal can have stopped between its independent commits.
+        withdrawn = self._withdrawals()
         for slot in withdrawn:
             if self._db.execute("SELECT 1 FROM inventory WHERE slot=?", (slot,)).fetchone():
                 self.withdraw(slot)
+        if withdrawn:
+            self._check_derivatives(withdrawn)
         active = set(SLOTS) - set(withdrawn)
         require(active == {r[0] for r in self._db.execute("SELECT slot FROM inventory")})
         require({k: r["slot"] for k, r in self._rows().items()} ==
                 {k: k[:3] for k in self._plan if k[:3] in active})
+
+    def _reconcile_queue(self):
         with self._db:
+            before = self._db.total_changes
             for visit_id, attempted in self._guard.execute("SELECT * FROM closed"):
                 self._db.execute("""
                     UPDATE visits SET code=NULL,status=?,reason=?
                     WHERE visit_id=? AND status='pending'
                 """, ("unverified" if attempted else "expired",
                       "lost_intake" if attempted else "expired", visit_id))
-        pending = {row["digest"] for row in self._rows().values() if row["status"] == "pending"}
-        queued = {row[0] for row in self._queue.db.execute("SELECT digest FROM tickets")}
+            pending = {row["digest"] for row in self._rows().values() if row["status"] == "pending"}
+            queued = {row[0] for row in self._queue.db.execute("SELECT digest FROM tickets")}
+            # Older interrupted runs may have no recorded intent. Block reuse
+            # and flag loss without inventing proof that a visit happened.
+            self._db.executemany("""
+                UPDATE visits SET code=NULL,status='expired',reason='lost_intake' WHERE digest=?
+            """, [(digest,) for digest in pending - queued])
+            if self._db.total_changes != before:
+                self._forget_comparisons()
         # A stale intake copy may also contain code digests whose mappings were erased.
-        require(pending.issubset(queued))
         if queued - pending:
             self._queue.purge(list(queued - pending))
-        self.maintenance()
 
     @operation
     def maintenance(self):
+        self._reconcile_withdrawals()
+        self._reconcile_queue()
         super().maintenance()
         self._remember()
 
-    @operation
-    def sync(self):
-        result = super().sync()
-        self._remember()
-        return result
+    def _withdrawals(self):
+        return [r[0] for r in self._guard.execute("SELECT slot FROM withdrawn ORDER BY slot")]
+
+    def _check_derivatives(self, withdrawn):
+        # Backups can restore outputs alone, even after the roster was erased.
+        saved = self._db.execute("SELECT seal FROM study").fetchone()[0]
+        if not saved and not any(os.path.lexists(self.root / name) for name in (*FIELD_FILES, "models")):
+            return
+        try:
+            seal = json.loads(saved) if saved else {}
+            require(type(seal) is dict and seal.get("withdrawn") == withdrawn)
+            require(is_hex(seal.get("generation"), 32))
+            for name in FIELD_FILES:
+                data = private(self.root / name).read_bytes()
+                require(hashlib.sha256(data).hexdigest() == seal.get(name))
+        except (FileNotFoundError, ValueError, TypeError, RecursionError):
+            # Missing or damaged seals and restored files cannot prove removal.
+            self._invalidate()
+            return
+        # Model artifacts live under a unique directory for each sealed run.
+        # Keep that directory if an older tree is merged into a current one.
+        models = _models(self.root, self._info["marker"])
+        if models.exists():
+            for entry in models.iterdir():
+                if entry.name not in (".fieldbook", seal["generation"]):
+                    if entry.is_dir() and not entry.is_symlink():
+                        shutil.rmtree(entry)
+                    else:
+                        entry.unlink()
 
     @operation
-    def mark(self, visit_id, reason):
-        result = super().mark(visit_id, reason)
-        self._remember()
-        return result
+    def model_directory(self):
+        """The only managed location for derived models of the current freeze."""
+        self.maintenance()
+        saved = self._db.execute("SELECT seal FROM study").fetchone()[0]
+        seal = json.loads(saved)
+        require(type(seal) is dict and is_hex(seal.get("generation"), 32))
+        require(seal.get("withdrawn") == self._withdrawals())
+        _verify_directory(self.root, self._info)
+        models = _models(self.root, self._info["marker"])
+        if not models.exists():
+            models.mkdir(mode=0o700)
+            _marker(models, self._info["marker"])
+        folder = models / seal["generation"]
+        folder.mkdir(mode=0o700, exist_ok=True)
+        return private(folder, directory=True)
 
     def _invalidate(self):
         with self._db:
@@ -225,6 +301,11 @@ class FieldStudy(Coordinator):
     @operation
     def withdraw(self, slot):
         require(slot in SLOTS)
+        if slot in self._withdrawals() and not self._db.execute(
+            "SELECT 1 FROM inventory WHERE slot=?", (slot,)
+        ).fetchone():
+            self._check_derivatives(self._withdrawals())
+            return self.snapshot()
         with self._guard:
             self._guard.execute("INSERT OR IGNORE INTO withdrawn VALUES(?)", (slot,))
             self._guard.execute("DELETE FROM closed WHERE visit_id LIKE ?", (slot + "-%",))
@@ -240,7 +321,8 @@ class FieldStudy(Coordinator):
         No such proof means unverified for a return, even with all checks.
         """
         self.sync()
-        row = self._rows()[visit_id]
+        rows = self._rows()
+        row = rows[visit_id]
         require(row["status"] == "pending")
         require(type(proof) is dict and proof.keys() == {"revision", "canvas", "attempted_at", "address_tag"})
         require(proof["revision"] == "study-v1" and type(proof["canvas"]) is bool)
@@ -251,6 +333,8 @@ class FieldStudy(Coordinator):
         require(tag is None or is_hex(tag))
         plan = self._plan[visit_id]
         verify_checks(plan, "unverified", checks)
+        attempt = dict(row, received_at=when, freshness="unverified", address_tag=tag)
+        status, reason = self._classify(rows, attempt, plan)
         require(self._queue.revoke_unused(row["digest"]))
         with self._db:
             record_id = secrets.token_hex(16)
@@ -258,10 +342,7 @@ class FieldStudy(Coordinator):
             self._db.execute("INSERT INTO quality VALUES(?,?,'unverified',?,NULL)", (record_id, when, tag))
             self._db.execute("INSERT INTO consents VALUES(?,?,?)",
                              (record_id, proof["revision"], proof["canvas"]))
-            rows = self._rows()
-            status, reason = self._classify(rows, rows[visit_id], plan)
             if status == "valid":
                 status, reason = "collection_failed", "witnessed_failure"
-            self._finish(rows[visit_id], status, reason, checks)
-        self._remember()
+            self._finish(attempt, status, reason, checks)
         return self.snapshot()
