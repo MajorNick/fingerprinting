@@ -2,7 +2,8 @@
   "use strict";
   const get = id => document.getElementById(id);
   const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
-  const actions = ["issue", "check", "remove"];
+  const actions = ["issue", "check", "statuses", "remove"];
+  const groups = ["environment", "display", "hardware", "region", "canvas"];
   const warn = event => event.preventDefault();
   let code = "";
   if (location.protocol !== "file:" || window.top !== window.self) return;
@@ -12,7 +13,6 @@
   }
 
   function checkSql(digest) {
-    const groups = ["environment", "display", "hardware", "region", "canvas"];
     const available = groups.map((name, index) =>
       `COUNT(*) FILTER (WHERE json_extract(e.observation, '$.groups[${index}].status') = 'available') AS ${name}`);
     return `SELECT COUNT(t.digest) AS tickets, COUNT(r.receipt) AS redemptions,
@@ -24,6 +24,26 @@ LEFT JOIN redemptions r ON r.digest = target.digest
 LEFT JOIN evidence e ON e.receipt = r.receipt
 LEFT JOIN quality q ON q.receipt = r.receipt
 LEFT JOIN consents c ON c.receipt = r.receipt;`;
+  }
+
+  function statusSql(digest) {
+    // The schema checks the group count but leaves status validation to the Worker.
+    const fields = groups.map((name, index) =>
+      `json_extract(e.observation, '$.groups[${index}].status') AS ${name}`);
+    const allowed = groups.map(name => `${name} IN (SELECT status FROM allowed)`);
+    return `WITH allowed(status) AS (
+  VALUES ('available'), ('absent'), ('skipped'), ('unsupported'),
+    ('unstable'), ('blocked'), ('timeout'), ('error')
+), visit AS (
+  SELECT ${fields.join(",\n    ")}
+  FROM tickets t JOIN redemptions r USING (digest)
+    JOIN evidence e USING (receipt) JOIN quality q USING (receipt)
+    JOIN consents c USING (receipt)
+  WHERE t.digest = '${digest}' AND c.revision = 'study-v1'
+    AND (c.canvas = 1 OR json_extract(e.observation, '$.groups[4].status') = 'skipped')
+)
+SELECT ${groups.join(", ")} FROM visit
+WHERE ${allowed.join("\n  AND ")};`;
   }
 
   get("new").disabled = false;
@@ -48,6 +68,7 @@ LEFT JOIN consents c ON c.receipt = r.receipt;`;
     get("issue-sql").textContent = `INSERT INTO tickets (digest, valid_from, valid_until)
 VALUES ('${digest}', ${start}, ${end});`;
     get("check-sql").textContent = checkSql(digest);
+    get("statuses-sql").textContent = statusSql(digest);
     get("remove-sql").textContent = `DELETE FROM tickets WHERE digest = '${digest}';`;
     code = value;
     get("ready").hidden = true;
@@ -88,6 +109,7 @@ VALUES ('${digest}', ${start}, ${end});`;
     window.removeEventListener("beforeunload", warn);
     code = "";
     reveal(false);
+    get("diagnostics").open = false;
     for (const id of actions) {
       get(id + "-sql").textContent = "";
       get(id + "-status").textContent = "";

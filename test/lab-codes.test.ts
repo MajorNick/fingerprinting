@@ -139,6 +139,73 @@ it("checks only counts and availability, then removes only this ticket and its d
   }
 });
 
+it("reports only the five statuses for the consented ticket, including a fully timed-out visit", async () => {
+  const { get, start, clipboard } = openBook();
+  await start();
+  get("reveal").click();
+  const code = get("code").textContent;
+  const digest = createHash("sha256").update(code).digest("hex");
+  get("statuses")?.click();
+  expect(clipboard).toHaveLength(1);
+  const [sql] = clipboard;
+  expect(sql).not.toContain(code);
+  expect(sql).toContain(digest);
+  expect(get("code").textContent).toBe("");
+  const db = database();
+  try {
+    const receipt = "9".repeat(32);
+    db.prepare("INSERT INTO tickets VALUES (?, 100, 200)").run("1".repeat(64));
+    addVisit(db, "1".repeat(64), "2".repeat(32));
+    const rows = () => db.prepare(sql).all();
+    expect(rows()).toEqual([]);
+    db.exec(get("issue-sql").textContent);
+    expect(rows()).toEqual([]);
+    addVisit(db, digest, receipt);
+    db.exec("PRAGMA query_only = ON");
+    db.exec(sql);
+    expect(rows()).toEqual([{
+      environment: "available", display: "blocked", hardware: "available", region: "error", canvas: "skipped",
+    }]);
+    db.exec("PRAGMA query_only = OFF");
+    db.prepare("UPDATE consents SET canvas=1 WHERE receipt=?").run(receipt);
+    const timedOut = { version: 1, groups: Array(5).fill({ status: "timeout" }) };
+    db.prepare("UPDATE evidence SET observation=? WHERE receipt=?").run(JSON.stringify(timedOut), receipt);
+    expect(rows()).toEqual([{
+      environment: "timeout", display: "timeout", hardware: "timeout", region: "timeout", canvas: "timeout",
+    }]);
+    db.exec(get("remove-sql").textContent);
+    expect(rows()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
+
+it("withholds statuses for incomplete, invalid or unconsented visits", async () => {
+  const { get, start } = openBook();
+  await start();
+  const sql = get("statuses-sql")?.textContent;
+  expect(sql).toBeTruthy();
+  const db = database();
+  try {
+    db.exec(get("issue-sql").textContent);
+    const digest = String(db.prepare("SELECT digest FROM tickets").get()!.digest);
+    addVisit(db, digest, "8".repeat(32));
+    for (const change of [
+      "DELETE FROM consents", "DELETE FROM evidence", "DELETE FROM quality",
+      "UPDATE evidence SET observation=json_remove(observation, '$.groups[1].status')",
+      "UPDATE evidence SET observation=json_set(observation, '$.groups[2].status', receipt)",
+      "UPDATE evidence SET observation=json_set(observation, '$.groups[4].status', 'timeout')",
+    ]) {
+      db.exec("BEGIN");
+      db.exec(change);
+      expect(db.prepare(sql).all()).toEqual([]);
+      db.exec("ROLLBACK");
+    }
+  } finally {
+    db.close();
+  }
+});
+
 it("refuses to generate from a web origin", () => {
   const { get, getRandomValues } = openBook({ protocol: "https:" });
   get("new").click();
@@ -167,17 +234,22 @@ it("preserves the removal SQL until the operator confirms clearing, then starts 
   await start();
   get("reveal").click();
   const removal = get("remove-sql").textContent;
+  get("diagnostics").open = true;
+  const statuses = get("statuses-sql").textContent;
   expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(false);
   get("clear").click();
   get("new").click();
   expect(getRandomValues).toHaveBeenCalledTimes(1);
   expect(get("remove-sql").textContent).toBe(removal);
+  expect(get("statuses-sql").textContent).toBe(statuses);
   window.confirm = () => true;
   get("clear").click();
   expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
-  for (const id of ["code", "issue-sql", "check-sql", "remove-sql"]) expect(get(id).textContent).toBe("");
+  expect(get("diagnostics").open).toBe(false);
+  for (const id of ["code", "issue-sql", "check-sql", "statuses-sql", "remove-sql"]) expect(get(id).textContent).toBe("");
   await start();
   expect(get("remove-sql").textContent).not.toBe(removal);
+  expect(get("statuses-sql").textContent).not.toBe(statuses);
   expect(get("code").hidden).toBe(true);
 });
 

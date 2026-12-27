@@ -134,6 +134,9 @@ h3::before {
 .actions details { min-width: 0; }
 .actions details[open] { width: 100%; }
 .actions summary { color: var(--teal); font-size: .875rem; padding-block: 11px; width: fit-content; }
+#diagnostics { margin-top: 6px; font-size: .875rem; }
+#diagnostics > summary { color: var(--teal); font-size: inherit; padding-block: 11px; }
+#diagnostics[open] { padding-bottom: 4px; }
 pre, #code { user-select: all; white-space: pre-wrap; }
 pre { font-size: .8125rem; padding: 10px; max-height: 17rem; overflow: auto; }
 #code { display: block; margin-top: 10px; text-align: center; font-size: 1rem; }
