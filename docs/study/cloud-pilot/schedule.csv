@@ -1,0 +1,61 @@
+case,platform,device,os,browser,start,planned_r1,planned_r2,visits
+B01,iOS Safari,iPhone 16,iOS 18,Safari,normal,same,changed,3
+B02,iOS Safari,iPhone 15,iOS 17,Safari,normal,changed,same,3
+B03,iOS Safari,iPhone 14,iOS 18,Safari,normal,same,changed,3
+B04,iOS Safari,iPhone 17,iOS 26,Safari,normal,changed,same,3
+B05,iOS Safari,iPhone 16 Pro,iOS 18,Safari,private,same,changed,3
+B06,iOS Safari,iPhone 15 Plus,iOS 17,Safari,private,changed,same,3
+B07,iOS Safari,iPhone 14 Pro,iOS 16,Safari,private,same,changed,3
+B08,iOS Safari,iPhone 17 Pro,iOS 26,Safari,private,changed,same,3
+B09,iOS Safari,iPhone 16e,iOS 18,Safari,standalone,,,1
+B10,iOS Safari,iPhone 13,iOS 18,Safari,standalone,,,1
+B11,iOS Safari,iPhone 15 Pro,iOS 17,Safari,standalone,,,1
+B12,iOS Safari,iPhone 17e,iOS 26,Safari,standalone,,,1
+B13,Android Chrome,Galaxy S25,Android 15,Chrome,normal,same,changed,3
+B14,Android Chrome,Pixel 9,Android 15,Chrome,normal,changed,same,3
+B15,Android Chrome,Galaxy S24,Android 16,Chrome,normal,same,changed,3
+B16,Android Chrome,Pixel 10,Android 16,Chrome,normal,changed,same,3
+B17,Android Chrome,Pixel 9 Pro,Android 15,Chrome,private,same,changed,3
+B18,Android Chrome,Galaxy S24 Ultra,Android 14,Chrome,private,changed,same,3
+B19,Android Chrome,Pixel 10 Pro,Android 16,Chrome,private,same,changed,3
+B20,Android Chrome,Galaxy S26,Android 16,Chrome,private,changed,same,3
+B21,Android Chrome,Galaxy S23,Android 13,Chrome,standalone,,,1
+B22,Android Chrome,Pixel 8,Android 14,Chrome,standalone,,,1
+B23,Android Chrome,Galaxy A17,Android 16,Chrome,standalone,,,1
+B24,Android Chrome,Pixel 11,Android 17,Chrome,standalone,,,1
+B25,Windows Chrome,Desktop,Windows 11,Chrome 159,normal,same,changed,3
+B26,Windows Chrome,Desktop,Windows 10,Chrome 159,normal,changed,same,3
+B27,Windows Chrome,Desktop,Windows 11,Chrome 158,normal,same,changed,3
+B28,Windows Chrome,Desktop,Windows 10,Chrome 158,normal,changed,same,3
+B29,Windows Chrome,Desktop,Windows 11,Chrome 157,private,same,changed,3
+B30,Windows Chrome,Desktop,Windows 10,Chrome 157,private,changed,same,3
+B31,Windows Chrome,Desktop,Windows 11,Chrome 156,private,same,changed,3
+B32,Windows Chrome,Desktop,Windows 10,Chrome 156,private,changed,same,3
+B33,Windows Chrome,Desktop,Windows 11,Chrome 155,standalone,,,1
+B34,Windows Chrome,Desktop,Windows 10,Chrome 155,standalone,,,1
+B35,Windows Chrome,Desktop,Windows 11,Chrome 154,standalone,,,1
+B36,Windows Chrome,Desktop,Windows 10,Chrome 154,standalone,,,1
+B37,macOS Safari,Desktop,macOS Golden Gate,Safari 27,normal,same,changed,3
+B38,macOS Safari,Desktop,macOS Tahoe,Safari 26.4,normal,changed,same,3
+B39,macOS Safari,Desktop,macOS Sequoia,Safari 18.4,normal,same,changed,3
+B40,macOS Safari,Desktop,macOS Sonoma,Safari 17.3,normal,changed,same,3
+B41,macOS Safari,Desktop,macOS Golden Gate,Safari 27,private,same,changed,3
+B42,macOS Safari,Desktop,macOS Tahoe,Safari 26.4,private,changed,same,3
+B43,macOS Safari,Desktop,macOS Sequoia,Safari 18.4,private,same,changed,3
+B44,macOS Safari,Desktop,macOS Sonoma,Safari 17.3,private,changed,same,3
+B45,macOS Safari,Desktop,macOS Golden Gate,Safari 27,standalone,,,1
+B46,macOS Safari,Desktop,macOS Tahoe,Safari 26.4,standalone,,,1
+B47,macOS Safari,Desktop,macOS Ventura,Safari 16.5,standalone,,,1
+B48,macOS Safari,Desktop,macOS Monterey,Safari 15.6,standalone,,,1
+B49,Desktop Firefox,Desktop,Windows 11,Firefox 162,normal,same,changed,3
+B50,Desktop Firefox,Desktop,macOS Golden Gate,Firefox 162,normal,changed,same,3
+B51,Desktop Firefox,Desktop,macOS Tahoe,Firefox 162,normal,same,changed,3
+B52,Desktop Firefox,Desktop,Windows 10,Firefox 162,normal,changed,same,3
+B53,Desktop Firefox,Desktop,Windows 11,Firefox 161,private,same,changed,3
+B54,Desktop Firefox,Desktop,macOS Golden Gate,Firefox 161,private,changed,same,3
+B55,Desktop Firefox,Desktop,macOS Tahoe,Firefox 161,private,same,changed,3
+B56,Desktop Firefox,Desktop,Windows 10,Firefox 161,private,changed,same,3
+B57,Desktop Firefox,Desktop,Windows 11,Firefox 160,standalone,,,1
+B58,Desktop Firefox,Desktop,macOS Sequoia,Firefox 160,standalone,,,1
+B59,Desktop Firefox,Desktop,macOS Sonoma,Firefox 160,standalone,,,1
+B60,Desktop Firefox,Desktop,Windows 10,Firefox 160,standalone,,,1
