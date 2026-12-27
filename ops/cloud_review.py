@@ -5,12 +5,31 @@ from collections import Counter, defaultdict
 import csv
 import json
 from pathlib import Path
+import re
 import sys
 from textwrap import fill
 
 FOLDER = Path("docs/study/cloud-pilot")
 STEPS = ("start", "r1", "r2")
-PLATFORMS = ("iOS Safari", "Android Chrome", "Windows Chrome", "macOS Safari", "Desktop Firefox")
+FAMILIES = {
+    ("iOS", "Safari"): "iOS Safari", ("Android", "Chrome"): "Android Chrome",
+    ("Windows", "Chrome"): "Windows Chrome", ("macOS", "Safari"): "macOS Safari",
+    ("Windows", "Firefox"): "Desktop Firefox", ("macOS", "Firefox"): "Desktop Firefox",
+}
+PLATFORMS = tuple(dict.fromkeys(FAMILIES.values()))
+# Only catalog labels can appear in the report. Notes remain outside the displayed fields.
+DEVICES = {
+    "iOS": (r"(?:Apple )?iPhone (?:Air|SE(?: \(20[0-9]{2}\))?|X[RS]?|[0-9]{1,2}[ces]?)"
+            r"(?: Pro(?: Max)?| Plus| Max| mini| Mini| Air)?"),
+    "Android": (r"(?:(?:Google )?Pixel (?:Fold|[0-9]{1,2}a?(?: Pro(?: XL| Fold)?| XL)?)"
+                r"|(?:Samsung )?Galaxy (?:(?:[ASMFJ]|Note )[0-9]{1,3}[es+]?|Z (?:Fold|Flip) ?[0-9])"
+                r"(?: Ultra| FE| Plus| Edge)?)(?: 5G)?"),
+    "Windows": "Desktop", "macOS": "Desktop",
+}
+VERSION = r"[0-9]{1,3}(?:\.[0-9]{1,3}){0,2}"
+MAC_NAME = r"Golden Gate|Tahoe|Sequoia|Sonoma|Ventura|Monterey|Big Sur|Catalina|Mojave|High Sierra"
+MAC_RELEASE = rf"(?:{MAC_NAME})(?: {VERSION})?"
+CHROME_BUILD = r"[0-9]{1,3}\.0\.[0-9]{4,5}\.[0-9]{1,4}"
 GROUPS = ("environment", "display", "hardware", "region", "drawing")
 PAIRS = tuple(g + "_pair" for g in GROUPS)
 STATUSES = {"available", "absent", "skipped", "unsupported", "unstable", "blocked", "timeout", "error"}
@@ -46,11 +65,28 @@ def rows(name):
         raise InvalidLog(f"{filename}: cannot read CSV") from None
 
 
+def validate_catalog(row, where, planned=None):
+    """Check public catalog labels and keep substitutions within the scheduled families."""
+    target = row if planned is None else planned
+    system, _, release = row["os"].partition(" ")
+    browser, separator, version = row["browser"].partition(" ")
+    check(FAMILIES.get((system, browser)) == target["platform"], where, "wrong platform or browser family")
+    check(system == target["os"].partition(" ")[0], where, "wrong operating system family")
+    check(re.fullmatch(DEVICES[system], row["device"]), where, "invalid device label")
+    check(re.fullmatch(VERSION, release) or (system == "macOS" and re.fullmatch(MAC_RELEASE, release)),
+          where, "invalid OS label")
+    check((not separator and system in ("iOS", "Android")) or re.fullmatch(VERSION, version)
+          or (browser == "Chrome" and re.fullmatch(CHROME_BUILD, version)), where, "invalid browser label")
+    if planned is not None and any(row[k] != planned[k] for k in ("device", "os", "browser")):
+        check(row["note"].strip(), where, "configuration change needs a note")
+
+
 def schedule():
     plan = {}
     for row, where in rows("schedule"):
         case = row["case"]
         check(case not in plan, where, "duplicate case")
+        validate_catalog(row, where)
         if row["start"] == "standalone":
             valid = row["visits"] == "1" and not (row["planned_r1"] or row["planned_r2"])
         else:
@@ -63,6 +99,9 @@ def schedule():
         check(counts == {("normal", "same"): 2, ("normal", "changed"): 2, ("private", "same"): 2,
                          ("private", "changed"): 2, ("standalone", ""): 4},
               "schedule.csv", f"incorrect roles or return orders for {platform}")
+    firefox = Counter((r["start"], r["os"].partition(" ")[0]) for r in plan.values()
+                      if r["platform"] == "Desktop Firefox")
+    check(len(firefox) == 6 and set(firefox.values()) == {2}, "schedule.csv", "incorrect Firefox OS split")
     return plan
 
 
@@ -86,6 +125,8 @@ def read_visits(plan):
         else:
             check(row["prior_closed"] in ("yes", "unverified"), where, "invalid closure status")
             check(row["address"] in RELATIONS and row["operator"] in RELATIONS, where, "invalid relation")
+            check(row["address"] != "unverified" or row["operator"] == "unverified",
+                  where, "operator comparison requires a verified address relation")
             seconds = row["elapsed_s"]
             check(seconds.isascii() and seconds.isdecimal() and len(seconds) <= 10 and
                   int(seconds) >= int(prior[-1]["elapsed_s"] or 0), where, "invalid or decreasing elapsed_s")
@@ -135,18 +176,26 @@ def agreement(plan, visits):
                    groups={g: Counter(r[g + "_pair"] for r in records) for g in GROUPS})
 
 
-def review():
+def read_records():
+    """Load one validated snapshot for the console and offline HTML report."""
     plan = schedule()
     cases = read_visits(plan)
-    missing = {c: STEPS[len(v):int(plan[c]["visits"])] for c, v in cases.items()}
-    sessions = set()
+    sessions = {}
     for row, where in rows("sessions"):
         case = row["case"]
         check(case in plan and case not in sessions, where, "unscheduled or duplicate case")
-        check(all(row[k].strip() for k in ("device", "os", "browser")), where, "missing configuration")
+        validate_catalog(row, where, plan[case])
         check(row["ended"] == row["cleared"] == "yes", where, "verify ending and cleanup")
-        check(not missing[case] or row["note"].strip(), where, "incomplete case needs a note")
-        sessions.add(case)
+        check(len(cases[case]) == int(plan[case]["visits"]) or row["note"].strip(),
+              where, "incomplete case needs a note")
+        sessions[case] = row
+    return plan, cases, sessions
+
+
+def review():
+    plan, cases, records = read_records()
+    sessions = records.keys()
+    missing = {c: STEPS[len(v):int(plan[c]["visits"])] for c, v in cases.items()}
     visits = [row for seq in cases.values() for row in seq]
     platforms = {}
     for platform in PLATFORMS:

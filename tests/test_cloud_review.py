@@ -1,6 +1,7 @@
 """Exercise the read-only compatibility report against artificial logs."""
 
 import csv
+from contextlib import chdir
 import json
 import os
 from pathlib import Path
@@ -8,6 +9,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+
+from ops import cloud_review
 
 
 HEADERS = {
@@ -17,7 +20,13 @@ HEADERS = {
                "environment,display,hardware,region,drawing,"
                "environment_pair,display_pair,hardware_pair,region_pair,drawing_pair"),
 }
-PLATFORMS = ("iOS Safari", "Android Chrome", "Windows Chrome", "macOS Safari", "Desktop Firefox")
+CATALOG = [
+    ["iOS Safari", "iPhone 16 Pro", "iOS 18", "Safari"],
+    ["Android Chrome", "Galaxy S25", "Android 15", "Chrome"],
+    ["Windows Chrome", "Desktop", "Windows 11", "Chrome 157"],
+    ["macOS Safari", "Desktop", "macOS Golden Gate", "Safari 27"],
+    ["Desktop Firefox", "Desktop", "Windows 10", "Firefox 162"],
+]
 
 
 def visit(case="B01", step="start", mode="normal", **changes):
@@ -39,7 +48,10 @@ class CloudReviewTests(unittest.TestCase):
         for i in range(60):
             start = ("normal", "private", "standalone")[i // 20]
             sequence = ["same", "changed", 3] if i % 2 == 0 else ["changed", "same", 3]
-            self.plan.append([f"B{i + 1:02}", PLATFORMS[i % 20 // 4], "Phone", "OS", "Browser", start,
+            target = CATALOG[i % 20 // 4].copy()
+            if target[0] == "Desktop Firefox" and i % 4 in (1, 2):
+                target[2] = "macOS Sequoia"
+            self.plan.append([f"B{i + 1:02}", *target, start,
                               *(sequence if i < 40 else ["", "", 1])])
         self.write("schedule", self.plan)
         self.write("sessions", [])
@@ -50,6 +62,9 @@ class CloudReviewTests(unittest.TestCase):
             writer = csv.writer(file)
             writer.writerow(HEADERS[name].split(","))
             writer.writerows(rows)
+
+    def session(self, case, note=""):
+        return [case, *self.plan[int(case[1:]) - 1][2:5], "yes", "yes", note]
 
     def run_cli(self, *args):
         env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1]))
@@ -83,8 +98,8 @@ class CloudReviewTests(unittest.TestCase):
 
     def test_noted_interruptions_account_for_sessions_without_completing_cases(self):
         self.write("visits", [visit(), visit("B41", mode="private")])
-        self.write("sessions", [[r[0], "Tablet", "OS", "Browser", "yes", "yes",
-                                 "" if r[0] == "B41" else "interrupted"] for r in self.plan])
+        self.write("sessions", [self.session(r[0], "" if r[0] == "B41" else "interrupted")
+                                for r in self.plan])
         report = self.report("--complete")
         self.assertEqual(report["sessions"], 60)
         self.assertEqual(report["completed_cases"], 1)
@@ -97,6 +112,27 @@ class CloudReviewTests(unittest.TestCase):
     def test_open_session_cannot_be_counted_as_completed(self):
         self.write("visits", [visit("B41", mode="private")])
         self.assertEqual(self.report()["completed_cases"], 0)
+
+    def test_shared_reader_exposes_only_validated_rows_by_case(self):
+        self.write("visits", [visit(), visit("B41", mode="private")])
+        self.write("sessions", [self.session("B41")])
+        with chdir(self.root):
+            plan, cases, sessions = cloud_review.read_records()
+            self.assertEqual(len(plan), 60)
+            self.assertEqual(cases["B03"], [])
+            self.assertEqual(cases["B01"][0]["step"], "start")
+            self.assertEqual(list(sessions), ["B41"])
+            self.assertEqual(sessions["B41"]["device"], "iPhone 16 Pro")
+            self.write("visits", [visit(), visit()])
+            with self.assertRaises(cloud_review.InvalidLog):
+                cloud_review.read_records()
+
+    def test_unverified_address_forces_unverified_operator_only_one_way(self):
+        for operator in ("same", "diff"):
+            self.invalid("visits", [visit(), visit("B01", "r1", "private",
+                                                    address="unverified", operator=operator)])
+        self.write("visits", [visit(), visit("B01", "r1", "private", operator="unverified")])
+        self.assertEqual(self.report()["accepted_visits"], 2)
 
     def test_reject_incomplete_or_duplicate_schedule(self):
         for rows in (self.plan[:-1], self.plan + [self.plan[0]],
@@ -111,14 +147,80 @@ class CloudReviewTests(unittest.TestCase):
         self.plan[0][6:8] = ["changed", "same"]
         self.invalid("schedule", self.plan)
 
+    def test_reject_a_firefox_schedule_that_loses_the_planned_os_balance(self):
+        self.plan[16][3] = "macOS Tahoe"
+        self.invalid("schedule", self.plan)
+
     def test_reject_unaccounted_or_unverified_session_rows(self):
-        session = ["B01", "Phone", "OS", "Browser", "yes", "yes", "private-note"]
+        session = self.session("B01", "private-note")
         for index, bad in enumerate(["B61", " ", "", "", "no", "no", " "]):
             with self.subTest(field=index):
                 self.invalid("sessions", [[*session[:index], bad, *session[index + 1:]]])
         self.invalid("sessions", [session, session])
         self.invalid("sessions", [session[:-1]])
         self.invalid("sessions", [[*session, "extra"]])
+
+    def test_reject_ios_session_under_windows_case_even_with_a_note(self):
+        self.write("visits", [visit("B29", step, "private") for step in ("start", "r1", "r2")])
+        for note in ("", "unavailable"):
+            with self.subTest(note=note):
+                self.invalid("sessions", [["B29", "iPhone 16 Pro", "iOS 18", "Safari", "yes", "yes", note]])
+
+    def test_each_changed_catalog_field_requires_a_note_on_complete_cases(self):
+        self.write("visits", [visit("B41", mode="private")])
+        for index, replacement in enumerate(("iPhone 15", "iOS 17.6", "Safari 18.1"), start=1):
+            with self.subTest(field=index):
+                swapped = self.session("B41")
+                swapped[index] = replacement
+                self.invalid("sessions", [swapped])
+                swapped[-1] = "  "
+                self.invalid("sessions", [swapped])
+                swapped[-1] = "target unavailable"
+                self.write("sessions", [swapped])
+                self.assertEqual(self.report()["completed_cases"], 1)
+
+    def test_reject_platform_browser_and_firefox_os_swaps_with_notes(self):
+        for case, device, system, browser in (
+            ("B01", "Pixel 8", "iOS 18", "Safari"),
+            ("B05", "Galaxy S25", "Android 16", "Firefox 162"),
+            ("B09", "Desktop", "Windows 11", "Firefox 162"),
+            ("B13", "Desktop", "macOS Tahoe", "Chrome 157"),
+            ("B17", "Desktop", "macOS Sonoma", "Firefox 162"),
+            ("B18", "Desktop", "Windows 10", "Firefox 161"),
+        ):
+            with self.subTest(case=case):
+                self.invalid("sessions", [[case, device, system, browser, "yes", "yes", "target unavailable"]])
+
+    def test_untrusted_display_labels_fail_for_plan_and_session_without_echo(self):
+        for index, label in ((1, "iPhone 16 private-note"), (1, "iPhone 14\nPro"),
+                             (1, "iPhone 14 <private-note>"), (1, "iPhone 14 " + "a" * 32),
+                             (2, ""), (2, "iOS 18\t"), (3, "Safari private-note"), (3, "Safari 18  ")):
+            with self.subTest(field=index, label=label):
+                actual = self.session("B01", "interrupted")
+                actual[index] = label
+                self.invalid("sessions", [actual])
+                planned = [r.copy() for r in self.plan]
+                planned[0][index + 1] = label
+                self.invalid("schedule", planned)
+                self.write("schedule", self.plan)
+
+    def test_catalog_model_variants_are_allowed_on_same_family_with_note(self):
+        alternatives = [
+            ("B01", "Apple iPhone 17 Pro Max", "iOS 26.1", "Safari"),
+            ("B02", "iPhone 16e", "iOS 18", "Safari 18.2"),
+            ("B03", "iPhone SE (2022)", "iOS 17", "Safari"),
+            ("B05", "Google Pixel 10 Pro XL", "Android 16", "Chrome"),
+            ("B06", "Samsung Galaxy S25+", "Android 15", "Chrome 159"),
+            ("B07", "Galaxy A17 5G", "Android 16.0", "Chrome"),
+            ("B08", "Pixel 9a", "Android 15", "Chrome 159.0.1234.57"),
+            ("B09", "Desktop", "Windows 10", "Chrome 156"),
+            ("B13", "Desktop", "macOS Tahoe", "Safari 26.4"),
+            ("B14", "Desktop", "macOS Sequoia 15.6", "Safari 18.5"),
+            ("B17", "Desktop", "Windows 11", "Firefox 161"),
+            ("B18", "Desktop", "macOS 15.0", "Firefox 160.1"),
+        ]
+        self.write("sessions", [[*row, "yes", "yes", "substitute interrupted"] for row in alternatives])
+        self.assertEqual(self.report()["sessions"], 12)
 
     def test_only_ordered_steps_from_the_scheduled_case_are_allowed(self):
         first = visit()
@@ -157,7 +259,7 @@ class CloudReviewTests(unittest.TestCase):
             visit("B01", "r1", "private", region="timeout", region_pair="unpaired"),
             visit("B01", "r2", "private", address="diff", drawing_pair="diff"),
             visit("B02"), visit("B02", "r1", "private", marker="unverified", elapsed_s=299),
-            visit("B02", "r2", "private", elapsed_s=1801, address="unverified"),
+            visit("B02", "r2", "private", elapsed_s=1801, address="unverified", operator="unverified"),
             visit("B21", mode="private", native="unverified", drawing="skipped"),
             visit("B21", "r1", "private", drawing_pair="unpaired", prior_closed="unverified"),
         ])
@@ -207,7 +309,7 @@ class CloudReviewTests(unittest.TestCase):
 
     def test_readable_review_retains_incomplete_cases_and_excludes_notes(self):
         self.write("visits", [visit(), visit("B01", "r1", "private", marker="present")])
-        self.write("sessions", [["B01", "Tablet", "OS", "Browser", "yes", "yes", "private-note"]])
+        self.write("sessions", [self.session("B01", "private-note")])
         result = self.run_cli("--complete")
         self.assertEqual(result.returncode, 1)
         self.assertIn("59", result.stderr)
@@ -224,7 +326,7 @@ class CloudReviewTests(unittest.TestCase):
             if r[5] != "standalone":
                 visits += [visit(r[0], "r1", "private"), visit(r[0], "r2", "private", operator="diff")]
         self.write("visits", visits)
-        self.write("sessions", [[r[0], "Mobile", "OS", "Browser", "yes", "yes", ""] for r in self.plan])
+        self.write("sessions", [self.session(r[0]) for r in self.plan])
         report = self.report("--complete")
         self.assertEqual(report["completed_cases"], 60)
         self.assertEqual(report["missing_visits"], 0)

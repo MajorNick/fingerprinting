@@ -32,13 +32,6 @@ def visit(case, step="start", seconds="", **values):
     return list(fields.values())
 
 
-def session(case, **values):
-    fields = dict(case=case, device="Phone", os="iOS 18", browser="Safari",
-                  ended="yes", cleared="yes", note="")
-    fields.update(values)
-    return list(fields.values())
-
-
 class Report(HTMLParser):
     """Read visible table cells and expandable case summaries from the result."""
 
@@ -107,6 +100,13 @@ class CloudReportTests(unittest.TestCase):
         self.data.mkdir(parents=True)
         self.output = self.root / "output/fieldbook/lab/cloud-pilot.html"
         shutil.copyfile(ROOT / PILOT / "schedule.csv", self.data / "schedule.csv")
+        with (self.data / "schedule.csv").open(encoding="utf-8", newline="") as file:
+            self.plan = {row["case"]: row for row in csv.DictReader(file)}
+
+    def session(self, case, **values):
+        fields = dict(self.plan[case], ended="yes", cleared="yes", note="")
+        fields.update(values)
+        return [fields[name] for name in SESSION.split(",")]
 
     def run_cli(self, visits=(), sessions=()):
         for name, header, rows in (("visits", VISIT, visits), ("sessions", SESSION, sessions)):
@@ -133,7 +133,7 @@ class CloudReportTests(unittest.TestCase):
 
     def test_pending_and_incomplete_bookings_have_separate_counts(self):
         page = self.render([visit("B01", mode="normal"), visit("B05"), visit("B09")],
-                           [session("B05"), session("B09")])
+                           [self.session("B05", note="Interrupted"), self.session("B09")])
         self.assertEqual(page.tables["Platform progress"][1],
                          ["iOS Safari", "2 / 12", "1", "3 / 28", "1"])
         self.assertEqual(page.tables["Platform progress"][-1],
@@ -184,7 +184,7 @@ class CloudReportTests(unittest.TestCase):
             visit("B01", "r2", 602, drawing="timeout", drawing_pair="unpaired"),
             visit("B02", mode="normal"),
             visit("B02", "r1", 360, drawing_pair="diff", address="diff"),
-            visit("B05"), visit("B05", "r1", 501, address="unverified"),
+            visit("B05"), visit("B05", "r1", 501, address="unverified", operator="unverified"),
             visit("B09", drawing="blocked"),
         ])
         self.assertIn("Group readings", page.tables.keys())
@@ -203,13 +203,13 @@ class CloudReportTests(unittest.TestCase):
             visit("B01", mode="normal"), visit("B01", "r1", 299, marker="present"),
             visit("B01", "r2", 840, drawing="skipped", drawing_pair="unpaired"),
             visit("B02", mode="normal"),
-            visit("B02", "r1", 300, address="unverified", hardware="blocked", region="timeout",
-                  hardware_pair="unpaired", region_pair="unpaired"),
+            visit("B02", "r1", 300, address="unverified", operator="unverified", hardware="blocked",
+                  region="timeout", hardware_pair="unpaired", region_pair="unpaired"),
             visit("B05"), visit("B05", "r1", 441, drawing_pair="diff"),
             visit("B05", "r2", 1200, environment_pair="diff", address="diff"),
             visit("B06"), visit("B06", "r1", 375), visit("B06", "r2", 951),
             visit("B09", drawing="skipped"),
-        ], [session("B01"), session("B02"), session("B09")])
+        ], [self.session("B01"), self.session("B02", note="Interrupted"), self.session("B09")])
         self.assertIn("Repeatability by start and return", page.tables.keys())
         self.assertEqual(page.tables["Repeatability by start and return"][1:], [
             ["Normal · first", "2", "1 (50%)", "1 (50%)", "1 (50%)"],
@@ -249,10 +249,10 @@ class CloudReportTests(unittest.TestCase):
             visit("B01", mode="normal"),
             visit("B01", "r1", 1840, marker="present", region="absent", region_pair="unpaired"),
             visit("B09"),
-        ], [session("B01", device="Phone <test> & spare", note="withheld-note")])
+        ], [self.session("B01", device="iPhone 16 Pro", note="withheld-note")])
         self.assertEqual(sum(s.startswith("B") and s[1:3].isdigit() for s in page.summaries), 60)
         summary = next(s for s in page.summaries if s.startswith("B01"))
-        self.assertIn("Phone <test> & spare", summary)
+        self.assertIn("iPhone 16 Pro", summary)
         self.assertIn("Partial", summary)
         self.assertIn("Provisional", next(s for s in page.summaries if s.startswith("B09")))
         self.assertIn("Pending", next(s for s in page.summaries if s.startswith("B02")))
@@ -265,7 +265,13 @@ class CloudReportTests(unittest.TestCase):
         self.assertIn(["Mode", "Private"], page.tables["B09 visits"])
         source = self.output.read_text(encoding="utf-8")
         self.assertNotIn("withheld-note", source)
+
+    def test_catalog_text_is_escaped_in_case_details(self):
+        from ops.cloud_report import Booking, case_detail
+        plan = dict(self.plan["B01"], device="Phone <test> & spare")
+        source = case_detail(Booking(plan))
         self.assertNotIn("<test>", source)
+        self.assertIn("Phone <test> & spare", Report(source).summaries[0])
 
     def test_duplicate_or_incomplete_input_never_overwrites_a_good_snapshot(self):
         self.render([visit("B05")])
@@ -279,20 +285,52 @@ class CloudReportTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertNotIn("private-data", result.stderr + result.stdout)
             self.assertEqual(self.output.read_bytes(), saved)
-        self.assertNotEqual(self.run_cli([], [session("B05")] * 2).returncode, 0)
+        self.assertNotEqual(self.run_cli([], [self.session("B05", note="Interrupted")] * 2).returncode, 0)
+        self.assertEqual(self.output.read_bytes(), saved)
+
+    def test_cli_refuses_a_timeout_recorded_as_an_equal_pair_before_publication(self):
+        start = visit("B01", mode="normal")
+        last = visit("B01", "r2", 780)
+        sessions = [self.session("B01")]
+        good = visit("B01", "r1", 360, region="timeout", region_pair="unpaired")
+        self.render([start, good, last], sessions)
+        saved = self.output.read_bytes()
+        bad = visit("B01", "r1", 360, region="timeout", region_pair="same")
+        result = self.run_cli([start, bad, last], sessions)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("visits.csv", result.stderr)
+        self.assertEqual(self.output.read_bytes(), saved)
+
+    def test_cli_refuses_an_uncleared_session_even_with_valid_visit_pairs(self):
+        visits = [visit("B01", mode="normal"), visit("B01", "r1", 360), visit("B01", "r2", 780)]
+        result = self.run_cli(visits, [self.session("B01", cleared="no", note="withheld-note")])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("sessions.csv", result.stderr)
+        self.assertNotIn("withheld-note", result.stderr + result.stdout)
+        self.assertFalse(self.output.exists())
+
+    def test_cli_rejects_catalog_mismatches_in_the_plan_before_rendering(self):
+        self.render()
+        saved = self.output.read_bytes()
+        self.plan["B01"]["browser"] = "Firefox 162"
+        with (self.data / "schedule.csv").open("w", encoding="utf-8", newline="") as file:
+            writer = csv.DictWriter(file, fieldnames=list(self.plan["B01"]))
+            writer.writeheader()
+            writer.writerows(self.plan.values())
+        result = self.run_cli()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("schedule.csv", result.stderr)
         self.assertEqual(self.output.read_bytes(), saved)
 
     def test_full_synthetic_schedule_has_no_unlogged_or_provisional_visits(self):
         visits, sessions = [], []
-        with (self.data / "schedule.csv").open(encoding="utf-8", newline="") as file:
-            for row in csv.DictReader(file):
-                case = row["case"]
-                sessions.append(session(case))
-                if row["start"] == "standalone":
-                    visits.append(visit(case))
-                else:
-                    visits.extend([visit(case, mode=row["start"]), visit(case, "r1", 450),
-                                   visit(case, "r2", 900, marker="present")])
+        for case, row in self.plan.items():
+            sessions.append(self.session(case))
+            if row["start"] == "standalone":
+                visits.append(visit(case))
+            else:
+                visits.extend([visit(case, mode=row["start"]), visit(case, "r1", 450),
+                               visit(case, "r2", 900, marker="present")])
         page = self.render(visits, sessions)
         self.assertEqual(page.totals, {"Bookings closed": "60 / 60", "Visits logged": "140 / 140",
                                        "Provisional visits": "0", "Markers present": "40"})

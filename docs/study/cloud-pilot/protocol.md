@@ -10,3 +10,9 @@
 - The primary outcomes here are completed cases, usable readings, native transitions, marker behavior, and whether the requested network conditions occurred. Report group agreement separately for each mode, address and order, keeping incomplete readings in the denominator. Neither repeated comparisons nor bookings are independent people. No false-link or identification rates, independently unseen visits, or distinct physical inventory can be established by this run.
 
 A restart with uncertain continuity ends the sequence. Preserve any partial evidence, close the session, and remove the tickets. Keep retry diagnostics separate. Stop collection if the host, privacy settings or cleanup cannot be verified. The original [field protocol](../../research/field-protocol.md) remains in force for any future field enrollment.
+
+## Handling interrupted sequences
+
+After a delivery error, check the ticket first. Preserve accepted visits including timeouts. Retrying a rejected keyboard entry before any submission does not add a visit. If a designated submission never arrives or cannot be verified, end the sequence and record the missing step in the session note. Do not move a second return into the first position. A timed-out measurement recorded by the Worker still has an accepted visit and stays in its original position.
+
+The SHA-256 digest of the original [schedule](schedule.csv) is `25b6b0efe10534ab6e54b8f74d2a6baa37ae01f0f00b859d476dbe9d59be2ae7`. To compare the file with the pre-collection revision, run `git diff --exit-code 147f45c -- docs/study/cloud-pilot/schedule.csv` from the repository root. Record the actual configuration and any reason for a change in the session file. Keep the original plan unchanged.

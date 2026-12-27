@@ -1,29 +1,20 @@
 """Render an offline compatibility report from the de-identified cloud pilot logs."""
 
-import csv
 from collections import Counter
 from dataclasses import dataclass, field
 from html import escape
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+from .cloud_review import GROUPS, InvalidLog, read_records, timing
 
-SOURCE = Path("docs/study/cloud-pilot")
+
 OUTPUT = Path("output/fieldbook/lab/cloud-pilot.html")
 Row = dict[str, str]
 ORDERS = {"r1": "First", "r2": "Second"}
 RELATIONS = {"same": "Same", "diff": "Changed", "unverified": "Unverified"}
-BASIC = ("environment", "display", "hardware", "region")
-GROUPS = (*BASIC, "drawing")
+BASIC = GROUPS[:-1]
 PAIR = ("same", "diff", "unpaired")
-STATUSES = {"available", "absent", "skipped", "unsupported", "unstable", "blocked", "timeout",
-            "error", "missing", "unavailable", "unverified"}
-HEADINGS = {
-    "schedule": "case platform device os browser start planned_r1 planned_r2 visits".split(),
-    "sessions": "case device os browser ended cleared note".split(),
-    "visits": [*"case step mode native prior_closed elapsed_s marker address operator".split(),
-               *GROUPS, *(g + "_pair" for g in GROUPS)],
-}
 
 
 @dataclass
@@ -51,39 +42,11 @@ class Booking:
         return "Provisional" if self.visits else "Pending"
 
 
-def read_csv(name):
-    with (SOURCE / f"{name}.csv").open(encoding="utf-8-sig", newline="") as file:
-        reader = csv.DictReader(file, strict=True)
-        if reader.fieldnames != HEADINGS[name]:
-            raise ValueError
-        for row in reader:
-            if None in row or None in row.values():
-                raise ValueError
-            yield row
-
-
 def load():
-    """Check table shape and joins here. The separate reviewer audits the protocol."""
-    bookings = {}
-    for row in read_csv("schedule"):
-        if row["case"] in bookings or row["start"] not in {"normal", "private", "standalone"}:
-            raise ValueError
-        bookings[row["case"]] = Booking(row)
-    if not bookings:
-        raise ValueError
-    for row in read_csv("sessions"):
-        case = bookings[row["case"]]
-        if case.session:
-            raise ValueError
-        case.session = row
-    for row in read_csv("visits"):
-        case = bookings[row["case"]]
-        if row["step"] in case.visits or row["step"] not in ("start", *ORDERS)[:case.size]:
-            raise ValueError
-        if any(row[g] not in STATUSES for g in GROUPS):
-            raise ValueError
-        case.visits[row["step"]] = row
-    return list(bookings.values())
+    """Use the exact rows validated by the same reader as the CLI review."""
+    plan, visits, sessions = read_records()
+    return [Booking(target, sessions.get(case, {}), {v["step"]: v for v in visits[case]})
+            for case, target in plan.items()]
 
 
 def cell(item):
@@ -130,7 +93,7 @@ def progress(bookings):
 
 
 def in_window(visit):
-    return 300 <= int(visit["elapsed_s"]) <= 1800
+    return timing(visit) == "in_window"
 
 
 def counts(visits, field, keys):
@@ -189,8 +152,8 @@ def exceptions(bookings):
         "Marker unverified": lambda v: v["marker"] == "unverified",
         "Native mode unverified": lambda v: v["native"] == "unverified",
         "Closure unverified": lambda v: v["prior_closed"] == "unverified",
-        "Early return": lambda v: v["step"] != "start" and int(v["elapsed_s"]) < 300,
-        "Late return": lambda v: v["step"] != "start" and int(v["elapsed_s"]) > 1800,
+        "Early return": lambda v: v["step"] != "start" and timing(v) == "early",
+        "Late return": lambda v: v["step"] != "start" and timing(v) == "late",
     }
     rows = []
     for issue, applies in tests.items():
@@ -541,8 +504,8 @@ def report(bookings):
 def main():
     try:
         page = report(load())
-    except (KeyError, ValueError, csv.Error, OSError):
-        raise SystemExit("Report unchanged. Check the cloud pilot files for incomplete or invalid rows.") from None
+    except InvalidLog as error:
+        raise SystemExit(f"Report unchanged. {error}") from None
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     temp = NamedTemporaryFile(mode="w", dir=OUTPUT.parent, encoding="utf-8", delete=False)
     try:
