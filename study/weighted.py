@@ -15,13 +15,22 @@ from .types import (GROUP_NAMES, Decision, FitPair, Observation, Policy, Referen
 SEED = 20261227
 
 
-def smooth(same, different):
-    """Log ratios in uncommon agreement, common agreement, disagreement order."""
+def _ratios(same, different):
+    same, different = tuple(map(Fraction, same)), tuple(map(Fraction, different))
     a, b = sum(same), sum(different)
     if not a or not b:
         return None
-    return tuple(math.log((x + 1) * (b + 3) / ((y + 1) * (a + 3)))
+    return tuple((x + 1) * (b + 3) / ((y + 1) * (a + 3))
                  for x, y in zip(same, different, strict=True))
+
+
+def _logs(ratios):
+    return tuple(map(math.log, ratios)) if ratios else None
+
+
+def smooth(same, different):
+    """Log ratios in uncommon agreement, common agreement, disagreement order."""
+    return _logs(_ratios(same, different))
 
 
 def _state(query, reference, counts, available):
@@ -69,14 +78,13 @@ def fit(pairs: list[FitPair], references: tuple[Reference, ...]) -> Weights:
                 if state is not None:
                     table[i][state] += 1
     # k is constant over the frozen pool. Scale once to avoid summation drift.
-    values = tuple(smooth(a, [Fraction(v, k) for v in b]) if k else None
+    ratios = tuple(_ratios(a, [Fraction(v, k) for v in b]) if k else None
                    for a, b in zip(same, different))
-    return Weights(wave.name, frequencies, values, SEED, wave.fit_stamp)
+    return Weights(wave.name, frequencies, tuple(map(_logs, ratios)), SEED, wave.fit_stamp, ratios)
 
 
-def _parts(query, reference, model, count):
-    for i in range(count):
-        values = model.values[i]
+def _parts(query, reference, model, table):
+    for i, values in enumerate(table):
         state = _state(query.groups[i].token, reference.groups[i].token,
                        model.frequencies[i], model.available[i])
         yield None if values is None or state is None else values[state]
@@ -87,28 +95,41 @@ def contributions(query: Observation, reference: Reference, policy: Policy):
     if (type(query) is not Observation or type(reference) is not Reference
             or type(policy) is not Policy or policy.weights is None):
         raise ValueError("Expected an observation, reference and weighted policy")
-    terms = _parts(query, reference.observation, policy.weights, len(policy.groups))
+    table = policy.weights.values[:len(policy.groups)]
+    terms = _parts(query, reference.observation, policy.weights, table)
     return dict(zip(policy.groups, terms))
 
 
 def _bind(pool, *, model, count, minimum, gap):
     reference_ids(pool)
-    decimals = {x: Decimal(str(x)) for row in model.values[:count] if row for x in row}
+    if model.ratios is not None:
+        table = model.ratios[:count]
+    else:
+        # Explicit numeric weights are also supported for hand-built fixtures.
+        table = tuple(tuple(Decimal(str(x)) for x in row) if row else None
+                      for row in model.values[:count])
     quantum = Decimal("1e-12")
 
     def decide(query):
         if type(query) is not Observation:
             raise ValueError("Expected an observation")
         best = second = winner = None
-        # Sum the recorded decimal weights, round once and subtract only
-        # quantized scores. Keep the runner-up even when it ties the winner.
+        # Sum of logs = log of the exact product. Equal products must remain
+        # tied even at a rounding boundary. Reuse logs within this query only.
+        scores = {}
         with localcontext(Context(prec=64)):
             for ref in pool:
-                terms = [decimals[x] for x in _parts(query, ref.observation, model, count)
-                         if x is not None]
+                terms = [x for x in _parts(query, ref.observation, model, table) if x is not None]
                 if len(terms) < 3:
                     continue
-                score = sum(terms).quantize(quantum)
+                if model.ratios is None:
+                    score = sum(terms).quantize(quantum)
+                else:
+                    product = math.prod(terms)
+                    if product not in scores:
+                        ratio = Decimal(product.numerator) / product.denominator
+                        scores[product] = ratio.ln().quantize(quantum)
+                    score = scores[product]
                 if best is None or score > best:
                     best, second, winner = score, best, ref.ref_id
                 elif second is None or score > second:

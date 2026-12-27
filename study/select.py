@@ -26,10 +26,10 @@ def _validate(run):
     if type(run.wave) is not StudyWave or run.checkpoint not in CHECKPOINTS:
         raise ValueError("Expected a study wave and checkpoint")
     if run.weights is not None and (
-        type(run.weights) is not Weights or run.weights.wave != run.wave.name
-        or run.weights.fit_stamp != run.wave.fit_stamp
+        type(run.weights) is not Weights or run.weights.ratios is None
+        or run.weights.wave != run.wave.name or run.weights.fit_stamp != run.wave.fit_stamp
     ):
-        raise ValueError("Fitting roster or wave mismatch")
+        raise ValueError("Expected complete fitted weights from the same roster and wave")
     assigned = run.wave.assignments("tuning")
     anchors = {s.unit_id: h for h, s in assigned.items() if s.case is None}
     slots = {h: s for h, s in assigned.items() if s.checkpoint == run.checkpoint}
@@ -38,6 +38,12 @@ def _validate(run):
     # The metrics join checks missing/duplicate labels and counts every valid
     # query as unknown for the reject-all diagnostic.
     cells = summarize_cases(run.trials, {})
+    # Only eligible records have handles. Reconcile the entire schedule as
+    # well, including anonymous non-attempts and unresolved dispositions.
+    planned = Counter((s.case, s.platform) for s in run.wave.manifest.rows
+                      if s.split == "tuning" and s.checkpoint == run.checkpoint)
+    if Counter((t.case, t.platform) for t in run.trials) != planned:
+        raise ValueError("Tuning dispositions do not cover the scheduled cases and platforms")
     eligible = {t.id: t for t in run.trials if t.id is not None}
     if (slots.keys() != eligible.keys()
             or any(t.case != slots[h].case or t.platform != slots[h].platform

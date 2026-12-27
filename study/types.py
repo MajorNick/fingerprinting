@@ -6,6 +6,7 @@ import math
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from fractions import Fraction
 from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING
@@ -157,11 +158,14 @@ class FitPair:
 
 @dataclass(frozen=True, slots=True)
 class Weights:
+    """Fitted ratios drive decisions. Float log weights are for diagnostics."""
+
     wave: str
     frequencies: tuple[Mapping[str, int], ...] = field(repr=False)
     values: tuple[tuple[float, float, float] | None, ...]
     seed: int
     fit_stamp: str = field(repr=False)
+    ratios: tuple[tuple[Fraction, Fraction, Fraction] | None, ...] | None = None
     available: tuple[int, ...] = field(init=False)
 
     def __post_init__(self):
@@ -183,6 +187,16 @@ class Weights:
                 or any(type(x) not in (float, int) or not math.isfinite(x) for x in values)
             ):
                 raise ValueError("Invalid state weights")
+        if self.ratios is not None:
+            if type(self.ratios) is not tuple or len(self.ratios) != len(GROUP_NAMES):
+                raise ValueError("Invalid fitted ratios")
+            for ratios, values in zip(self.ratios, self.values):
+                if ratios is None and values is None:
+                    continue
+                if (type(ratios) is not tuple or len(ratios) != 3
+                        or any(type(x) is not Fraction or x <= 0 for x in ratios)
+                        or tuple(map(math.log, ratios)) != values):
+                    raise ValueError("Invalid fitted ratios")
         counts = tuple(MappingProxyType(dict(row)) for row in self.frequencies)
         object.__setattr__(self, "frequencies", counts)
         object.__setattr__(self, "available", tuple(sum(row.values()) for row in counts))
@@ -240,10 +254,10 @@ class Policy:
             "minimum": float(self.minimum), "gap": float(self.gap),
             "model": None if model is None else {
                 "counts": list(map(dict, model.frequencies)), "weights": model.values,
-                "fit_stamp": model.fit_stamp, "seed": model.seed,
+                "ratios": model.ratios, "fit_stamp": model.fit_stamp, "seed": model.seed,
             },
         }
-        encoded = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode()
+        encoded = json.dumps(payload, separators=(",", ":"), sort_keys=True, default=str).encode()
         return hashlib.sha256(encoded).hexdigest()
 
     def save_checksum(self, path: Path):

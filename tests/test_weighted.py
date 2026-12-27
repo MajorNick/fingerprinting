@@ -3,6 +3,7 @@
 import math
 import unittest
 from dataclasses import replace
+from fractions import Fraction
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -39,6 +40,7 @@ class FitTests(unittest.TestCase):
         self.assertAlmostEqual(disagree, math.log(2 / 9))
         self.assertIsNone(smooth((8, 1, 1), (0, 0, 0)))
         self.assertIsNone(smooth((0, 0, 0), (1, 1, 8)))
+        self.assertAlmostEqual(smooth((0, 1, 0), (0., .5, .5))[1], math.log(4 / 3))
 
     def test_fit_weights_each_return_and_all_its_distractors_equally(self):
         # Genuine match and half a match among two distractors. A missing
@@ -115,6 +117,23 @@ def fitted(*args, reverse=False, **kwargs):
     return fit(pairs[::-1], references[::-1]) if reverse else fit(pairs, references)
 
 
+def boundary_policy():
+    # Two anchors, six visits each. Per group, agree with the genuine
+    # reference first, then the distractor, then neither.
+    counts = ((3, 1), (7, 4), (0, 12), (4, 3), (9, 0))
+    slots = [slot(str(i), str(i), "fit") for i in range(2)]
+    refs = tuple(Reference(str(i), observation(*[i] * 5)) for i in range(2))
+    samples = []
+    for i in range(12):
+        anchor, name = i // 6, f"pair-{i}"
+        slots.append(slot(name, str(anchor), "fit", network=("same", "changed")[i % 2],
+                          time=(i % 6) // 2))
+        tokens = [anchor if i < a else 1 - anchor if i < a + b else 2 for a, b in counts]
+        samples.append((name, observation(*tokens)))
+    wave = wave_for(slots)
+    return Policy("fixture", True, fit([FitPair(wave, h, q) for h, q in samples], refs))
+
+
 def policy_with(values=((1., 2., -1.),) * 5, canvas=False):
     counts = ({f"{1:064x}": 1, f"{2:064x}": 99},) * 5
     return Policy("fixture", canvas, Weights("fixture", counts, values, 20261227, "0" * 64))
@@ -182,6 +201,21 @@ class ComparisonTests(unittest.TestCase):
         for order in ((other, self.a), (self.a, other)):
             self.assertEqual(weighted(self.query, order, p), Decision(None, "tie", 1.3, 0))
 
+    def test_equal_fitted_products_near_rounding_boundary_stay_tied(self):
+        p = boundary_policy()
+        query = observation(0, 0, 0, 0, 0)
+        a = Reference("x", observation(0, 1, 0, 0, 0))
+        b = Reference("y", observation(1, 0, 0, 0, 0))
+        # Both products are 50/39. ln(50/39) = 0.24846135929849963117...
+        score = .248461359298
+        for pool in ((a, b), (b, a)):
+            with self.subTest(first=pool[0].ref_id):
+                self.assertEqual(weighted(query, pool, p), Decision(None, "tie", score, 0))
+                self.assertEqual(weighted(query, pool[:1], replace(p, minimum=score)),
+                                 Decision(pool[0].ref_id, "unique", score))
+                self.assertEqual(weighted(query, pool[:1], replace(p, minimum=.248461359299)),
+                                 Decision(None, "minimum", score))
+
     def test_round_only_after_summing_and_compare_gap_exactly(self):
         values = ((0., 1.1, .6),) + ((0., 4e-13, 0.),) * 4
         p = replace(policy_with(values), gap=.5)
@@ -226,6 +260,18 @@ class PolicyTests(unittest.TestCase):
                 rule(changed, checksum=checksum)
         with self.assertRaises(TypeError):
             m.frequencies[0]["new"] = 5
+
+    def test_checksum_distinguishes_fitted_ratios_with_identical_float_logs(self):
+        p = boundary_policy()
+        ratios = p.weights.ratios
+        # An exact difference too small for the display weights still changes the lock.
+        first = (ratios[0][0], Fraction(2) + Fraction(1, 10**25), ratios[0][2])
+        altered = replace(p.weights, ratios=(first, *ratios[1:]))
+        self.assertEqual(altered.values, p.weights.values)
+        with self.assertRaises(ValueError):
+            rule(replace(p, weights=altered), checksum=p.checksum)
+        with self.assertRaises(ValueError):
+            replace(p.weights, ratios=((1, 0, -1), *ratios[1:]))
 
     def test_rejects_bad_models_and_schema_before_comparison(self):
         p = policy_with()

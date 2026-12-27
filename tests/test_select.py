@@ -1,7 +1,9 @@
 """Artificial discovery tables. No field or pilot material."""
 
+import math
 import unittest
 from dataclasses import replace
+from fractions import Fraction
 
 from study.manifest import CHECKPOINTS
 from study.metrics import Trial
@@ -118,7 +120,9 @@ class SelectionTests(unittest.TestCase):
 
     def test_grid_upper_bounds_and_single_eligible_candidate(self):
         run = fixture(weighted=True)
-        model = replace(run.weights, values=((11, 11, -11),) * 5)
+        large = Fraction(2**16)
+        terms = large, large, 1 / large
+        model = replace(run.weights, values=(tuple(map(math.log, terms)),) * 5, ratios=(terms,) * 5)
         # The first two references have only two jointly usable groups.
         left = observation(0, 0, 0, "blocked", "blocked")
         right = observation(1, 1, "error", 1, "error")
@@ -127,6 +131,11 @@ class SelectionTests(unittest.TestCase):
         partial = changed(partial, **{"r0-same": left, "r1-same": right})
         p = select([partial])
         self.assertEqual((p.minimum, p.gap, p.canvas), (30, 10, False))
+
+    def test_tuning_refuses_fitted_weights_stripped_to_display_precision(self):
+        run = fixture(weighted=True)
+        with self.assertRaises(ValueError):
+            select([replace(run, weights=replace(run.weights, ratios=None))])
 
     def test_refuses_mixed_handles_changed_answers_and_unrelated_fit_projection(self):
         run = fixture(weighted=True)
@@ -177,3 +186,31 @@ class SelectionTests(unittest.TestCase):
                         {"trials": None}, {"queries": {"u0": {"account": True}}}):
             with self.subTest(), self.assertRaises(ValueError):
                 select([replace(run, **changes)])
+
+    def test_dropping_assignment_and_trial_cannot_improve_the_screen(self):
+        run = fixture(n=10, unseen=2)
+        for index in (0, -1):
+            target = run.trials[index]
+            ids = {k: v for k, v in run.wave.record_ids.items() if v != target.id}
+            queries = {k: v for k, v in run.queries.items() if k != target.id}
+            rest = tuple(t for t in run.trials if t.id != target.id)
+            wave = replace(run.wave, record_ids=ids)
+            with self.subTest(case=target.case), self.assertRaises(ValueError):
+                select([replace(run, wave=wave, queries=queries, trials=rest)])
+
+    def test_unassigned_dispositions_must_cover_each_scheduled_case_and_platform(self):
+        run = fixture(n=2)
+        target = run.trials[0]
+        ids = {k: v for k, v in run.wave.record_ids.items() if v != target.id}
+        queries = {k: v for k, v in run.queries.items() if k != target.id}
+        unassigned = replace(run, wave=replace(run.wave, record_ids=ids), queries=queries)
+        for status in ("no_show", "declined", "withdrawn", "expired", "deviation", "unverified"):
+            attempted = status in ("deviation", "unverified")
+            row = Trial(None, target.case, target.platform, status, None, attempted, None)
+            result = screen([replace(unassigned, trials=(row, *run.trials[1:]))])
+            self.assertEqual(result.reject_all[run.checkpoint][target.case].returns, 1)
+            self.assertIsNotNone(result.policy)
+        for changed in ((row, row), (replace(row, case="P-S"),),
+                        (replace(row, platform="Android Chrome"),)):
+            with self.subTest(), self.assertRaises(ValueError):
+                select([replace(unassigned, trials=(*changed, *run.trials[1:]))])
