@@ -29,3 +29,9 @@ B17,Pixel 9 Pro,Android 15,Chrome,yes,yes,
 B03,iPhone 14,iOS 18,Safari,yes,yes,
 B35,Desktop,Windows 11,Chrome 154,yes,yes,Delayed confirmation of the original visit. No resubmission.
 B47,Desktop,macOS Ventura,Safari 16.5,yes,yes,
+B59,Desktop,macOS Sonoma,Firefox 160,yes,yes,Remote Firefox showed a disabled sandbox warning. Settings unchanged. Orca restarted after the standalone visit was logged. Reconciled delivery and cleanup on recovery.
+B11,iPhone 15 Pro,iOS 17,Safari,yes,yes,
+B23,Galaxy A17,Android 16,Chrome,yes,yes,
+B14,Pixel 9,Android 15,Chrome,yes,yes,
+B26,Desktop,Windows 10,Chrome 159,yes,yes,Both private returns arrived from an edge address different from the normal start. Operator unchanged. Rechecked both comparisons. No switch requested.
+B38,Desktop,macOS Tahoe,Safari 26.4,yes,yes,
