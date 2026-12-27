@@ -12,13 +12,15 @@ Use controlled test devices only. Keep the operator on a separate trusted comput
 4. Choose **I agree and continue**. Privately reveal the one-use code on the operator computer and enter it on the test device. Keep codes out of chat, URLs, screenshots and SQL. Verify the selected page first. A remote keyboard can drop characters. If the form rejects the format, correct it before submitting.
 5. Submit once. A receipt means delivery. Run **Copy check SQL** in D1 again. The first five columns should each equal one. The last five are availability flags. If the result is uncertain, check D1 before retrying. A completed check alone does not redeem a code. A network error after a check may leave a marker even when the visit failed.
 6. If any group is missing, expand **Group statuses (optional)** and run **Copy status SQL**. It reports only the status for each group. A drawing can be skipped by choice. A timeout can affect every group even when the receipt arrived. Keep the first result, count failed collection separately and treat any further attempt as a diagnostic control.
-7. Remove the test ticket now, or keep the operator page open briefly for a paired check. Always remove unused tickets too.
+7. Keep one local operator tab and its D1 ticket per visit until every planned comparison involving that visit is recorded. Remove the ticket as soon as those comparisons are complete. Remove unused tickets too. Cancellation takes priority over all comparisons.
 
 **If someone cancels during submission**, assume the visit could have arrived, even without a receipt. Do not use the visit. Immediately revoke the ticket using its removal SQL and verify all ten counts are zero. If a new visit is requested, obtain fresh consent and a new code. An earlier marker might remain on the browser. Check session separation again before testing a fresh return.
 
 ## Compare two visits on this allocation
 
-Use the same uninterrupted allocation. Keep the first operator tab. Use a **second** local operator tab for the next code. Reconfirm consent. Use the same drawing choice for a comparison of all groups. For a timing check aim for 5–30 minutes between accepted visits. The original code only needs to be valid at its own submission.
+Use the same uninterrupted allocation. Keep the first operator tab. Use a **second** local operator tab for the next code. Reconfirm consent. Use the same drawing choice for a comparison of all groups. The original code only needs to be valid at its own submission.
+
+Before the test, specify which private returns will be timed. Measure 300–1,800 seconds from the first accepted visit in the starting mode. A repeat in the same tab never resets this clock. Check both the transition and the elapsed time. For example, a 748-second normal repeat remains a control. Record an off-schedule attempt separately, even when a later attempt succeeds.
 
 - For a repeat control, use **Start another visit** in the same tab. Expect the marker to be present.
 - For a fresh private return close all private tabs and windows, verify the empty state, then open a new native private context. A reload or a hidden window is insufficient. Keep the original normal session separate. Expect a fresh marker.
@@ -33,13 +35,17 @@ Copy [pair.sql](../../ops/lab-codes/pair.sql) into a private temporary editor. R
 | edge, net | Comparison of keyed address and operator tags. Unverified means evidence is missing. An equal operator does not imply an equal address. |
 | environment, display, hardware, region, drawing | Same, different or unpaired. Unavailable readings and optional drawings without two opt-ins never count as a match. |
 
+The pair query reports only the later visit's marker. Log native closure separately. A marker is checked after collection, so a timed-out visit or an attempt with uncertain delivery can still leave one. Record an unexpected marker as a deviation. When the marker is unverified, record the missing evidence. Never infer the earlier visit's marker or report verified separation from these columns alone.
+
+To fill the [comparison log](device-checks.csv), use `edge` for address, `net` for operator and `canvas` for drawing. The pair query labels any missing comparison `unpaired`. Use the later ticket's status SQL to record a specific cause such as `timeout` or `skipped` only when confirmed. If the later value was available and the earlier value was missing, keep `unpaired`. A failed read remains in the total, even if a later control succeeds.
+
 No status proves the device label. A pair can agree even when many unrelated phones share its values. Never use an IP address, the cookie marker, a receipt or a ticket as a prediction input. Follow the [independent label process](labels.md) for any future field study.
 
 ## Check similar phones separately
 
 For a small lookalike check, select two different catalog models in one family with the same listed OS and browser. Record the selected models before opening any results. Use an allocation per model. In each, submit one normal visit and one standalone private visit with separate consent and the same drawing choice. End the session before moving to the next phone. Do not infer the physical unit from an allocation.
 
-Use the pair query to compare the first model's normal visit with the second model's normal and private visits. Also compare the two private visits. Retain differences, missing readings and agreement. A tie across models shows that the tested evidence cannot always distinguish catalog labels. A difference on one pair cannot establish uniqueness. Keep these comparisons outside the timed returns and any estimate of errors on new browsers. Record unavailable combinations without substituting another OS after seeing the results.
+Keep the first phone's two operator tabs and D1 tickets when you end its BrowserStack session. Use two more local operator tabs for the second phone. Use the pair query to compare the first model's normal visit with the second model's normal and private visits. Also compare the two private visits. Retain differences, missing readings and agreement. A tie across models shows that the tested evidence cannot always distinguish catalog labels. A difference on one pair cannot establish uniqueness. Keep these comparisons outside the timed returns and any estimate of errors on new browsers. Record unavailable combinations without substituting another OS after seeing the results. Remove all four tickets once the checks are recorded.
 
 If remote typing changes punctuation in the URL, enter only the hostname, then open the address field again and verify the complete HTTPS origin before continuing. Never type a ticket into an address field.
 

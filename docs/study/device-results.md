@@ -2,6 +2,8 @@
 
 **27 December 2026 · Supervised compatibility checks** · [Offline report](../../output/fieldbook/lab/device-report.html) · [Hosted lab](https://fieldbook-q7.nika-tchighladze.workers.dev/) · [Procedure](device-lab.md) · [Comparison rows](device-checks.csv)
 
+The HTML report and screenshots are included in the local workspace and the extracted `fieldbook-lab-source.zip` bundle. A plain Git checkout contains the written log, [comparison counts](device-conditions.csv), source and instructions.
+
 One browser can return identical measurements while another browser shares those very same values. These checks measure whether individual groups stayed equal. They cannot estimate how often a search among many enrolled browsers would choose the right one. Neither the >90% correct-return target nor the <0.1% unseen false-link target has been evaluated.
 
 In the tables, `same` and `diff` compare two available values. A `timeout` or `skipped` describes the later visit. An `unpaired` group has no usable comparison. The three cases with missing data never count as agreement.
@@ -49,3 +51,13 @@ An interrupted allocation supplied two normal visits 28 s apart. The repeat saw 
 A new allocation supplied four visits. The normal repeat after 32 s saw the prior marker. The first private visit followed the initial normal visit by 304 s. After closing that private window and verifying the normal toolbar, we opened another private window. The second private visit followed the first by 305 s. Both private visits had fresh markers. All five groups, address and operator stayed equal across the four visits. No comparison spans the two allocations.
 
 [Initial normal window](../../output/fieldbook/lab/windows-firefox-normal.png) · [Interrupted private landing](../../output/fieldbook/lab/windows-firefox-private.png) · [New normal window](../../output/fieldbook/lab/windows-firefox-new-normal.png) · [New private window](../../output/fieldbook/lab/windows-firefox-new-private.png)
+
+### macOS Golden Gate · Safari 27
+
+The first two normal visits 33 s apart agreed on all five groups. The repeat saw the existing marker. The first private visit followed the initial normal visit by 302 s. It had a fresh marker. Display and drawing changed, while the other three groups, address and operator stayed equal. A repeat 49 s later in that same private tab saw the marker and agreed on all five groups. Running the distributed pair query reproduced both private comparisons.
+
+After closing the only private window, the original normal window was visible again. A separate private window supplied the fifth visit 303 s after the first private visit. Its marker was fresh. All four basic groups, address and operator stayed equal between private windows. The drawing changed. The pair query confirmed this result too. The same pattern appeared on the iPhone. These two allocations cannot establish a general rule for Safari.
+
+The remote keyboard entered a semicolon in place of the colon in the first private URL. BrowserStack showed a connection error before Fieldbook loaded. Entering the hostname and verifying the complete HTTPS address resolved it. The error did not generate a submission.
+
+[Normal window](../../output/fieldbook/lab/mac-safari-normal.png) · [Private window](../../output/fieldbook/lab/mac-safari-private.png) · [Normal window after close](../../output/fieldbook/lab/mac-safari-closed.png) · [New private window](../../output/fieldbook/lab/mac-safari-fresh.png)

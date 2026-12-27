@@ -16,3 +16,6 @@ Windows 11,Firefox 162,normal first - new allocation,normal repeat,32,present,sa
 Windows 11,Firefox 162,normal first - new allocation,normal to private,304,fresh,same,same,same,same,same,same,same
 Windows 11,Firefox 162,normal first - new allocation,private to fresh private,305,fresh,same,same,same,same,same,same,same
 macOS Golden Gate,Safari 27,normal first,normal repeat,33,present,same,same,same,same,same,same,same
+macOS Golden Gate,Safari 27,normal first,normal to private,302,fresh,same,same,same,diff,same,same,diff
+macOS Golden Gate,Safari 27,normal first,private repeat,49,present,same,same,same,same,same,same,same
+macOS Golden Gate,Safari 27,normal first,private to fresh private,303,fresh,same,same,same,same,same,same,diff
