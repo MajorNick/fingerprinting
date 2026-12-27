@@ -1,0 +1,81 @@
+enrolled,enrolled_per_platform,checkpoint,case,anchor,private_query,observed_IP_requirement,max_independent_returns_per_case,planned,attempted,eligible,unresolved,correct_links,wrong_links,unknown,estimate,one_sided_bound,status
+100,20,5-30 min,N-S,normal,fresh,same,50,,,,,,,,,,unmeasured
+100,20,5-30 min,N-C,normal,fresh,changed,50,,,,,,,,,,unmeasured
+100,20,5-30 min,P-S,private,fresh,same,50,,,,,,,,,,unmeasured
+100,20,5-30 min,P-C,private,fresh,changed,50,,,,,,,,,,unmeasured
+100,20,5-30 min,U,none,fresh,no prior address,,,,,,,,,,,unmeasured
+100,20,24h +/-4h,N-S,normal,fresh,same,50,,,,,,,,,,unmeasured
+100,20,24h +/-4h,N-C,normal,fresh,changed,50,,,,,,,,,,unmeasured
+100,20,24h +/-4h,P-S,private,fresh,same,50,,,,,,,,,,unmeasured
+100,20,24h +/-4h,P-C,private,fresh,changed,50,,,,,,,,,,unmeasured
+100,20,24h +/-4h,U,none,fresh,no prior address,,,,,,,,,,,unmeasured
+100,20,7d +/-1d,N-S,normal,fresh,same,50,,,,,,,,,,unmeasured
+100,20,7d +/-1d,N-C,normal,fresh,changed,50,,,,,,,,,,unmeasured
+100,20,7d +/-1d,P-S,private,fresh,same,50,,,,,,,,,,unmeasured
+100,20,7d +/-1d,P-C,private,fresh,changed,50,,,,,,,,,,unmeasured
+100,20,7d +/-1d,U,none,fresh,no prior address,,,,,,,,,,,unmeasured
+100,20,30d +/-3d,N-S,normal,fresh,same,50,,,,,,,,,,unmeasured
+100,20,30d +/-3d,N-C,normal,fresh,changed,50,,,,,,,,,,unmeasured
+100,20,30d +/-3d,P-S,private,fresh,same,50,,,,,,,,,,unmeasured
+100,20,30d +/-3d,P-C,private,fresh,changed,50,,,,,,,,,,unmeasured
+100,20,30d +/-3d,U,none,fresh,no prior address,,,,,,,,,,,unmeasured
+1000,200,5-30 min,N-S,normal,fresh,same,500,,,,,,,,,,unmeasured
+1000,200,5-30 min,N-C,normal,fresh,changed,500,,,,,,,,,,unmeasured
+1000,200,5-30 min,P-S,private,fresh,same,500,,,,,,,,,,unmeasured
+1000,200,5-30 min,P-C,private,fresh,changed,500,,,,,,,,,,unmeasured
+1000,200,5-30 min,U,none,fresh,no prior address,,,,,,,,,,,unmeasured
+1000,200,24h +/-4h,N-S,normal,fresh,same,500,,,,,,,,,,unmeasured
+1000,200,24h +/-4h,N-C,normal,fresh,changed,500,,,,,,,,,,unmeasured
+1000,200,24h +/-4h,P-S,private,fresh,same,500,,,,,,,,,,unmeasured
+1000,200,24h +/-4h,P-C,private,fresh,changed,500,,,,,,,,,,unmeasured
+1000,200,24h +/-4h,U,none,fresh,no prior address,,,,,,,,,,,unmeasured
+1000,200,7d +/-1d,N-S,normal,fresh,same,500,,,,,,,,,,unmeasured
+1000,200,7d +/-1d,N-C,normal,fresh,changed,500,,,,,,,,,,unmeasured
+1000,200,7d +/-1d,P-S,private,fresh,same,500,,,,,,,,,,unmeasured
+1000,200,7d +/-1d,P-C,private,fresh,changed,500,,,,,,,,,,unmeasured
+1000,200,7d +/-1d,U,none,fresh,no prior address,,,,,,,,,,,unmeasured
+1000,200,30d +/-3d,N-S,normal,fresh,same,500,,,,,,,,,,unmeasured
+1000,200,30d +/-3d,N-C,normal,fresh,changed,500,,,,,,,,,,unmeasured
+1000,200,30d +/-3d,P-S,private,fresh,same,500,,,,,,,,,,unmeasured
+1000,200,30d +/-3d,P-C,private,fresh,changed,500,,,,,,,,,,unmeasured
+1000,200,30d +/-3d,U,none,fresh,no prior address,,,,,,,,,,,unmeasured
+10000,2000,5-30 min,N-S,normal,fresh,same,5000,,,,,,,,,,unmeasured
+10000,2000,5-30 min,N-C,normal,fresh,changed,5000,,,,,,,,,,unmeasured
+10000,2000,5-30 min,P-S,private,fresh,same,5000,,,,,,,,,,unmeasured
+10000,2000,5-30 min,P-C,private,fresh,changed,5000,,,,,,,,,,unmeasured
+10000,2000,5-30 min,U,none,fresh,no prior address,,,,,,,,,,,unmeasured
+10000,2000,24h +/-4h,N-S,normal,fresh,same,5000,,,,,,,,,,unmeasured
+10000,2000,24h +/-4h,N-C,normal,fresh,changed,5000,,,,,,,,,,unmeasured
+10000,2000,24h +/-4h,P-S,private,fresh,same,5000,,,,,,,,,,unmeasured
+10000,2000,24h +/-4h,P-C,private,fresh,changed,5000,,,,,,,,,,unmeasured
+10000,2000,24h +/-4h,U,none,fresh,no prior address,,,,,,,,,,,unmeasured
+10000,2000,7d +/-1d,N-S,normal,fresh,same,5000,,,,,,,,,,unmeasured
+10000,2000,7d +/-1d,N-C,normal,fresh,changed,5000,,,,,,,,,,unmeasured
+10000,2000,7d +/-1d,P-S,private,fresh,same,5000,,,,,,,,,,unmeasured
+10000,2000,7d +/-1d,P-C,private,fresh,changed,5000,,,,,,,,,,unmeasured
+10000,2000,7d +/-1d,U,none,fresh,no prior address,,,,,,,,,,,unmeasured
+10000,2000,30d +/-3d,N-S,normal,fresh,same,5000,,,,,,,,,,unmeasured
+10000,2000,30d +/-3d,N-C,normal,fresh,changed,5000,,,,,,,,,,unmeasured
+10000,2000,30d +/-3d,P-S,private,fresh,same,5000,,,,,,,,,,unmeasured
+10000,2000,30d +/-3d,P-C,private,fresh,changed,5000,,,,,,,,,,unmeasured
+10000,2000,30d +/-3d,U,none,fresh,no prior address,,,,,,,,,,,unmeasured
+100000,20000,5-30 min,N-S,normal,fresh,same,50000,,,,,,,,,,unmeasured
+100000,20000,5-30 min,N-C,normal,fresh,changed,50000,,,,,,,,,,unmeasured
+100000,20000,5-30 min,P-S,private,fresh,same,50000,,,,,,,,,,unmeasured
+100000,20000,5-30 min,P-C,private,fresh,changed,50000,,,,,,,,,,unmeasured
+100000,20000,5-30 min,U,none,fresh,no prior address,,,,,,,,,,,unmeasured
+100000,20000,24h +/-4h,N-S,normal,fresh,same,50000,,,,,,,,,,unmeasured
+100000,20000,24h +/-4h,N-C,normal,fresh,changed,50000,,,,,,,,,,unmeasured
+100000,20000,24h +/-4h,P-S,private,fresh,same,50000,,,,,,,,,,unmeasured
+100000,20000,24h +/-4h,P-C,private,fresh,changed,50000,,,,,,,,,,unmeasured
+100000,20000,24h +/-4h,U,none,fresh,no prior address,,,,,,,,,,,unmeasured
+100000,20000,7d +/-1d,N-S,normal,fresh,same,50000,,,,,,,,,,unmeasured
+100000,20000,7d +/-1d,N-C,normal,fresh,changed,50000,,,,,,,,,,unmeasured
+100000,20000,7d +/-1d,P-S,private,fresh,same,50000,,,,,,,,,,unmeasured
+100000,20000,7d +/-1d,P-C,private,fresh,changed,50000,,,,,,,,,,unmeasured
+100000,20000,7d +/-1d,U,none,fresh,no prior address,,,,,,,,,,,unmeasured
+100000,20000,30d +/-3d,N-S,normal,fresh,same,50000,,,,,,,,,,unmeasured
+100000,20000,30d +/-3d,N-C,normal,fresh,changed,50000,,,,,,,,,,unmeasured
+100000,20000,30d +/-3d,P-S,private,fresh,same,50000,,,,,,,,,,unmeasured
+100000,20000,30d +/-3d,P-C,private,fresh,changed,50000,,,,,,,,,,unmeasured
+100000,20000,30d +/-3d,U,none,fresh,no prior address,,,,,,,,,,,unmeasured
