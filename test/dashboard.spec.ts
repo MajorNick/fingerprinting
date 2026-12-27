@@ -227,3 +227,25 @@ test("a stale console cannot silently close a newly received attempt", async ({ 
   await expect(receipt(stale)).toHaveText(copy);
   await expect(button(stale, "Save checklist")).toBeDisabled();
 });
+
+test("missing identity proof cannot undo a prior marker deviation", async ({ page, study }) => {
+  await page.goto(study.operator);
+  await submit(page, study.participant);
+  await completeReview(page, 4);
+  await expect(heading(page, /Checklist complete/)).toBeVisible();
+  await button(page, /Return 1/).click();
+  // Keep the same test context open so the participant actually sees the prior marker.
+  const followup = await submit(page, study.participant);
+  await expect(page.getByText(/Previous marker found/)).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /physical device/ })).not.toBeChecked();
+  await expect(button(page, "Save checklist")).toBeDisabled();
+  await page.getByText("Record an exception", { exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "Reason" })).toHaveCount(0);
+  await button(page, "Save deviation").click();
+  await expect(heading(page, /Deviation/)).toBeVisible();
+  await expect(page.getByText(/previous session marker was present/i)).toBeVisible();
+  await expect(receipt(page)).toHaveText(followup);
+  await expect(page.getByText(/I verified the assigned physical device/)).toHaveCount(0);
+  await expect(page.getByLabel("Checked visits")).toHaveText("1");
+  await expect(page.getByLabel("Visits to review")).toHaveText("0");
+});

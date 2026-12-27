@@ -406,6 +406,23 @@ class FieldTests(unittest.TestCase):
             with self.assertRaises(StudyError):
                 field.reveal("P01-0")
 
+    def test_exception_cannot_downgrade_a_prior_marker_when_identity_is_unproven(self):
+        with FieldStudy("trial") as field:
+            for number, reason in enumerate(("unverified", "interrupted", "deviation", "wrong_mode"), 5):
+                with self.subTest(reason=reason):
+                    target = f"P{number:02}-0"
+                    receipt = self.submit(target, freshness="present")
+                    with self.assertRaises(StudyError):
+                        field.mark(target, "no_show")
+                    result = field.mark(target, reason, expected_receipt=receipt)
+                    saved = visit(result, number)
+                    self.assertEqual((saved["status"], saved["reason"]), ("deviation", "marker_present"))
+                    self.assertEqual(saved["checks"], {})
+                    self.assertTrue(saved["receipt"] == receipt)
+            self.assertEqual(result["counts"]["attempted"], 4)
+            self.assertEqual(result["counts"]["unusable"], 4)
+            self.assertEqual(result["counts"]["checked"], 0)
+
     def test_label_uses_timing_edge_and_manual_checks_without_retries(self):
         for slot in ("P01", "P02", "P03", "P04", "P05"):
             self.submit(slot + "-0")

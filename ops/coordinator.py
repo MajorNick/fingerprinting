@@ -19,6 +19,7 @@ NON_ATTEMPTS = ("pending", "no_show", "declined", "expired", "withdrawn")
 UNVERIFIED = ("unverified", "interrupted")
 DEVIATIONS = ("device_mismatch", "profile_mismatch", "wrong_mode", "open_context", "not_new", "deviation")
 ACCEPTED = ("checked", "valid", "collection_failed")
+_MARKER_DEVIATION = ("deviation", "marker_present")
 _UNSET = object()
 
 
@@ -188,7 +189,7 @@ class Coordinator:
                 first = rows[row["slot"] + "-1"]
                 require(first["status"] != "pending")
         if row["freshness"] == "present":
-            return "deviation", "marker_present"
+            return _MARKER_DEVIATION
         if plan.network:
             if anchor["status"] not in ACCEPTED:
                 return "unverified", "missing_anchor"
@@ -251,7 +252,11 @@ class Coordinator:
             status = reason
         else:
             require(reason != "not_new" or self._plan[visit_id].role == "unseen")
-            status = "unverified" if reason in UNVERIFIED else "deviation"
+            # Incomplete identity checks cannot undo an observed protocol breach.
+            if row["freshness"] == "present":
+                status, reason = _MARKER_DEVIATION
+            else:
+                status = "unverified" if reason in UNVERIFIED else "deviation"
         if row["status"] == "pending":
             require(self._queue.revoke_unused(row["digest"], attempted=status not in NON_ATTEMPTS))
         with self._db:

@@ -222,13 +222,23 @@ function showOutcome(v) {
 
 function showException(v) {
   const select = $("#reason");
+  const marker = v.freshness === "present";
+  $("#exception p").textContent = marker
+    ? "The prior marker establishes a deviation. If identity or another check is uncertain, save the deviation without any checklist answers."
+    : "Close this visit if it didn’t happen or you cannot verify it. This ends the attempt and retires its code.";
+  $("#mark").textContent = marker ? "Save deviation" : "Save exception";
+  $("#mark").disabled = !marker;
+  select.closest("label").hidden = marker;
+  if (marker) {
+    select.replaceChildren(new Option("Previous session marker", "deviation"));
+    return;
+  }
   select.replaceChildren(new Option("Select a reason", ""));
   for (const [key, label] of Object.entries(reasons)) {
     if ((key === "declined" || key === "no_show") && v.status !== "pending") continue;
     if (key === "not_new" && v.kind !== "unseen") continue;
     select.add(new Option(label, key));
   }
-  $("#mark").disabled = true;
 }
 
 function render() {
