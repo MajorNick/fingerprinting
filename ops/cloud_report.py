@@ -262,6 +262,22 @@ def address_order_summary(bookings):
             f"and <strong>{unknown} / {total}</strong> had at least one unverified address comparison.")
 
 
+def address_agreement(bookings):
+    rows = []
+    for mode in ("normal", "private"):
+        returns = [v for c in bookings if c.plan["start"] == mode
+                   for step, v in c.visits.items() if step in ORDERS]
+        for relation, label in RELATIONS.items():
+            visits = [v for v in returns if v["address"] == relation]
+            if relation == "unverified" and not visits:
+                continue
+            contributors = {v["case"] for v in visits}
+            equal = agreement_counts(visits) if visits else ("—", "—")
+            rows.append((f"{mode.title()} · {label.lower()}", len(visits), len(contributors), *equal))
+    return table("Agreement by observed address",
+                 ("Start · address", "Returns", "Bookings", "Basic four equal", "All five equal"), rows)
+
+
 def group_checks(bookings):
     visits = [v for c in bookings for v in c.visits.values()]
     incomplete = sum(any(v[g] != "available" for g in GROUPS) for v in visits)
@@ -433,6 +449,7 @@ tbody tr:hover {background:#fafbf8}
 #progress tbody tr:last-child>*,#repeatability tbody tr:last-child>*,.paired tbody tr:last-child>* {
   background:var(--mint);font-weight:650;color:#104f44}
 #repeatability {margin-bottom:1.3rem}
+.address-agreement {margin-top:1.3rem}
 .paired table {table-layout:fixed;white-space:normal}
 .paired th,.paired td {padding:.65rem .24rem;line-height:1.35;text-align:center;overflow-wrap:anywhere}
 .paired th:first-child {text-align:left;padding-left:.65rem;width:26%}
@@ -502,12 +519,13 @@ details[open]>summary::after {content:"−"}
   .observations th:first-child {width:29%;padding-left:.35rem}
   .observations .hint {display:none}
   .observations caption {padding:.75rem .5rem}
-  #repeatability table {table-layout:fixed;white-space:normal}
-  #repeatability th,#repeatability td {padding:.6rem .16rem;font-size:clamp(.72rem,3.4vw,.875rem);
+  .return-counts table {table-layout:fixed;white-space:normal}
+  .return-counts th,.return-counts td {padding:.6rem .16rem;font-size:clamp(.72rem,3.4vw,.875rem);
     line-height:1.35;overflow-wrap:anywhere;text-align:center}
-  #repeatability th:first-child {width:24%;text-align:left;padding-left:.36rem}
+  .return-counts th:first-child {width:24%;text-align:left;padding-left:.36rem}
   #repeatability th:nth-child(2) {width:15%}
-  #repeatability .hint {display:none}
+  .address-agreement th:nth-child(3) {width:21%}
+  .return-counts .hint {display:none}
   .paired th,.paired td {font-size:clamp(.72rem,3.35vw,.84rem);padding:.55rem .08rem}
   .paired th:first-child {padding-left:.35rem}
   .paired caption {padding:.8rem .55rem;font-size:1.18rem}
@@ -589,7 +607,7 @@ def report(bookings):
     <h2>Starts and private returns</h2>
     <p>Both returns use the original start time. The window includes gaps of 300 to 1,800 seconds.
        Standalone private visits check the workflow once.</p>
-    <div id="repeatability">
+    <div id="repeatability" class="return-counts">
       {repeatability(bookings)}
       <p class="note">The four basic groups are environment, display, hardware and region. The fifth is
          the optional drawing. Each percentage includes every logged return in its row, even when a group
@@ -611,6 +629,11 @@ def report(bookings):
        The observed address and operator are compared with the start. A spontaneous change cannot confirm a controlled switch.</p>
     <div class="split network">{network_checks(bookings)}</div>
     <p class="note">{address_order_summary(bookings)}</p>
+    <div class="return-counts address-agreement">{address_agreement(bookings)}</div>
+    <p class="note">The equal columns count returns that agree with their own booking’s start.
+       Missing readings cannot earn agreement. Both returns may contribute to one row, where the booking
+       counts once. A booking can also appear in two rows. These observations cannot establish a
+       controlled switch or independent devices.</p>
   </section>
   <section id="groups">
     <h2>Reading availability and agreement</h2>

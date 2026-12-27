@@ -253,6 +253,40 @@ class CloudReportTests(unittest.TestCase):
         self.assertEqual(len(summary), 1)
         self.assertEqual(re.findall(r"\d+ / \d+", summary[0]), ["0 / 40"])
 
+    def test_observed_address_counts_returns_and_distinct_bookings_within_each_row(self):
+        page = self.render([
+            visit("B26", mode="normal"), visit("B26", "r1", 310, address="diff"),
+            visit("B26", "r2", 660, address="diff"),
+            visit("B01", mode="normal"), visit("B01", "r1", 299, drawing_pair="diff"),
+            visit("B01", "r2", 630, address="diff", drawing="timeout", drawing_pair="unpaired"),
+            visit("B05"), visit("B05", "r1", 320, hardware="blocked", hardware_pair="unpaired"),
+            visit("B05", "r2", 720, address="unverified", operator="unverified"),
+            visit("B06"), visit("B06", "r1", 340, address="unverified", operator="unverified",
+                                drawing="skipped", drawing_pair="unpaired"),
+            visit("B06", "r2", 740, address="unverified", operator="unverified", hardware_pair="diff"),
+            visit("B07"), visit("B07", "r1", 350), visit("B09"),
+        ], [self.session("B26"), self.session("B07", note="Interrupted"), self.session("B09")])
+        # B26 contributes two changed returns. B01 contributes to both normal rows.
+        self.assertIn("Agreement by observed address", page.tables)
+        self.assertEqual(page.tables["Agreement by observed address"], [
+            ["Start · address", "Returns", "Bookings", "Basic four equal", "All five equal"],
+            ["Normal · same", "1", "1", "1", "0"],
+            ["Normal · changed", "3", "2", "3", "2"],
+            ["Private · same", "2", "2", "1", "1"],
+            ["Private · changed", "0", "0", "—", "—"],
+            ["Private · unverified", "3", "2", "2", "1"],
+        ])
+
+    def test_observed_address_keeps_four_empty_rows_for_starts_without_returns(self):
+        page = self.render([visit("B01", mode="normal"), visit("B05"), visit("B09")])
+        self.assertIn("Agreement by observed address", page.tables)
+        self.assertEqual(page.tables["Agreement by observed address"][1:], [
+            ["Normal · same", "0", "0", "—", "—"],
+            ["Normal · changed", "0", "0", "—", "—"],
+            ["Private · same", "0", "0", "—", "—"],
+            ["Private · changed", "0", "0", "—", "—"],
+        ])
+
     def test_missing_groups_stay_in_the_return_denominator(self):
         page = self.render([
             visit("B01", mode="normal", drawing="skipped"),
