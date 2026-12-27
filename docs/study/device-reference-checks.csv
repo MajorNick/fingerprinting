@@ -3,3 +3,5 @@ Windows 11,Chrome 159,initial normal,second Incognito,639,fresh,same,same,timeou
 Windows 11,Chrome 159,initial normal,second Incognito repeat,677,present,same,same,same,same,same,same,same
 Windows 11,Chrome 159,normal repeat,first Incognito,263,fresh,diff,same,same,same,same,same,same
 Windows 11,Chrome 159,first Incognito,second Incognito repeat,375,present,diff,same,same,same,same,same,same
+macOS Golden Gate,Firefox 162,first private,normal,346,fresh,same,same,same,same,diff,same,same
+macOS Golden Gate,Firefox 162,first private,third private,650,fresh,same,same,same,same,same,same,same

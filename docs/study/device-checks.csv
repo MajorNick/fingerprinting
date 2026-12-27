@@ -19,3 +19,6 @@ macOS Golden Gate,Safari 27,normal first,normal repeat,33,present,same,same,same
 macOS Golden Gate,Safari 27,normal first,normal to private,302,fresh,same,same,same,diff,same,same,diff
 macOS Golden Gate,Safari 27,normal first,private repeat,49,present,same,same,same,same,same,same,same
 macOS Golden Gate,Safari 27,normal first,private to fresh private,303,fresh,same,same,same,same,same,same,diff
+macOS Golden Gate,Firefox 162,private first,private repeat,31,present,same,same,same,same,same,same,same
+macOS Golden Gate,Firefox 162,private first,private to fresh private,304,fresh,same,same,same,same,same,same,same
+macOS Golden Gate,Firefox 162,private first,normal to private,304,fresh,same,same,same,same,diff,same,same

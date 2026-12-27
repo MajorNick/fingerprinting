@@ -8,6 +8,22 @@ One browser can return identical measurements while another browser shares those
 
 In the tables, `same` and `diff` compare two available values. A `timeout` or `skipped` describes the later visit. An `unpaired` group has no usable comparison. The three cases with missing data never count as agreement.
 
+## Timed observations
+
+The main checks produced **32 accepted visits** across six completed allocations and one interrupted allocation. Two real phones accounted for ten visits. Desktop sessions supplied 22, including the two normal visits from the interrupted Firefox run. The durations below come from the Worker. The separate phone-model checks are excluded.
+
+Each completed allocation supplied two timed comparisons, with the starting mode varied across allocations. The eleven same-tab or later normal controls all saw the prior marker. All twelve timed returns had fresh markers and followed an observed native private-window or tab transition. One Windows Chrome return had no usable measurements. These counts give each completed allocation two rows and give Firefox two operating systems. They do not represent the planned 20% population mix.
+
+| Return | Observed address | Pairs | Four basic groups equal | All five equal | Incomplete basic data |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Normal → private | Same | 5 | 2 | 2 | 0 |
+| Normal → private | Changed | 1 | 1 | 1 | 0 |
+| Private → fresh private | Same | 5 | 5 | 3 | 0 |
+| Private → fresh private | Changed | 1 | 0 | 0 | 1 |
+| **All timed returns** | Both | 12 | 8 | 6 | 1 |
+
+The first timed comparison on each completed allocation gave 4/6 agreements on the four basic groups and 4/6 with drawing. The additional comparisons gave 4/6 and 2/6, respectively. Both sets reuse the same allocations. The [condition file](device-conditions.csv) includes the unobserved address categories. The [recalculation](#reproduce-the-counts) checks the table against the de-identified pair log.
+
 ## Real phones
 
 One uninterrupted BrowserStack Live allocation per sequence, accessed through Orca's local browser. All visits ran on a dedicated Cloudflare Worker. Both test phones came from the real-device catalog without SIM cards. Every accepted test visit used a distinct code. No personal login was entered. Session recording and cookie persistence were left off.
@@ -58,6 +74,61 @@ The first two normal visits 33 s apart agreed on all five groups. The repeat saw
 
 After closing the only private window, the original normal window was visible again. A separate private window supplied the fifth visit 303 s after the first private visit. Its marker was fresh. All four basic groups, address and operator stayed equal between private windows. The drawing changed. The pair query confirmed this result too. The same pattern appeared on the iPhone. These two allocations cannot establish a general rule for Safari.
 
+**Why this matters for exact matching.** Even with no rival enrollments, a rule requiring equal display values would miss both Safari normal-to-private returns. Requiring the drawing as well would miss both fresh private returns on Safari. [WebKit describes changes to screen metrics and canvas readback](https://webkit.org/blog/15697/private-browsing-2-0/) under its privacy protections. The [Safari 26 release notes](https://webkit.org/blog/17333/) also cover restrictions for known scripts. These are plausible explanations. The observations do not identify which field changed or whether the browser classified this lab in any particular way.
+
 The remote keyboard entered a semicolon in place of the colon in the first private URL. BrowserStack showed a connection error before Fieldbook loaded. Entering the hostname and verifying the complete HTTPS address resolved it. The error did not generate a submission.
 
 [Normal window](../../output/fieldbook/lab/mac-safari-normal.png) · [Private window](../../output/fieldbook/lab/mac-safari-private.png) · [Normal window after close](../../output/fieldbook/lab/mac-safari-closed.png) · [New private window](../../output/fieldbook/lab/mac-safari-fresh.png)
+
+### macOS Golden Gate · Firefox 162
+
+BrowserStack's Firefox image warned that the security sandbox was disabled. The site information panel for the lab showed a secure connection and Enhanced Tracking Protection enabled. We left browser settings and prompts untouched. This is a compatibility observation on the supplied image. Treat stock installations separately.
+
+The first accepted visit was private. A repeat in that tab 31 s later showed the existing marker and matched all five groups. Closing that window returned to the original normal new tab. Opening another private window gave a fresh marker 304 s after the first submission. The two private visits agreed on all groups, address and operator. After closing the second private window, we made a separate normal submission.
+
+The third private window followed the normal visit by 304 s and had a fresh marker. Only the hardware group changed. This group bundles the reported touch-point and processor counts. We cannot tell which component changed. A [direct comparison](device-reference-checks.csv) from the first private visit to the normal visit after 346 s showed the same hardware difference. From the first private visit to the third after 650 s, all five groups agreed. These extra comparisons reuse the same visits and do not enter the timed totals. The address and operator stayed equal throughout.
+
+[Normal window](../../output/fieldbook/lab/mac-firefox-normal.png) · [Private window](../../output/fieldbook/lab/mac-firefox-private.png)
+
+## Reading the results
+
+### Reproduce the counts
+
+Use the [primary rows](device-checks.csv) to regenerate the [summary by address](device-conditions.csv). Each row refers to a pair. The gap, operator, address and group columns compare those two visits. The marker is observed on the **later visit only**. For a normal repeat the reference is the first normal visit. For a private repeat the reference is the initial submission in that tab, including a timed-out submission. For a timed return the reference is the original visit in the named starting mode, regardless of any repeat. A comparison in this log is diagnostic even when it satisfies the time and marker checks.
+
+The following check uses only Python's standard library. Run from the repository root. It excludes controls and separate reference checks. If a required group is unavailable it contributes to the incomplete count, and that pair stays in the denominator. A zero in the pairs column means the condition is unmeasured.
+
+```sh
+python3 - <<'PY'
+import csv
+from pathlib import Path
+
+folder = Path("docs/study")
+def rows(filename):
+    with (folder / filename).open(newline="") as source:
+        return list(csv.DictReader(source))
+
+modes = ("normal to private", "private to fresh private")
+timed = [r for r in rows("device-checks.csv") if r["comparison"] in modes]
+basic = ("environment", "display", "hardware", "region")
+def totals(group):
+    def matches(fields):
+        return sum(all(r[f] == "same" for f in fields) for r in group)
+    missing = sum(any(r[f] not in ("same", "diff") for f in basic) for r in group)
+    return len(group), matches(basic), matches((*basic, "drawing")), missing
+
+expected = []
+for address in ("same", "diff", "unverified"):
+    for mode in modes:
+        part = [r for r in timed if (r["address"], r["comparison"]) == (address, mode)]
+        expected.append((mode, address, *totals(part)))
+expected.append(("combined", "all", *totals(timed)))
+assert all(300 <= int(r["seconds"]) <= 1800 for r in timed)
+assert sum(r[2] for r in expected[:-1]) == len(timed)
+assert [list(map(str, r)) for r in expected] == [
+    list(r.values()) for r in rows("device-conditions.csv")
+]
+for row in expected:
+    print(*row)
+PY
+```
