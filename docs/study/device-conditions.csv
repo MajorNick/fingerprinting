@@ -1,0 +1,8 @@
+transition,observed_address,timed_pairs,basic_four_equal,all_five_equal,incomplete_basic_pair
+normal to private,same,3,2,2,0
+private to fresh private,same,3,3,2,0
+normal to private,diff,1,1,1,0
+private to fresh private,diff,1,0,0,1
+normal to private,unverified,0,0,0,0
+private to fresh private,unverified,0,0,0,0
+combined,all,8,6,5,1

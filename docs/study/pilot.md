@@ -1,8 +1,9 @@
 # Pilot rehearsal
 
 **27 December 2026.** The local app rehearses consent and review. The offline
-example tests counting. Neither measures recognition accuracy. There has been
-no deployment, hosted trial use or live-device study.
+example tests counting. Neither measures recognition accuracy. The separate
+[hosted lab](device-lab.md) has [BrowserStack results](device-results.md).
+Those observations do not fill any pilot position.
 
 ## Two local walkthroughs
 
@@ -59,10 +60,10 @@ scored query**, including U. Plan enough parallel operators for both returns
 within 5–30 minutes of each original or leave that pool and time unmeasured.
 Give deliberately selected lookalikes a separate pool.
 
-Read-only checks confirmed an active BrowserStack Live subscription, iPhone
-and Galaxy catalogs and desktop controls. No session was started. Verify
-entitlements, recording, deletion and private UI before separate compatibility
-tests. Stay present. By default, [Live prompts after five idle minutes](https://www.browserstack.com/support/faq/live/test-session/what-if-i-leave-the-browserstack-live-testing-session-idle)
+The initial read-only check confirmed a BrowserStack Live subscription.
+The [device log](device-results.md) covers subsequent sessions. Verify
+entitlements, recording, deletion and private UI on each new allocation.
+Stay present. By default, [Live prompts after five idle minutes](https://www.browserstack.com/support/faq/live/test-session/what-if-i-leave-the-browserstack-live-testing-session-idle)
 and may end one minute later without a response. A restarted booking cannot
 establish physical continuity. Trial outputs cannot supply labels.
 
@@ -76,7 +77,7 @@ lifecycles. At [D1 Free pricing](https://developers.cloudflare.com/d1/platform/p
 with 20% headroom and no other usage, 80,000 ÷ 13 allows at most 6,153 visits
 if every operation lands on one day.
 
-Read-only Workers and D1 quota panels suggested room for the small pilot at
-that estimated rate. No resource changed. Verify deployed writes, CPU, quotas
-and edge behavior with authorized dummy data first. Capacity for a larger
-wave remains unverified.
+The initial Workers and D1 quota panels suggested room for the small pilot at
+that estimated rate. The hosted lab also performs a read-only ticket check.
+Verify deployed writes, CPU, quotas and edge behavior before any field pilot.
+Capacity for a larger wave remains unverified.

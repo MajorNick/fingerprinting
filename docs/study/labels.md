@@ -2,7 +2,8 @@
 
 **Authorized, supervised field pilots only.** The temporary dashboard cannot
 create a field wave. These commands run on an operator-controlled copy.
-There is no approved remote intake or deployment pipeline.
+The [hosted device lab](device-lab.md) has a separate database and key. Keep
+its compatibility visits out of field waves and enrollment counts.
 
 ## Establish ground truth
 

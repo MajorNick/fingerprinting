@@ -1,6 +1,6 @@
 # Private-return study operator sheet
 
-**Purpose.** Test whether the same browser on the same physical unit can be recognized before login when private storage starts empty. Conduct only with informed volunteers or controlled lab devices on the study origin. This is a proposed protocol. The collector has not been deployed.
+**Purpose.** Test whether the same browser on the same physical unit can be recognized before login when private storage starts empty. Conduct only with informed volunteers or controlled lab devices on the study origin. This is a proposed protocol. The separate [hosted device lab](../study/device-lab.md) supports compatibility checks. Field enrollment has not begun.
 
 [Blank pilot roster](pilot-roster.csv) · [Blank exploration grid](study-grid.csv) · [Definitions and model](../superpowers/specs/2026-12-27-browser-recognition-design.md) · [Sources and sample sizes](2026-12-27-evidence.md)
 

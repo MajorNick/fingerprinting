@@ -1,0 +1,5 @@
+platform,browser,reference,comparison,seconds,marker,address,operator,environment,display,hardware,region,drawing
+Windows 11,Chrome 159,initial normal,second Incognito,639,fresh,same,same,timeout,timeout,timeout,timeout,timeout
+Windows 11,Chrome 159,initial normal,second Incognito repeat,677,present,same,same,same,same,same,same,same
+Windows 11,Chrome 159,normal repeat,first Incognito,263,fresh,diff,same,same,same,same,same,same
+Windows 11,Chrome 159,first Incognito,second Incognito repeat,375,present,diff,same,same,same,same,same,same

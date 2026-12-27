@@ -2,6 +2,10 @@
 
 ## Start here
 
+**Hosted device lab** · [Open Fieldbook](https://fieldbook-q7.nika-tchighladze.workers.dev/) · [Run a supervised test](docs/study/device-lab.md) · [BrowserStack observations](docs/study/device-results.md)
+
+The public page is for supervised test devices. A fresh one-use code and consent are required before measurements start. Open the [local code tool](ops/lab-codes/index.html) as a file on the operator computer. Only the operator uses the Cloudflare console. Delete tickets after testing, within 48 hours. No participant recruitment or identity decisions run on this site.
+
 **On this machine**, run `./start-study` from the project folder. Open the printed **Operator** link and use the **Participant** link in a separate clean test profile on the same computer. Keep both links private. Try the [two short walkthroughs](docs/study/pilot.md) or follow the [local rehearsal guide](docs/study/local-rehearsal.md).
 
 The rehearsal holds one-use codes, consented test observations, receipts and operator checks in temporary local storage. It uploads nothing and makes no recognition decisions. A receipt confirms delivery. An operator must independently verify the physical device, browser profile, native mode and private-session teardown. Loopback cannot verify a change of public address.
@@ -22,7 +26,7 @@ Can the system choose the **right** previous browser more than 90% of the time i
 
 In a check of one million rows from the [public Firefox study](https://fingerprinting.study/download.html), **4,481 of 500,000** held-out rows matched exactly one enrollment in pools of 1,000. In pools of 10,000 the count rose to **18,224**. These are collisions of one modeled value. The data lacks verified device identities, private-session pairs and IP-change labels. It cannot establish performance for the proposed app.
 
-The [aggregate table](docs/research/collision-counts.csv) and [reproduction notes](docs/research/reproduction.md) cover all four sizes, operating-system subsets and the statistical calculations. Only aggregate counts are included. The field materials are blank. There has been no deployment, trial use or live-device study.
+The [aggregate table](docs/research/collision-counts.csv) and [reproduction notes](docs/research/reproduction.md) cover all four sizes, operating-system subsets and the statistical calculations. Only aggregate counts are included. The field materials are blank. Hosted compatibility checks stay separate from the verified field cohort. No Fingerprint Pro trial data was used.
 
 The [operator sheet](docs/research/field-protocol.md) and [60-slot roster](docs/research/pilot-roster.csv) describe the proposed pilot. Discovery would need independent fitting, tuning and blind cohorts. Record each method and population on a separate [exploration grid](docs/research/study-grid.csv). Keep untested points unmeasured and serving disabled.
 

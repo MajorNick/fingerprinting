@@ -14,6 +14,8 @@ Use controlled test devices only. Keep the operator on a separate trusted comput
 6. If any group is missing, expand **Group statuses (optional)** and run **Copy status SQL**. It reports only the status for each group. A drawing can be skipped by choice. A timeout can affect every group even when the receipt arrived. Keep the first result, count failed collection separately and treat any further attempt as a diagnostic control.
 7. Remove the test ticket now, or keep the operator page open briefly for a paired check. Always remove unused tickets too.
 
+**If someone cancels during submission**, assume the visit could have arrived, even without a receipt. Do not use the visit. Immediately revoke the ticket using its removal SQL and verify all ten counts are zero. If a new visit is requested, obtain fresh consent and a new code. An earlier marker might remain on the browser. Check session separation again before testing a fresh return.
+
 ## Compare two visits on this allocation
 
 Use the same uninterrupted allocation. Keep the first operator tab. Use a **second** local operator tab for the next code. Reconfirm consent. Use the same drawing choice for a comparison of all groups. For a timing check aim for 5–30 minutes between accepted visits. The original code only needs to be valid at its own submission.
@@ -27,11 +29,19 @@ Copy [pair.sql](../../ops/lab-codes/pair.sql) into a private temporary editor. R
 | Output | Interpretation |
 | --- | --- |
 | elapsed_s | Seconds between accepted visits at the Worker |
-| marker | Whether the second context had attempted a measurement before. A constant session cookie cannot establish a physical identity. |
+| marker | Present means the second visit could see the marker. Fresh means the marker was absent and a new value could be written and read. Unverified means the cookie check was inconclusive. None of these can establish a first attempt, teardown or device identity. |
 | edge, net | Comparison of keyed address and operator tags. Unverified means evidence is missing. An equal operator does not imply an equal address. |
 | environment, display, hardware, region, drawing | Same, different or unpaired. Unavailable readings and optional drawings without two opt-ins never count as a match. |
 
 No status proves the device label. A pair can agree even when many unrelated phones share its values. Never use an IP address, the cookie marker, a receipt or a ticket as a prediction input. Follow the [independent label process](labels.md) for any future field study.
+
+## Check similar phones separately
+
+For a small lookalike check, select two different catalog models in one family with the same listed OS and browser. Record the selected models before opening any results. Use an allocation per model. In each, submit one normal visit and one standalone private visit with separate consent and the same drawing choice. End the session before moving to the next phone. Do not infer the physical unit from an allocation.
+
+Use the pair query to compare the first model's normal visit with the second model's normal and private visits. Also compare the two private visits. Retain differences, missing readings and agreement. A tie across models shows that the tested evidence cannot always distinguish catalog labels. A difference on one pair cannot establish uniqueness. Keep these comparisons outside the timed returns and any estimate of errors on new browsers. Record unavailable combinations without substituting another OS after seeing the results.
+
+If remote typing changes punctuation in the URL, enter only the hostname, then open the address field again and verify the complete HTTPS origin before continuing. Never type a ticket into an address field.
 
 ## Remove every ticket
 

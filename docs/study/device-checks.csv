@@ -1,0 +1,18 @@
+platform,browser,sequence,comparison,seconds,marker,address,operator,environment,display,hardware,region,drawing
+iPhone 16 iOS 18,Safari,normal first,normal repeat,49,present,same,same,same,same,same,same,skipped
+iPhone 16 iOS 18,Safari,normal first,normal to private,306,fresh,same,same,same,diff,same,same,diff
+iPhone 16 iOS 18,Safari,normal first,private repeat,86,present,same,same,same,same,same,same,same
+iPhone 16 iOS 18,Safari,normal first,private to fresh private,405,fresh,same,same,same,same,same,same,diff
+Galaxy S25 Android 15,Chrome,private first,private repeat,68,present,same,same,same,same,same,same,same
+Galaxy S25 Android 15,Chrome,private first,private to fresh private,345,fresh,same,same,same,same,same,same,same
+Galaxy S25 Android 15,Chrome,private first,normal to private,364,fresh,same,same,same,same,same,same,same
+Windows 11,Chrome 159,normal first,normal repeat,39,present,same,same,same,same,same,same,same
+Windows 11,Chrome 159,normal first,normal to private,302,fresh,diff,same,same,same,same,same,same
+Windows 11,Chrome 159,normal first,private to fresh private,337,fresh,diff,same,timeout,timeout,timeout,timeout,timeout
+Windows 11,Chrome 159,normal first,private repeat,38,present,same,same,unpaired,unpaired,unpaired,unpaired,unpaired
+Windows 11,Chrome 159,normal first,later normal repeat,748,present,same,same,same,same,same,same,same
+Windows 11,Firefox 162,normal first - interrupted,normal repeat,28,present,same,same,same,same,same,same,same
+Windows 11,Firefox 162,normal first - new allocation,normal repeat,32,present,same,same,same,same,same,same,same
+Windows 11,Firefox 162,normal first - new allocation,normal to private,304,fresh,same,same,same,same,same,same,same
+Windows 11,Firefox 162,normal first - new allocation,private to fresh private,305,fresh,same,same,same,same,same,same,same
+macOS Golden Gate,Safari 27,normal first,normal repeat,33,present,same,same,same,same,same,same,same
