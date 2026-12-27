@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Fieldbook · Lab codes</title>
+    <link rel="stylesheet" href="./codes.css">
+    <script defer src="./codes.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 42 42" width="40" height="40" fill="none" aria-hidden="true">
+          <path d="M5 14 27 4l9 21-21 12Z" fill="#e7b35d" stroke="#163e35" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M8 9 31 5l4 26-23 5Z" fill="#fffef9" stroke="#163e35" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M14 5c7 .8 16 1.8 23 3l-4 28c-7-1.1-16-2.5-23-3.1Z" fill="#126553" stroke="#163e35" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M19 13c3.5.3 8.1 1 12 1.8M18.4 17.6l9.3 1.4" stroke="#fffef9" stroke-width="1.7" stroke-linecap="round"/>
+        </svg>
+        Fieldbook
+      </div>
+      <span class="mode">Offline operator</span>
+    </header>
+    <main>
+      <section class="intro" aria-labelledby="title">
+        <p class="eyebrow">Device lab</p>
+        <h1 id="title">One-use <em>lab codes</em></h1>
+        <p class="lead">For supervised compatibility tests only. Run each SQL statement yourself in the Cloudflare D1 console for <code>fieldbook-q7-intake</code>.</p>
+        <details>
+          <summary>Keep the code private</summary>
+          <p>Turn off clipboard sync and history. Show the code only to the person using the test phone. Keep it out of URLs, messages and D1. The SQL uses a SHA-256 digest.</p>
+        </details>
+        <details>
+          <summary>Remove every ticket</summary>
+          <p>Keep this tab open for the removal SQL. Delete each ticket in D1 after testing, within 48 hours even if unsynced or unused. Expiry only blocks submission.</p>
+          <p>Clear the clipboard and any private copies. D1 Free can retain recovery history for up to 7 days.</p>
+        </details>
+      </section>
+      <section class="card" aria-label="Lab ticket">
+        <div id="ready">
+          <h2>Prepare a visit</h2>
+          <p>Generate one code for one test phone. You’ll have 15 minutes to issue it and submit the visit.</p>
+          <p class="notice">Keep this tab open until you’ve removed the ticket in D1. Closing it loses the removal SQL.</p>
+          <button id="new" type="button" disabled>
+            New code
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+          </button>
+          <p class="hint" role="status" id="status">Open this file locally with JavaScript enabled.</p>
+        </div>
+        <div id="ticket" hidden>
+          <h2 id="heading" tabindex="-1">Test visit</h2>
+          <p>Submit before <strong id="expires"></strong>.</p>
+          <ol>
+            <li>
+              <h3>Issue in D1</h3>
+              <p>Run the insert once. Check it added one ticket.</p>
+              <div class="actions">
+                <button id="issue" type="button">Copy issue SQL</button>
+                <details id="issue-preview">
+                  <summary>View SQL</summary>
+                  <pre id="issue-sql" tabindex="0"></pre>
+                </details>
+              </div>
+              <p id="issue-status" role="status"></p>
+            </li>
+            <li>
+              <h3>Use the test phone</h3>
+              <p>After consent, enter the code on the lab page.</p>
+              <button id="reveal" type="button" class="secondary" aria-controls="code" aria-expanded="false">Reveal code</button>
+              <code id="code" hidden></code>
+            </li>
+            <li>
+              <h3>Check the receipt</h3>
+              <p>Run this query after submission. The first five counts should each be 1. The last five show group availability (1 = available).</p>
+              <div class="actions">
+                <button id="check" type="button" class="secondary">Copy check SQL</button>
+                <details id="check-preview">
+                  <summary>View SQL</summary>
+                  <pre id="check-sql" tabindex="0"></pre>
+                </details>
+              </div>
+              <p id="check-status" role="status"></p>
+            </li>
+            <li>
+              <h3>Remove this ticket</h3>
+              <p>Run the delete, then run the check again. All ten counts must be 0.</p>
+              <div class="actions">
+                <button id="remove" type="button" class="secondary">Copy removal SQL</button>
+                <details id="remove-preview">
+                  <summary>View SQL</summary>
+                  <pre id="remove-sql" tabindex="0"></pre>
+                </details>
+              </div>
+              <p id="remove-status" role="status"></p>
+            </li>
+          </ol>
+          <p class="notice">Delete in D1 after testing, within 48 hours even if unsynced or unused. Clear this page only after verifying removal.</p>
+          <button id="clear" type="button" class="secondary">Clear local ticket</button>
+        </div>
+      </section>
+    </main>
+    <footer>This page runs offline. It never sends data or executes SQL.</footer>
+  </body>
+</html>

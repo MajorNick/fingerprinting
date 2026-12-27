@@ -1,0 +1,67 @@
+# Run a supervised device check
+
+[Open Fieldbook](https://fieldbook-q7.nika-tchighladze.workers.dev/) · [Read the device log](device-results.md) · [Field protocol](../research/field-protocol.md)
+
+Use controlled test devices only. Keep the operator on a separate trusted computer. The lab compares two specific authorized submissions. It has no enrollment search, user accounts or automated fraud decision. Fieldbook's local rehearsal and the hosted lab have separate data and keys.
+
+## Run one visit
+
+1. Open [the operator page](../../ops/lab-codes/index.html) from disk in a trusted browser using `file://`. In a second tab, use Cloudflare's D1 **Console** for **fieldbook-q7-intake**. Do not paste account details into Fieldbook. Disable clipboard sharing and history for this test.
+2. Select **New code**. The code lasts 15 minutes from generation, so generate one when the device is ready. Check the operator's clock. Leave this tab open until removal. Use **Copy issue SQL** or **View SQL**. Run the insert once in D1. **Copy check SQL** should show one ticket and nine zeros.
+3. On the test phone or desktop, open the exact HTTPS link above. Keep recording, cookie persistence and cross-device sharing off. Do not log into any personal services. Confirm native browser and mode on screen. Check the notice. A decline or cancellation before submission ends the attempt without measurements. Choose the optional drawing separately for each visit.
+4. Choose **I agree and continue**. Privately reveal the one-use code on the operator computer and enter it on the test device. Keep codes out of chat, URLs, screenshots and SQL. Verify the selected page first. A remote keyboard can drop characters. If the form rejects the format, correct it before submitting.
+5. Submit once. A receipt means delivery. Run **Copy check SQL** in D1 again. The first five columns should each equal one. The last five are availability flags. A missing drawing may simply mean no opt-in. If the result is uncertain, check D1 before retrying. A completed check alone does not redeem a code. A network error after a check may leave a marker even when the visit failed.
+6. Remove the test ticket now, or keep the operator page open briefly for a paired check. Always remove unused tickets too.
+
+## Compare two visits on this allocation
+
+Use the same uninterrupted allocation. Keep the first operator tab. Use a **second** local operator tab for the next code. Reconfirm consent. Use the same drawing choice for a comparison of all groups. For a timing check aim for 5–30 minutes between accepted visits. The original code only needs to be valid at its own submission.
+
+- For a repeat control, use **Start another visit** in the same tab. Expect the marker to be present.
+- For a fresh private return close all private tabs and windows, verify the empty state, then open a new native private context. A reload or a hidden window is insufficient. Keep the original normal session separate. Expect a fresh marker.
+- For a private-first test, make the first accepted visit in a private context. Never count several contexts or bookings as independent people or verified physical units.
+
+Copy [pair.sql](../../ops/lab-codes/pair.sql) into a private temporary editor. Replace `FIRST_DIGEST` and `SECOND_DIGEST` with the respective **64-character digests** from the two issue statements. Keep the single quotes. Only use two known test tickets from this run. Execute the read-only statement in the same D1 Console. Save only the result and your non-identifying observations. The SQL returns no rows for a missing submission, a twice-selected visit, reversed timestamps or missing consent.
+
+| Output | Interpretation |
+| --- | --- |
+| elapsed_s | Seconds between accepted visits at the Worker |
+| marker | Whether the second context had attempted a measurement before. A constant session cookie cannot establish a physical identity. |
+| edge, net | Comparison of keyed address and operator tags. Unverified means evidence is missing. An equal operator does not imply an equal address. |
+| environment, display, hardware, region, drawing | Same, different or unpaired. Unavailable readings and optional drawings without two opt-ins never count as a match. |
+
+No status proves the device label. A pair can agree even when many unrelated phones share its values. Never use an IP address, the cookie marker, a receipt or a ticket as a prediction input. Follow the [independent label process](labels.md) for any future field study.
+
+## Remove every ticket
+
+In **each** operator tab, run **Copy removal SQL**, then **Copy check SQL**. Require ten zeros. The digest-specific delete cascades to the submission, evidence, quality and consent. After verification choose **Clear local ticket** and clear copied data. Close private contexts, end the BrowserStack session and dispose of the temporary editor content.
+
+Removal is manual. Do it immediately after testing and within 48 hours. Code expiration only prevents new submissions. If a local tab is lost, use the corresponding digest from your own issue statement in the console history. For a receipt-only request, confirm it belongs to this lab and use the private D1 console. Replace the placeholder with the exact 32 lowercase hex characters of the receipt. Check that it resolves to exactly one row before running the second statement. Repeat the first to confirm zero. Never delete by a prefix, model, network or guessed time.
+
+```sql
+SELECT COUNT(*) AS found FROM redemptions WHERE receipt = 'FULL_RECEIPT';
+DELETE FROM tickets WHERE digest IN (
+  SELECT digest FROM redemptions WHERE receipt = 'FULL_RECEIPT'
+);
+```
+
+Every query in the dashboard may remain in console history. Keep it private. D1 Free can retain [recovery history for seven days](https://developers.cloudflare.com/d1/platform/limits/). A restored database must remain offline until old deletions have been reconciled. Stop issuing codes if cleanup fails.
+
+## What runs where
+
+Cloudflare receives normal requests including the address and browser headers, even if a visitor declines. The public landing page loads same-origin assets. The standard client checks the ticket before importing measurement code or attempting a session marker. The visit body contains comparison tokens and availability, the ticket, choices and marker status. The Worker rekeys available groups and writes keyed address and operator tags when available. A ticket check does not prove a human saw a screen. The lab assumes supervised visits.
+
+The operator page works from a local file only. It generates SQL and never contacts D1. The hosted module serves the lab page and its assets, a read-only ticket check and an atomic receipt endpoint. Its runtime bindings are the dedicated D1 database `DB` and an encrypted 32-byte secret encoded as 64 lowercase hexadecimal characters under `STUDY_KEY`. Keep the key stable during a comparison, out of source and separate from any field wave. The public endpoint does not serve operator pages.
+
+### Rebuild locally
+
+Use the project's locked Node 24 dependencies. These commands generate local artifacts only.
+
+```sh
+node ops/build-lab.mjs
+node ops/bundle-lab.mjs fieldbook-q7.nika-tchighladze.workers.dev > dist-lab/worker.mjs
+node_modules/.bin/tsc --noEmit
+node_modules/.bin/vitest run test/lab-client.test.ts test/lab-worker.test.ts test/lab-codes.test.ts
+```
+
+For a separate new deployment, build for that exact host, initialize an empty dedicated D1 database using [0001.sql](../../worker/migrations/0001.sql) once, and set the two runtime bindings on a new Worker. Recheck the local helper's database label. Disable Worker logging and previews before issuing any codes. Use the single bundled module, never the local rehearsal configuration. Test the canonical HTTPS address, decline, expiration, replay, receipt and removal first. Leave the public page without valid tickets between sessions.
