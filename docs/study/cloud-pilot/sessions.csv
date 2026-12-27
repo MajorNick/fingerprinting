@@ -5,3 +5,9 @@ B13,Galaxy S25,Android 15,Chrome,yes,yes,
 B42,Desktop,macOS Tahoe,Safari 26.4,yes,yes,
 B56,Desktop,Windows 10,Firefox 161,yes,yes,
 B50,Desktop,macOS Golden Gate,Firefox 162,yes,yes,Remote Firefox showed a disabled sandbox warning. Settings unchanged.
+B09,iPhone 16e,iOS 18,Safari,yes,yes,
+B21,Galaxy S23,Android 13,Chrome,yes,yes,Remote keyboard dropped URL characters. Full hostname and secure connection checked before code issuance.
+B33,Desktop,Windows 11,Chrome 155,yes,yes,
+B45,Desktop,macOS Golden Gate,Safari 27,yes,yes,
+B57,Desktop,Windows 11,Firefox 160,yes,yes,
+B58,Desktop,macOS Sequoia,Firefox 160,yes,yes,Remote Firefox showed a disabled sandbox warning. Settings unchanged.
