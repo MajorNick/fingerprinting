@@ -1,0 +1,25 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Offline rehearsal only. Build dist first and check with wrangler deploy --dry-run.
+  "name": "fieldbook-rehearsal",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "send_metrics": false,
+  "logpush": false,
+  "observability": {
+    "enabled": false,
+    "logs": { "enabled": false, "invocation_logs": false }
+  },
+  "dev": { "ip": "127.0.0.1", "local_protocol": "http" },
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": true },
+  "secrets": { "required": ["STUDY_KEY"] },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "fieldbook-local",
+    "database_id": "00000000-0000-0000-0000-000000000000",
+    "migrations_dir": "worker/migrations",
+    "remote": false
+  }]
+}
