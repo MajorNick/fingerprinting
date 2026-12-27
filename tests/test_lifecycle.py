@@ -854,6 +854,57 @@ class FieldTests(unittest.TestCase):
                 self.assertFalse((field.root / "scoring.json").exists())
                 self.assertEqual(field.withdraw("P02")["counts"]["withdrawn"], 6)
 
+    def test_write_only_restored_role_cannot_block_reopening(self):
+        self.submit("P01-0")
+        role = self.root / "scoring.json"
+        with FieldStudy("trial") as field:
+            field.sync()
+            field.review("P01-0", NORMAL)
+            self.finish_remaining(field)
+            freeze(field)
+            prior = role.read_bytes()
+            field.withdraw("P01")
+            freeze(field)
+        role.write_bytes(prior)
+        role.chmod(0o200)
+        with FieldStudy("trial") as field:
+            self.assertFalse(role.exists())
+            self.assertFalse((self.root / "evaluation.json").exists())
+            self.assertEqual(field.withdraw("P02")["counts"]["withdrawn"], 6)
+
+    def test_failed_model_marker_write_leaves_replacement_unpublished(self):
+        with FieldStudy("trial") as field:
+            field.withdraw("P01")
+            self.finish_remaining(field)
+            freeze(field)
+            before = set(self.root.iterdir())
+            # Fail after the marker file is created, before its contents are written.
+            with patch.object(Path, "write_text", side_effect=OSError("interrupted")):
+                with self.assertRaises(StudyError):
+                    field.model_directory()
+            self.assertEqual(set(self.root.iterdir()), before)
+        with FieldStudy("trial") as field:
+            candidate = field.model_directory() / "candidate"
+            candidate.write_text("new")
+        with FieldStudy("trial") as field:
+            self.assertEqual(candidate.read_text(), "new")
+            self.assertEqual(field.withdraw("P02")["counts"]["withdrawn"], 6)
+            self.assertFalse(candidate.exists())
+
+    def test_foreign_model_tree_stays_untouched_after_withdrawal(self):
+        FieldStudy.create("neighbor", inventory(), encrypted_storage=True)
+        with FieldStudy("trial") as field:
+            field.withdraw("P01")
+            self.finish_remaining(field)
+            freeze(field)
+        models = self.root / "models"
+        shutil.copytree(self.home / "neighbor" / "models", models)
+        foreign = models / "candidate"
+        foreign.write_text("preserve")
+        with self.assertRaises(StudyError):
+            FieldStudy("trial")
+        self.assertEqual(foreign.read_text(), "preserve")
+
     def test_interrupted_expiry_still_allows_loss_reporting_and_withdrawal(self):
         self.submit("P01-0", evidence=False)
         with FieldStudy("trial") as field:

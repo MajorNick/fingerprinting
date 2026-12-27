@@ -260,7 +260,7 @@ class FieldStudy(Coordinator):
             for name in FIELD_FILES:
                 data = private(self.root / name).read_bytes()
                 require(hashlib.sha256(data).hexdigest() == seal.get(name))
-        except (FileNotFoundError, ValueError, TypeError, RecursionError):
+        except (FileNotFoundError, PermissionError, ValueError, TypeError, RecursionError):
             # Missing or damaged seals and restored files cannot prove removal.
             self._invalidate()
             return
@@ -286,8 +286,13 @@ class FieldStudy(Coordinator):
         _verify_directory(self.root, self._info)
         models = _models(self.root, self._info["marker"])
         if not models.exists():
-            models.mkdir(mode=0o700)
-            _marker(models, self._info["marker"])
+            # A partially written marker would make the whole wave unrecognizable.
+            with tempfile.TemporaryDirectory(prefix=".fieldbook-models-", dir=self.root) as stage:
+                replacement = Path(stage) / "models"
+                replacement.mkdir(mode=0o700)
+                _marker(replacement, self._info["marker"])
+                require(not os.path.lexists(models))
+                _models(Path(stage), self._info["marker"]).rename(models)
         folder = models / seal["generation"]
         folder.mkdir(mode=0o700, exist_ok=True)
         return private(folder, directory=True)
