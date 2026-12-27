@@ -99,6 +99,11 @@ def _quota_issues(cell):
     for stage, counts in (("planned", cell.firefox_planned), ("valid", cell.firefox_valid)):
         if counts is not None and not _firefox_balanced(counts):
             yield f"{cell.case} {stage} Firefox split is unbalanced"
+    # Unresolved attempts and non-attempts have no scoring ID to join to an OS.
+    # The attempted subset is known only when it equals one of the two checked sets.
+    firefox = cell.by_platform["Desktop Firefox"]
+    if firefox.attempted not in (firefox.planned, firefox.valid):
+        yield f"{cell.case} attempted Firefox split cannot be verified"
 
 
 def qualify(counts: dict[str, Counts], family: int) -> Verdict:

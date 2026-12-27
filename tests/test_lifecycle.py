@@ -23,7 +23,7 @@ from ops.coordinator import LocalStudy
 from ops.field import FieldStudy
 from ops.intake import BRIDGE, NodeQueue
 from ops.records import join_receipts
-from ops.roster import pilot_manifest
+from ops.roster import TEMPLATE, pilot_manifest
 from ops.transfer import freeze, load_labels, load_scoring
 from study.manifest import Slot
 from study.types import parse_observation
@@ -742,6 +742,43 @@ class FieldTests(unittest.TestCase):
             FieldStudy("trial")
         with self._db("intake.sqlite") as queue:
             self.assertEqual(queue.execute("SELECT count(*) FROM tickets").fetchone()[0], 140)
+
+    def test_balanced_template_swap_cannot_relabel_a_reopened_wave(self):
+        self.submit("P01-0")
+        self.submit("P01-1", 310)
+        with FieldStudy("trial") as field:
+            field.sync()
+            field.review("P01-0", NORMAL)
+        changed = self.home / "changed.csv"
+        changed.write_text(TEMPLATE.read_text().replace("P01,iOS Safari", "P01,Android Chrome")
+                           .replace("P13,Android Chrome", "P13,iOS Safari"))
+        with patch("ops.roster.TEMPLATE", changed):
+            self.assertEqual(pilot_manifest().rows[0].platform, "Android Chrome")
+            with FieldStudy("trial") as field:
+                self.assertEqual(field.snapshot()["slots"][0]["platform"], "iOS Safari")
+                field.review("P01-1", PRIVATE)
+                field.withdraw("P13")
+            with patch("time.time", return_value=self.started + 172800), FieldStudy("trial") as field:
+                freeze(field)
+            labels = load_labels("trial")
+        self.assertEqual(Counter((r["status"], r["platform"]) for r in labels
+                                 if r["status"] != "expired"),
+                         {("valid", "iOS Safari"): 2, ("withdrawn", "Android Chrome"): 3})
+
+    def test_damaged_blank_schedule_cannot_change_withdrawn_counts(self):
+        with FieldStudy("trial") as field:
+            field.withdraw("P01")
+        with self._db("control.sqlite") as db, db:
+            db.execute("ALTER TABLE schedule RENAME TO original")
+            db.execute("CREATE TABLE schedule AS SELECT * FROM original WHERE visit_id != 'P01-2'")
+        with self.assertRaises(StudyError):
+            with FieldStudy("trial"):
+                pass
+        with self._db("control.sqlite") as db, db:
+            db.execute("INSERT INTO schedule SELECT * FROM original WHERE visit_id IN ('P01-1','P01-2')")
+        with self.assertRaises(StudyError):
+            with FieldStudy("trial"):
+                pass
 
     def test_freeze_rechecks_receipt_cannot_replace_independent_review(self):
         self.submit("P09-0")

@@ -32,28 +32,35 @@ Creation reads the inventory on private stdin. The flag attests to encryption.
 python3 -m ops.roster --wave "$FIELDBOOK_WAVE" --create --encrypted-storage
 ```
 
-1. Keep one authoritative `control.sqlite` with mappings and comparison key,
-   separate from `intake.sqlite`. Protect the sibling `.NAME.retention.sqlite`
-   guard independently of restored snapshots. Its closures and withdrawals
-   must stay current.
+1. Keep one authoritative `control.sqlite` with the original schedule,
+   mappings and comparison key, separate from `intake.sqlite`. Each wave keeps
+   its blank assignments even if the roster CSV changes. Protect the sibling
+   `.NAME.retention.sqlite` guard independently of restored snapshots. Its
+   closures and withdrawals must stay current.
 2. Use `FieldStudy` from `ops.field` in one `with FieldStudy(name) as field`
    session. Privately hand off one code from `field.reveal(visit_id)` per
    visit. Suffix `-0` marks an anchor or sole unseen visit, `-1` and `-2`
-   the returns. Keep codes out of URLs and logs. Obtain fresh consent.
+   the returns. **All tickets expire 48 hours after wave provisioning.**
+   Revealing a code does not extend its lifetime. Keep codes out of URLs and
+   logs. Obtain fresh consent.
    A separately approved, authenticated transfer must populate the existing
    Worker-format copy while preserving its identity.
 3. Use `field.sync()` or close the session and run the verification command
    below. It checks joins and committed readback before clearing intake.
-   Compare the whole receipt and inspect `field.snapshot()`. Call
-   `field.review(visit_id, checks)` after verifying device, installation,
-   profile, native mode, teardown for private or marker-unavailable visits,
-   and newness across all pools for U. Resolve the anchor first. Returns need
-   trusted edge comparison and timing.
+   Compare the whole receipt and inspect the received visit in `field.snapshot()`.
+   For `field.review(visit_id, checks)`, pass a dictionary with exactly the keys
+   in that visit’s `required` array. Set each to `True` only after independent
+   verification. Check `device`, installation and `profile`, native `mode`,
+   `teardown` for private or marker-unavailable visits, and `newness` across
+   all pools for U. Resolve the anchor first. Returns need trusted edge
+   comparison and timing.
 4. Use `field.mark(visit_id, reason)` for exceptions. A prior marker, swapped
    device or network mismatch is a deviation. Missing proof stays unverified.
    No-shows and declines are non-attempts. Only independently witnessed,
-   consented failures can use `field.record_failure(visit_id, checks, proof)`.
-   Proof requires `attempted_at` (UTC integer), `revision` (`study-v1`),
+   consented failures can use `field.record_failure(visit_id, checks, proof)`
+   while the code is pending. Verify every required check and always include
+   `teardown=True`, even when a pending normal anchor omits it from `required`.
+   Proof requires `attempted_at` (UTC epoch seconds), `revision` (`study-v1`),
    `canvas` (boolean) and `address_tag` (authenticated or null). Never guess
    a tag. A verified failed return stays unknown and a failed anchor stays empty.
 
@@ -88,10 +95,11 @@ and managed models. Freeze the remaining wave again before use. Only
 The pilot saves no model.
 
 Supervise `field.maintenance()` regularly and at deadlines, even after errors.
-There is no unattended cleanup. Delete verified intake within 48 hours of
-receipt and reconcile losses. Retire rows, keys and mappings by day 45 from
-provisioning or earlier on withdrawal. Opening an expired wave triggers
-retirement and refuses access. Preserve the guard. Verify external copies
-and reapply withdrawals after any restore, including the
+There is no unattended cleanup. Each receipt starts a separate 48-hour intake
+deadline. Sync and verify promptly so intake clears before that deadline.
+Reconcile expired, unsynced receipts as lost intake. Retire rows, keys and
+mappings by day 45 from provisioning or earlier on withdrawal. Opening an
+expired wave triggers retirement and refuses access. Preserve the guard.
+Verify external copies and reapply withdrawals after any restore, including the
 [D1 Free seven-day recovery window](https://developers.cloudflare.com/d1/platform/limits/).
 Local removal cannot guarantee physical or provider-side erasure.

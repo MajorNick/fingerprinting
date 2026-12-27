@@ -6,8 +6,10 @@ import re
 import secrets
 import sqlite3
 
+from study.manifest import Slot, validate_roster
 from study.types import parse_observation
 from . import require
+from .roster import SLOTS
 
 DAY = 24 * 3600
 INTAKE_LIMIT = 2 * DAY
@@ -78,6 +80,8 @@ def provision(db, manifest, started, wave, key):
     """The only place a ticket can be minted. No public registration."""
     db.executescript("""
         CREATE TABLE study(wave TEXT, started INTEGER, study_key TEXT, seal TEXT);
+        CREATE TABLE schedule(visit_id TEXT PRIMARY KEY, split TEXT, platform TEXT, role TEXT,
+                              checkpoint TEXT, network TEXT, firefox_os TEXT);
         CREATE TABLE inventory(slot TEXT PRIMARY KEY, device TEXT UNIQUE, profile TEXT UNIQUE,
                                household TEXT);
         CREATE TABLE visits(
@@ -95,6 +99,9 @@ def provision(db, manifest, started, wave, key):
     with db:
         db.execute("INSERT INTO study VALUES(?,?,?,NULL)", (wave, started, key))
         for row in manifest.rows:
+            db.execute("INSERT INTO schedule VALUES(?,?,?,?,?,?,?)",
+                       (row.visit_id, row.split, row.platform, row.role, row.checkpoint,
+                        row.network, row.firefox_os))
             slot, step = row.visit_id.split("-")
             if step == "0":
                 db.execute("INSERT INTO inventory VALUES(?,?,?,?)",
@@ -106,6 +113,24 @@ def provision(db, manifest, started, wave, key):
             tickets.append(dict(digest=digest, valid_from=started, valid_until=started + INTAKE_LIMIT))
     secrets.SystemRandom().shuffle(tickets)
     return tickets
+
+
+def load_plan(db):
+    """Keep blank positions after withdrawal. Only inventory holds private aliases."""
+    rows = []
+    for row in db.execute("SELECT * FROM schedule ORDER BY visit_id"):
+        slot = row["visit_id"][:3]
+        rows.append(Slot(unit_id=slot, device_id=slot, household_id=slot, **row))
+    plan = {s.visit_id: s for s in validate_roster(rows).rows}
+    expected = []
+    for slot in SLOTS:
+        first = plan.get(slot + "-0")
+        require(first and first.network is None)
+        expected.append(first.visit_id)
+        if first.role != "unseen":
+            expected.extend((slot + "-1", slot + "-2"))
+    require(list(plan) == expected)
+    return plan
 
 
 def receive(db, packet, now, started, rehearsal):

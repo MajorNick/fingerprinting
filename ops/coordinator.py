@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import StudyError, require
 from .intake import NodeQueue
-from .records import DAY, connect, provision, receive
+from .records import DAY, connect, load_plan, provision, receive
 from .roster import SLOTS, pilot_manifest
 
 NON_ATTEMPTS = ("pending", "no_show", "declined", "expired", "withdrawn")
@@ -81,7 +81,7 @@ class Coordinator:
         self._queue = queue
         self._rehearsal = rehearsal
         self._started = db.execute("SELECT started FROM study").fetchone()[0]
-        self._plan = {s.visit_id: s for s in pilot_manifest().rows}
+        self._plan = load_plan(db)
 
     def __enter__(self):
         return self

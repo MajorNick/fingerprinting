@@ -386,6 +386,30 @@ class QualificationTests(unittest.TestCase):
         self.assertEqual(cells["U"].firefox_valid, {"Windows": 461, "macOS": 459})
         self.assertTrue(any("Firefox" in r for r in qualify(cells, 5).reasons))
 
+    def test_attempted_firefox_split_must_be_provable_even_when_bounds_pass(self):
+        # One loss per platform in each block. Among Firefox positions the first
+        # extra is Windows, the second macOS. Neither anonymous loss has an ID.
+        for losses, expected in ((("no_show",), "numerical_pass"),
+                                 (("unverified",), "numerical_pass"),
+                                 (("no_show", "unverified"), "inconclusive")):
+            with self.subTest(losses=losses):
+                rows, decisions, audit = panel(50, 15000 + 5 * len(losses))
+                ids = dict(audit.record_ids)
+                extra = [query(None, "U", platform=p, status=status)
+                         for status in losses for p in PLATFORMS]
+                for i in range(len(extra)):
+                    del decisions[ids.pop(f"unseen{15000 + i}")]
+                rows[-len(extra):] = extra
+                cells = summarize_cases(rows, decisions, audit=replace(audit, record_ids=ids))
+                result = qualify(cells, 5)
+                self.assertLess(result.conservative_bounds["U"], 0.001)
+                self.assertEqual(result.status, expected)
+                if expected == "inconclusive":
+                    self.assertEqual(cells["U"].firefox_planned, {"Windows": 1501, "macOS": 1501})
+                    self.assertEqual(cells["U"].firefox_valid, {"Windows": 1500, "macOS": 1500})
+                    self.assertEqual(cells["U"].total.attempted, 15005)
+                    self.assertTrue(any("attempted Firefox" in r for r in result.reasons))
+
     def test_small_screen_and_pilot_limits(self):
         for arm_size, new_size, family, status in (
             (20, 20, 5, "inconclusive"), (50, 4605, 5, "numerical_pass"),
