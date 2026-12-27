@@ -227,6 +227,42 @@ class CloudReportTests(unittest.TestCase):
         for row in rows:
             self.assertEqual(row[1:], ["0", "—", "—", "—"])
 
+    def test_both_returns_must_agree_in_the_same_booking(self):
+        page = self.render([
+            visit("B01", mode="normal"), visit("B01", "r1", 300, region_pair="diff"),
+            visit("B01", "r2", 850),
+            visit("B02", mode="normal"), visit("B02", "r1", 450),
+            visit("B02", "r2", 910, region_pair="diff"),
+            visit("B03", mode="normal"), visit("B03", "r1", 480),
+            visit("B05"), visit("B05", "r1", 299, marker="present"),
+            visit("B05", "r2", 1801, address="diff"),
+            visit("B09"), visit("B13", mode="normal"), visit("B13", "r1", 410),
+            visit("B13", "r2", 820, drawing_pair="diff"),
+        ], [self.session("B01"), self.session("B03", note="Interrupted"), self.session("B09")])
+        self.assertIn("Normal starts · both returns", page.tables.keys())
+        self.assertIn("Private starts · both returns", page.tables.keys())
+        normal = page.tables["Normal starts · both returns"]
+        private = page.tables["Private starts · both returns"]
+        self.assertEqual(normal[1], ["iOS Safari", "2 / 4", "2", "0", "0", "0"])
+        self.assertEqual(normal[2], ["Android Chrome", "1 / 4", "3", "1", "0", "0"])
+        self.assertEqual(normal[-1], ["Total", "3 / 20", "17", "1", "0", "0"])
+        self.assertEqual(private[1], ["iOS Safari", "1 / 4", "3", "1", "1", "0"])
+        self.assertEqual(private[-1], ["Total", "1 / 20", "19", "1", "1", "0"])
+
+    def test_both_returns_distinguish_unlogged_visits_and_unpaired_readings(self):
+        page = self.render([
+            visit("B29", drawing="skipped"), visit("B29", "r1", 300, drawing_pair="unpaired"),
+            visit("B29", "r2", 760, drawing_pair="unpaired"),
+            visit("B30"), visit("B30", "r1", 450, region="timeout", region_pair="unpaired"),
+            visit("B30", "r2", 960, hardware="blocked", hardware_pair="unpaired"),
+            visit("B31"), visit("B31", "r1", 510, region="timeout", region_pair="unpaired"),
+        ])
+        self.assertIn("Private starts · both returns", page.tables.keys())
+        private = page.tables["Private starts · both returns"]
+        self.assertEqual(private[3], ["Windows Chrome", "2 / 4", "2", "1", "0", "2"])
+        self.assertEqual(private[4], ["macOS Safari", "0 / 4", "4", "—", "—", "—"])
+        self.assertEqual(private[-1], ["Total", "2 / 20", "18", "1", "0", "2"])
+
     def test_review_list_locates_multiple_return_issues_without_counting_blank_visits(self):
         page = self.render([
             visit("B01", mode="normal"),
@@ -272,6 +308,15 @@ class CloudReportTests(unittest.TestCase):
         source = case_detail(Booking(plan))
         self.assertNotIn("<test>", source)
         self.assertIn("Phone <test> & spare", Report(source).summaries[0])
+
+    def test_bookings_with_notes_are_visible_without_exposing_the_note(self):
+        page = self.render([visit("B57"), visit("B58")],
+                           [self.session("B57"), self.session("B58", note="withheld-text")])
+        self.assertIn("Note", next(s for s in page.summaries if s.startswith("B58")))
+        self.assertNotIn("Note", next(s for s in page.summaries if s.startswith("B57")))
+        self.assertIn("1 note", next(s for s in page.summaries if s.startswith("Desktop Firefox")))
+        self.assertNotIn("withheld-text", self.output.read_text(encoding="utf-8"))
+        self.assertEqual(page.external, [])
 
     def test_duplicate_or_incomplete_input_never_overwrites_a_good_snapshot(self):
         self.render([visit("B05")])

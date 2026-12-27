@@ -36,6 +36,10 @@ class Booking:
         return self.closed and len(self.visits) == self.size
 
     @property
+    def has_note(self):
+        return bool(self.session.get("note", "").strip())
+
+    @property
     def status(self):
         if self.closed:
             return "Complete" if self.complete else "Partial"
@@ -125,6 +129,30 @@ def repeatability(bookings):
     rows.append(row("All returns", logged))
     return table("Repeatability by start and return",
                  ("Start · order", "Count", "Basic four equal", "All five equal", "Any unpaired"), rows)
+
+
+def booking_repeatability(bookings):
+    """Count each timed booking once, requiring both comparisons against its own start."""
+    def row(label, cases):
+        pairs = [(c.visits["r1"], c.visits["r2"]) for c in cases if ORDERS.keys() <= c.visits.keys()]
+        coverage = (label, f"{len(pairs)} / {len(cases)}", len(cases) - len(pairs))
+        if not pairs:
+            return (*coverage, "—", "—", "—")
+
+        def equal(groups):
+            return sum(all(v[g + "_pair"] == "same" for v in pair for g in groups) for pair in pairs)
+
+        unpaired = sum(any(v[g + "_pair"] == "unpaired" for v in pair for g in GROUPS) for pair in pairs)
+        return (*coverage, equal(BASIC), equal(GROUPS), unpaired)
+
+    tables = []
+    for mode in ("normal", "private"):
+        planned = [case for case in bookings if case.plan["start"] == mode]
+        rows = [row(name, cases) for name, cases in by_platform(planned).items()]
+        tables.append(table(mode.title() + " starts · both returns",
+                            ("Platform", "Both / plan", "Missing", "Four equal", "Five equal", "Unpaired"),
+                            [*rows, row("Total", planned)]))
+    return "".join(tables)
 
 
 def visit_checks(bookings):
@@ -245,7 +273,8 @@ def case_detail(case):
     target = configuration(plan)
     actual = configuration(case.session) if case.session else target
     steps = ["start", *ORDERS] if case.size == 3 else ["start"]
-    summary = (f'<strong>{key}</strong> <span>{actual}</span> <span>{plan["start"].title()}</span> '
+    note = ' <small class="note-flag">Note</small>' if case.has_note else ""
+    summary = (f'<strong>{key}</strong> <span>{actual}{note}</span> <span>{plan["start"].title()}</span> '
                f'<span>{len(case.visits)} / {case.size} {"visit" if case.size == 1 else "visits"}</span> '
                f'<b class="{case.status.lower()}">{case.status}</b>')
     info = f"Planned for {target}." if target != actual else ""
@@ -253,8 +282,8 @@ def case_detail(case):
         info = "The configuration shown is the scheduled target. Closure is pending."
     elif case.closed:
         info += " Session ended and ticket removal verified."
-    if case.session.get("note"):
-        info += " The session log includes a note."
+    if case.has_note:
+        info += " See sessions.csv for this booking’s note."
     if case.visits:
         headings = ["Check", "Start"] + [ORDERS[s] + " return" for s in steps[1:]]
         labels = ["Mode", "Native", "Prior closed", "Gap", "Marker", "Planned address",
@@ -271,9 +300,11 @@ def case_list(bookings):
     groups = []
     for platform, cases in by_platform(bookings).items():
         closed = sum(c.closed for c in cases)
+        notes = sum(c.has_note for c in cases)
+        flags = f' · {notes} {"note" if notes == 1 else "notes"}' if notes else ""
         items = "".join(case_detail(case) for case in cases)
         groups.append(f'<details class="platform"><summary>{escape(platform)}'
-                      f' <span>{closed} / {len(cases)} closed</span></summary>{items}</details>')
+                      f' <span>{closed} / {len(cases)} closed{flags}</span></summary>{items}</details>')
     return "".join(groups)
 
 
@@ -336,9 +367,18 @@ th:first-child {text-align:left}
 thead th {font-size:.805rem;color:#425b53;background:#f2f6f3}
 tbody tr:last-child>* {border:0}
 tbody tr:hover {background:#fafbf8}
-#progress tbody tr:last-child>*,#repeatability tbody tr:last-child>* {
+#progress tbody tr:last-child>*,#repeatability tbody tr:last-child>*,.paired tbody tr:last-child>* {
   background:var(--mint);font-weight:650;color:#104f44}
 #repeatability {margin-bottom:1.3rem}
+.paired table {table-layout:fixed;white-space:normal}
+.paired th,.paired td {padding:.65rem .24rem;line-height:1.35;text-align:center;overflow-wrap:anywhere}
+.paired th:first-child {text-align:left;padding-left:.65rem;width:26%}
+.paired th:nth-child(2) {width:14%}
+.paired th:nth-child(3) {width:17%}
+.paired th:last-child {width:19%}
+.paired caption {white-space:normal}
+.paired .hint {display:none}
+.paired + .note {margin-bottom:1.3rem}
 #progress caption {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .counts {gap:.7rem;justify-content:space-between}
 progress {appearance:none;flex:1;width:clamp(3rem,9vw,7rem);height:.42rem;
@@ -363,6 +403,8 @@ details[open]>summary::after {content:"−"}
 .booking>summary {display:grid;grid-template-columns:3rem 1fr 6rem 6rem 6rem 1rem;
   padding:.85rem 1rem;font-size:.875rem;color:var(--ink);font-weight:400;overflow-wrap:anywhere}
 .booking strong,.complete {color:var(--green)}
+.note-flag {font:600 .78rem/1.5 system-ui,sans-serif;color:#795019;background:#fff2d4;
+  display:inline-block;margin-left:.3rem;padding:.05rem .4rem;border-radius:.25rem}
 .booking b {font-weight:600}
 .pending {color:var(--muted)}
 .provisional,.partial {color:#8b4e12}
@@ -403,6 +445,13 @@ details[open]>summary::after {content:"−"}
   #repeatability th:first-child {width:24%;text-align:left;padding-left:.36rem}
   #repeatability th:nth-child(2) {width:15%}
   #repeatability .hint {display:none}
+  .paired th,.paired td {font-size:clamp(.72rem,3.35vw,.84rem);padding:.55rem .08rem}
+  .paired th:first-child {padding-left:.35rem}
+  .paired caption {padding:.8rem .55rem;font-size:1.18rem}
+}
+@media(max-width:380px) {
+  .paired table {min-width:22rem}
+  .paired .hint {display:block}
 }
 @media print {
   body {width:100%}
@@ -470,6 +519,11 @@ def report(bookings):
          the optional drawing. Each percentage includes every logged return in its row, even when a group
          is unpaired. <strong>Repeatability does not establish recognition accuracy.</strong></p>
     </div>
+    <div class="split paired">{booking_repeatability(bookings)}</div>
+    <p class="note">Each timed booking counts once. Missing means at least one return is unlogged.
+       For bookings with both returns, the four basic groups must agree with the start both times.
+       Five equal also requires the drawing. Unpaired counts any booking missing a comparison on either return,
+       so it can overlap with Four equal. Counts include timing deviations. Returns within a booking are related.</p>
     {visit_checks(bookings)}
     <p class="note">The native mode and prior closure columns count confirmed observations. The final
        three columns describe the temporary marker. A present marker is unexpected. A fresh marker cannot prove first use.</p>
