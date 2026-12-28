@@ -69,11 +69,12 @@ Return an aggregate dict with `pool_complete` bool, `enrollment` keyed by all/no
 
 ## Verification on 28 December
 
-The working tree passed 371 Python tests, 138 Vitest checks, 85 Chromium tests and 44 WebKit tests in the cross-engine configuration. These totals include existing Safari work in this workspace. TypeScript and the Vite build also passed. The V4 subset contains 58 Python tests and four report tests in each engine.
+The working tree passed 377 Python tests, 138 Vitest checks, 85 Chromium tests and 44 WebKit tests in the cross-engine configuration. These totals include existing Safari work in this workspace. TypeScript and the Vite build also passed. A clean archive passed all 64 V4 Python tests with warnings treated as errors. Each browser engine passed all four V4 report tests.
 
 - Replayed the operator guide using separate, fabricated SQLite snapshots with eight and 28 records. The handoff left the snapshots unchanged. A separate offline V3 Worker rehearsal rejected all 16 intentionally early returns from the eligible counts.
 - Checked 500 synthetic combinations of missing evidence, failures, partial attendance and reordering. Half had incomplete enrollment. Enrollment counts agreed between the two stages. Missing enrollments suppressed scoring.
 - Rebuilt the [rehearsal](../../../output/v4.html) and [blank CSV](../../study/v4-schedule.csv) byte for byte. A filtered print of the final report produced the same visible [A4 page](../../../output/pdf/v4-run-sheet.pdf), with all 28 positions once each.
 - Review fixes preserve timing deviations after continuity loss, distinguish unmeasured results from zero errors and keep verified failures in the valid denominator. The CLI and HTML include observed results and conservative errors.
+- The final reviewer confirmed the three remaining fixes. Manual times cannot establish an intake clock, signed offsets preserve the order of witnessed failures across withdrawals, and both report formats reject unexpected text or counts. The earliest and latest events must be less than 48 hours apart.
 
 All runs used fabricated evidence. The study still requires independent enrollment assignments, supervision, consent and verified network evidence. There was no deployment, collection from real devices, training or change to the live collector.
