@@ -14,11 +14,14 @@ const withdraw = document.querySelector<HTMLButtonElement>("#withdraw")!;
 
 let consent = false;
 let pending: AbortController | undefined;
+let watcher: AbortController | undefined;
 let withdrawalPermit = "";
 
 function clear() {
   pending?.abort();
   pending = undefined;
+  watcher?.abort();
+  watcher = undefined;
   consent = false;
   code.value = status.textContent = withdrawalPermit = "";
   withdraw.hidden = true;
@@ -42,11 +45,23 @@ function start() {
   result.removeAttribute("role");
 }
 
-function post(path: "/start" | "/finish" | "/withdraw", body: object, signal: AbortSignal) {
+function post(path: "/start" | "/active" | "/watch" | "/finish" | "/withdraw", body: object, signal: AbortSignal) {
   return fetch(path, {
     method: "POST", mode: "same-origin", credentials: "omit", redirect: "error",
     cache: "no-store", referrerPolicy: "no-referrer", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body), signal,
+  });
+}
+
+function watchPair(permit: string, expiresAt: number) {
+  const { signal } = watcher = new AbortController();
+  const ended = () => finish("Pair ended", "This pair is closed. You can close this page.");
+  const timer = setTimeout(ended, expiresAt - Date.now());
+  signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
+  void post("/watch", { permit }, signal).catch(() => null).then(response => {
+    if (signal.aborted) return;
+    if (response?.status === 204) ended();
+    else finish("Check interrupted", "Ask the operator to stop this pair before trying again.", true);
   });
 }
 
@@ -80,20 +95,33 @@ entry.onsubmit = async event => {
       return;
     }
     if (grant.status !== 200) throw Error();
-    const { permit, salt } = await grant.json();
-    if (typeof permit !== "string" || !/^[0-9a-f]{32}$/.test(permit) || typeof salt !== "string") throw Error();
+    const { permit, salt, expiresAt } = await grant.json();
+    if (typeof permit !== "string" || !/^[0-9a-f]{32}$/.test(permit) || typeof salt !== "string" ||
+        !Number.isSafeInteger(expiresAt) || expiresAt <= Date.now()) throw Error();
     signal.throwIfAborted();
+    watchPair(permit, expiresAt);
     status.textContent = "Checking settings on this computer…";
-    const data = await collectComponents(salt, signal);
+    const data = await collectComponents(salt, signal, {
+      expiresAt,
+      confirm: async () => {
+        if ((await post("/active", { permit }, signal)).status !== 204) throw Error();
+      },
+    });
     signal.throwIfAborted();
+    watcher?.abort();
     const receipt = await post("/finish", { permit, ...data }, signal);
+    if (receipt.status === 410) {
+      if (!signal.aborted) finish("Pair ended", "The check expired before the next visit.");
+      return;
+    }
     if (receipt.status !== 200) throw Error();
     const outcome = (await receipt.json()).status;
     if (signal.aborted) return;
     if (outcome === "waiting") {
-      finish("Check received", "The operator now has a second code. Close this page before the next visit.");
+      finish("Check received", "The operator has the next code. Use a fresh browser context for the next visit.");
       withdrawalPermit = permit;
       withdraw.hidden = false;
+      watchPair(permit, expiresAt);
     } else if (outcome === "complete") {
       finish("Check received", "The operator has the comparison. The local check has ended.");
     } else throw Error();
@@ -104,6 +132,7 @@ entry.onsubmit = async event => {
 
 withdraw.onclick = async () => {
   if (pending || !withdrawalPermit) return;
+  watcher?.abort();
   withdraw.disabled = true;
   const { signal } = pending = new AbortController();
   const response = await post("/withdraw", { permit: withdrawalPermit }, signal).catch(() => null);

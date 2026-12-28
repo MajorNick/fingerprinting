@@ -64,7 +64,14 @@ export class DiagnosticPair {
         request.consent !== "components-v2" || request.code !== code) return null;
     this.#code = "";
     this.#permit = random();
-    return { permit: this.#permit, salt: this.#salt };
+    return { permit: this.#permit, salt: this.#salt, expiresAt: this.#expires };
+  }
+
+  /** A waiting visit may watch or withdraw, but cannot authorize new reads.
+   * @param {any} request */
+  allows(request, includeWaiting = false) {
+    return !this.closed && fieldsMatch(request, ["permit"]) && !!request.permit &&
+      (request.permit === this.#permit || (includeWaiting && request.permit === this.#first?.permit));
   }
 
   /** @param {any} request */
@@ -76,18 +83,17 @@ export class DiagnosticPair {
     if (!this.#first) {
       this.#first = { permit, phase, values: { ...values } };
       this.#code = random();
-      return { status: "waiting" };
+      return /** @type {const} */ ({ status: "waiting" });
     }
     const first = this.#first;
     const comparisons = Object.fromEntries(fields.map(key => [key, compare(first.values[key], values[key])]));
     this.close();
-    return { status: "complete", phases: [first.phase, phase], comparisons };
+    return { status: /** @type {const} */ ("complete"), phases: [first.phase, phase], comparisons };
   }
 
   /** @param {any} request */
   withdraw(request) {
-    if (this.closed || !fieldsMatch(request, ["permit"]) || !request.permit ||
-        (request.permit !== this.#permit && request.permit !== this.#first?.permit)) return false;
+    if (!this.allows(request, true)) return false;
     this.close();
     return true;
   }

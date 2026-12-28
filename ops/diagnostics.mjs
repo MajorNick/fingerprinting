@@ -33,7 +33,7 @@ async function assets() {
   return files;
 }
 
-/** @typedef {NonNullable<ReturnType<DiagnosticPair["accept"]>>} Comparison */
+/** @typedef {Extract<ReturnType<DiagnosticPair["accept"]>, {status: "complete"}>} Comparison */
 
 /**
  * @param {{onCode: (code: string) => void, onReport: (result: Comparison) => void}} callbacks
@@ -41,6 +41,8 @@ async function assets() {
 export async function startDiagnostics({ onCode, onReport }) {
   const files = await assets();
   const pair = new DiagnosticPair();
+  /** @type {Set<import("node:http").ServerResponse>} */
+  const watchers = new Set();
   let url = "";
   const server = createServer({ requestTimeout: 5000, headersTimeout: 5000 }, async (req, res) => {
     /** @param {number} status @param {unknown} [body] */
@@ -58,7 +60,7 @@ export async function startDiagnostics({ onCode, onReport }) {
         res.end(asset.bytes);
         return;
       }
-      if (req.method !== "POST" || !["/start", "/finish", "/withdraw"].includes(path)) return respond(404);
+      if (req.method !== "POST" || !["/start", "/active", "/watch", "/finish", "/withdraw"].includes(path)) return respond(404);
       if (req.headers.origin !== url || req.headers["content-type"] !== "application/json") return respond(403);
       // This client sends only small, compact JSON with a known byte length.
       const size = Number(req.headers["content-length"]);
@@ -72,6 +74,14 @@ export async function startDiagnostics({ onCode, onReport }) {
         const access = pair.begin(data);
         return access ? respond(200, access) : respond(403);
       }
+      if (path === "/active") return respond(pair.allows(data) ? 204 : 403);
+      if (path === "/watch") {
+        if (!pair.allows(data, true)) return respond(403);
+        // Hold one authenticated request open until the pair ends or the page leaves.
+        watchers.add(res);
+        res.once("close", () => watchers.delete(res));
+        return;
+      }
       if (path === "/withdraw") {
         if (!pair.withdraw(data)) return respond(403);
         respond(204);
@@ -80,12 +90,20 @@ export async function startDiagnostics({ onCode, onReport }) {
       }
       const result = pair.accept(data);
       if (!result) return respond(403);
-      respond(200, { status: result.status });
-      if (result.status === "waiting" && pair.code) onCode(pair.code);
-      else {
+      if (result.status === "complete") {
+        respond(200, { status: result.status });
         stop();
         onReport(result);
+        return;
       }
+      const next = pair.code;
+      if (!next) {
+        respond(410);
+        stop();
+        return;
+      }
+      respond(200, { status: result.status });
+      onCode(next);
     } catch {
       if (!res.headersSent) respond(400);
     }
@@ -103,6 +121,8 @@ export async function startDiagnostics({ onCode, onReport }) {
     closing = true;
     clearTimeout(timer);
     pair.close();
+    for (const res of watchers) res.writeHead(204, policy).end();
+    watchers.clear();
     server.close();
   }
   onCode(pair.code);
@@ -110,12 +130,14 @@ export async function startDiagnostics({ onCode, onReport }) {
 }
 
 if (import.meta.main) {
-  console.log("Fieldbook · Local component check\nUse both codes on this computer within 30 minutes. Ctrl+C discards the pending pair.");
+  console.log("Fieldbook · Local component check\nOpen the link in a fresh browser context for each visit on this computer. " +
+    "Pass each code privately, one at a time. Finish within 30 minutes. " +
+    "If cancelled, press Ctrl+C to discard the pair. Restart with ./start-study --diagnostics.");
   let count = 0;
   const running = await startDiagnostics({
     onCode: code => console.log("Visit", ++count, "code", code),
     onReport: ({ phases, comparisons }) => {
-      console.log("\nCollection stages", phases?.join(" / "));
+      console.log("\nCollection stages", phases.join(" / "));
       console.table(comparisons);
       console.log("Comparison complete. The two sets of codes have been discarded. No identity decision was made.");
     },

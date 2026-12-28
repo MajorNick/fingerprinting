@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { expect, test as base, type Page } from "@playwright/test";
+import { lifetime } from "../ops/diagnostic-pair.mjs";
 import { startDiagnostics } from "../ops/diagnostics.mjs";
 import { observeReads } from "./observe-reads";
 
@@ -110,6 +111,77 @@ test("operator withdrawal cancels subsequent use of the pair", async ({ page, ap
   expect(next?.ok ?? false).toBe(false);
 });
 
+for (const end of ["withdrawal", "expiry"]) {
+  test(`a fetched second reader released after ${end} cannot read or submit`, async ({ page, browser, app }) => {
+    await page.goto(app.url);
+    await submit(page, app.codes[0]);
+    const withdraw = page.getByRole("button", { name: "Withdraw pair" });
+    await expect(withdraw).toBeVisible();
+
+    const second = await browser.newPage();
+    await observeReads(second);
+    const submissions: string[] = [];
+    second.on("request", req => { if (req.url().endsWith("/finish")) submissions.push(req.url()); });
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    let fetched!: () => void;
+    const loaded = new Promise<void>(resolve => { fetched = resolve; });
+    await second.route("**/readings.js", async route => {
+      const response = await route.fetch();
+      fetched();
+      await gate;
+      await route.fulfill({ response });
+    });
+    try {
+      await second.goto(app.url);
+      await submit(second, app.codes[1]);
+      await loaded;
+      if (end === "withdrawal") {
+        await withdraw.click();
+        await expect(page.getByRole("heading", { name: "Pair withdrawn" })).toBeVisible();
+        await expect(second.getByRole("heading", { name: "Pair ended" })).toBeVisible();
+      } else {
+        // Change only wall time so a pending browser timer cannot mask a missing read guard.
+        await second.clock.setFixedTime(Date.now() + lifetime);
+      }
+      release();
+      await second.evaluate(async () => { await import("/readings.js" as string); });
+      await expect(second.locator("#result")).toBeVisible();
+      expect(await second.evaluate(() => Reflect.get(window, "reads"))).toEqual([]);
+      expect(submissions).toEqual([]);
+      expect(app.reports).toEqual([]);
+    } finally {
+      release();
+      await second.close();
+    }
+  });
+}
+
+for (const end of ["completion", "expiry"]) {
+  test(`the first tab retires its withdrawal control on ${end}`, async ({ page, browser, app }) => {
+    if (end === "expiry") await page.clock.install();
+    await page.goto(app.url);
+    await submit(page, app.codes[0]);
+    const withdraw = page.getByRole("button", { name: "Withdraw pair" });
+    await expect(withdraw).toBeVisible();
+    if (end === "expiry") {
+      await page.clock.fastForward(lifetime);
+    } else {
+      const second = await browser.newPage();
+      try {
+        await second.goto(app.url);
+        await submit(second, app.codes[1]);
+        await expect(second.getByRole("heading", { name: "Check received" })).toBeVisible();
+      } finally {
+        await second.close();
+      }
+    }
+    await expect(withdraw).toBeHidden();
+    await expect(page.getByRole("heading", { name: "Pair ended" })).toBeVisible();
+    expect(app.reports).toHaveLength(end === "expiry" ? 0 : 1);
+  });
+}
+
 test("the loopback page sends no study state and only accepts bounded same-origin submissions", async ({ app }) => {
   const page = await fetch(app.url);
   expect(page.headers.get("Cache-Control")).toContain("no-store");
@@ -134,6 +206,27 @@ test("the loopback page sends no study state and only accepts bounded same-origi
   });
   const responses = await Promise.all([send(), send()]);
   expect(responses.map(r => r.status).sort()).toEqual([200, 403]);
+  const { permit } = await responses.find(response => response.ok)!.json();
+  const check = (path: string, data: object) => fetch(app.url + path, {
+    method: "POST", headers: { Origin: app.url, "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  for (const path of ["/active", "/watch"]) {
+    expect((await check(path, { permit: "" })).status).toBe(403);
+    expect((await check(path, { permit, extra: true })).status).toBe(403);
+    expect((await check(path, { permit: "0".repeat(32) })).status).toBe(403);
+  }
+  expect((await check("/active", { permit })).status).toBe(204);
+});
+
+test("a rejected permit check after import stops the reader", async ({ app, page }) => {
+  await observeReads(page);
+  await page.route("**/active", route => route.fulfill({ status: 403 }));
+  await page.goto(app.url);
+  await submit(page, app.codes[0]);
+  await expect(page.locator("#result")).toBeVisible();
+  expect(await page.evaluate(() => Reflect.get(window, "reads"))).toEqual([]);
+  expect(app.codes).toHaveLength(1);
 });
 
 test("the project launcher runs a disposable pair and stops after the second check", async ({ browser }) => {

@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { DiagnosticPair } from "../ops/diagnostic-pair.mjs";
+import { describe, expect, it, vi } from "vitest";
+import { DiagnosticPair, lifetime } from "../ops/diagnostic-pair.mjs";
+import { startDiagnostics } from "../ops/diagnostics.mjs";
 
 function components() {
   return {
@@ -29,6 +30,7 @@ describe("temporary comparison", () => {
     const { permit } = begin(pair);
     const first = { permit, phase: "complete", values: components() };
     expect(pair.accept(first)).toEqual({ status: "waiting" });
+    expect(pair.allows({ permit })).toBe(false);
     expect(pair.code).not.toBe(code);
     expect(pair.begin({ code, consent: "components-v2" })).toBeNull();
     expect(pair.accept(first)).toBeNull();
@@ -82,11 +84,43 @@ describe("temporary comparison", () => {
     const pair = new DiagnosticPair(() => now);
     pair.accept({ permit: begin(pair).permit, phase: "complete", values: components() });
     now = 1_799_999;
-    const { permit } = begin(pair);
+    const { permit, expiresAt } = begin(pair);
+    expect(expiresAt).toBe(1_800_000);
     now++;
     expect(pair.accept({ permit, phase: "complete", values: components() })).toBeNull();
     expect(pair.code).toBeNull();
     expect(pair.closed).toBe(true);
+  });
+
+  it("never reports completion when the next code expires just after accepting visit one", async () => {
+    const codes: string[] = [], reports: object[] = [];
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const server = await startDiagnostics({
+      onCode: code => codes.push(code),
+      onReport: report => reports.push(report),
+    });
+    const send = (path: string, data: object) => fetch(server.url + path, {
+      method: "POST", headers: { Origin: server.url, "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    try {
+      const grant = await send("/start", { code: codes[0], consent: "components-v2" });
+      const { permit } = await grant.json();
+      const accept = DiagnosticPair.prototype.accept;
+      vi.spyOn(DiagnosticPair.prototype, "accept").mockImplementationOnce(function (this: DiagnosticPair, request) {
+        const result = accept.call(this, request);
+        vi.setSystemTime(Date.now() + lifetime);
+        return result;
+      });
+      const response = await send("/finish", { permit, phase: "complete", values: components() });
+      expect(reports).toEqual([]);
+      expect(response.status).toBe(410);
+      expect(codes).toHaveLength(1);
+    } finally {
+      server.stop();
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
   });
 
   it("discards the first visit and any pending permit on withdrawal", () => {

@@ -1,6 +1,8 @@
 import { guardedReadings, readFailure } from "../readings";
 
-export async function readComponents(salt: string, active: () => boolean, values: Record<string, string>) {
+export async function readComponents(
+  salt: string, active: () => boolean, values: Record<string, string>, confirm: () => Promise<void>,
+) {
   const encoder = new TextEncoder();
   let key: CryptoKey;
   try {
@@ -10,6 +12,9 @@ export async function readComponents(salt: string, active: () => boolean, values
     if (active()) for (const field of Object.keys(values)) values[field] = "unsupported";
     return;
   }
+  // A withdrawal can arrive during either import. Confirm immediately before the getters.
+  if (!active()) return;
+  await confirm();
   const readers = guardedReadings(() => {
     if (!active()) throw new DOMException("", "TimeoutError");
   });
