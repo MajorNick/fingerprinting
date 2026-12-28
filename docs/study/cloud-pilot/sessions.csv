@@ -53,3 +53,9 @@ B16,Pixel 10,Android 16,Chrome,yes,yes,Android showed the screen sharing timer d
 B28,Desktop,Windows 10,Chrome 158,yes,yes,First return arrived from a different address with the same operator. Second matched the start address after delayed confirmation. No switch requested or visit resubmitted.
 B55,Desktop,macOS Tahoe,Firefox 161,yes,yes,Remote Firefox showed a disabled sandbox warning. Settings unchanged.
 B07,iPhone 14 Pro,iOS 16,Safari,yes,yes,The original CSS clipped the consent card in iOS 16 Safari. Scrolled horizontally before each consent to see the full notice and both choices. No settings changed.
+B19,Pixel 10 Pro,Android 16,Chrome,yes,yes,Android showed the screen sharing timer during Live. The BrowserStack Record Session control was idle.
+B31,Desktop,Windows 11,Chrome 156,yes,yes,
+B43,Desktop,macOS Sequoia,Safari 18.4,yes,yes,
+B18,Galaxy S24 Ultra,Android 14,Chrome,yes,yes,
+B30,Desktop,Windows 10,Chrome 157,yes,yes,First return arrived from a different address and second matched the start address. Operator unchanged. Rechecked both comparisons. No switch requested.
+B06,iPhone 15 Plus,iOS 17,Safari,yes,yes,
