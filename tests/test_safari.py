@@ -123,6 +123,50 @@ def sequence(number=72109, *, changed_first=False):
 
 
 class NetworkChecks(unittest.TestCase):
+    def test_summary_combines_orders_but_separates_assigned_conditions_and_observed_changes(self):
+        good = sequence()
+        other_order = sequence(72110, changed_first=True)
+        other_order["attempts"][0].update(intervention="unverified")
+        other_order["attempts"][1].update(edge="diff")
+        private = dict(sequence(72111), start="private", prior_closed="yes")
+        private["attempts"][0].update(status="failed", edge="unverified", net="unverified")
+        private["attempts"][1].update(edge="same")
+        mac = dict(sequence(72112, changed_first=True), platform="macOS", start="private", prior_closed="yes")
+        data = json.dumps({"anchors": [other_order, private, mac, good]})
+        result = command("--adjudicate", "--summary", data=data)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, "")
+        self.assertNotRegex(result.stdout, r"721\d\d|1800|elapsed_s|marker|continuity|accuracy|%")
+        self.assertIn("coverage", result.stdout.lower())
+        self.assertIn("Verified/scheduled Unverified Deviations Failed Observed changes", result.stdout)
+        rows = [line.split() for line in result.stdout.splitlines() if line.startswith(("iOS ", "macOS "))]
+        self.assertEqual(rows, [
+            ["iOS", "N-S", "1/2", "0", "1", "0", "1"],
+            ["iOS", "N-C", "1/2", "1", "0", "0", "2"],
+            ["iOS", "P-S", "0/1", "0", "0", "1", "0"],
+            ["iOS", "P-C", "0/1", "0", "1", "0", "0"],
+            ["macOS", "N-S", "unmeasured", "-", "-", "-", "-"],
+            ["macOS", "N-C", "unmeasured", "-", "-", "-", "-"],
+            ["macOS", "P-S", "1/1", "0", "0", "0", "0"],
+            ["macOS", "P-C", "1/1", "0", "0", "0", "1"],
+        ])
+        # Without the flag the machine-readable output still retains individual steps.
+        full = json.loads(command("--adjudicate", data=data).stdout)
+        self.assertEqual((full["anchors"], len(full["rows"])), (4, 8))
+        self.assertEqual({r["step"] for r in full["rows"]}, {"r1", "r2"})
+
+    def test_summary_rejects_a_bad_batch_without_partial_output_or_input_echo(self):
+        for args, data in (
+            (("--summary",), {"anchors": [sequence()]}),
+            (("--adjudicate", "--summary"), {"anchors": [sequence(), sequence()]}),
+            (("--adjudicate", "--summary"), {"anchors": [sequence(), {"raw": "sensitive"}]}),
+        ):
+            with self.subTest(args=args):
+                result = command(*args, data=json.dumps(data))
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, "")
+                self.assertNotRegex(result.stderr, "sensitive|72109|Traceback")
+
     def test_supervised_both_orders_use_the_original_anchor_and_include_timing_boundaries(self):
         normal = sequence()
         private = dict(sequence(72110, changed_first=True), platform="macOS",

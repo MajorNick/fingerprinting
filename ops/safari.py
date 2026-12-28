@@ -1,6 +1,6 @@
 """Offline Safari comparison counts for supervised, consenting visits."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 import json
 import sys
 
@@ -142,6 +142,35 @@ def adjudicate(data):
     return {"anchors": len(anchors), "rows": [cells[key] for key in sorted(cells)]}
 
 
+def _summary(result):
+    """Pool both orders by assigned condition, retaining every scheduled attempt."""
+    cells = defaultdict(Counter)
+    for row in result["rows"]:
+        cell = cells[row["platform"], row["start"], row["planned"]]
+        for field in ("n", "verified", "unverified", "deviation", "failed"):
+            cell[field] += row[field]
+        cell["observed"] += row["address"]["diff"]
+
+    columns = "{:<8} {:<4} {:>18} {:>10} {:>10} {:>6} {:>16}"
+    lines = [
+        "Safari network coverage by planned condition",
+        "N = normal start, P = private start. S = same address, C = changed address.",
+        "",
+        columns.format("Platform", "Case", "Verified/scheduled", "Unverified", "Deviations",
+                       "Failed", "Observed changes"),
+    ]
+    conditions = (("N-S", "normal", "same"), ("N-C", "normal", "diff"),
+                  ("P-S", "private", "same"), ("P-C", "private", "diff"))
+    for platform in ("iOS", "macOS"):
+        for case, start, planned in conditions:
+            cell = cells[platform, start, planned]
+            coverage = f"{cell['verified']}/{cell['n']}" if cell["n"] else "unmeasured"
+            counts = (cell[k] if cell["n"] else "-" for k in ("unverified", "deviation", "failed", "observed"))
+            lines.append(columns.format(platform, case, coverage, *counts))
+    lines.append("Observed changes count address differences across all outcomes.")
+    return "\n".join(lines)
+
+
 def _unique_object(items):
     obj = dict(items)
     check(len(obj) == len(items), "input", "duplicate field")
@@ -151,12 +180,14 @@ def _unique_object(items):
 def main():
     args = sys.argv[1:]
     if args in (["--help"], ["-h"]):
-        print("python3 -m ops.safari [--adjudicate]\n"
+        print("python3 -m ops.safari [--adjudicate [--summary]]\n"
               "Print historical counts, or review supervised comparisons from JSON on stdin.\n"
+              "Add --summary to show network coverage by platform and planned condition.\n"
               "See docs/study/v3-network.md for the schema.")
         return 0
+    supervised = args in (["--adjudicate"], ["--adjudicate", "--summary"])
     try:
-        if args == ["--adjudicate"]:
+        if supervised:
             result = adjudicate(json.load(sys.stdin, object_pairs_hook=_unique_object))
         elif not args:
             result = report()
@@ -166,11 +197,11 @@ def main():
         # Supervised checks use fixed field descriptions. Historical validators
         # can mention a booking, so keep all historical errors out of the CLI.
         detail = "Invalid Safari review input"
-        if args == ["--adjudicate"] and isinstance(error, cloud_review.InvalidLog):
+        if supervised and isinstance(error, cloud_review.InvalidLog):
             detail = str(error)
         print(f"{detail}. See docs/study/v3-network.md.", file=sys.stderr)
         return 2
-    print(json.dumps(result, indent=2))
+    print(_summary(result) if "--summary" in args else json.dumps(result, indent=2))
     return 0
 
 

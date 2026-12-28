@@ -91,9 +91,36 @@ repeated or reordered steps. It exits with status 2 and emits no report on inval
 | `intervention` | `original` for observed use of A, including a supervised return to A. Use `switched` for a confirmed controlled switch to independent B, such as cellular or another hotspot. A button, booking or spontaneous edge change alone gives `unverified`. |
 | `edge`, `net` | Observed public address and network operator relations to the original start. Each is `same`, `diff` or `unverified`. Use `unverified` for missing evidence. The optional operator comparison never establishes an address change. |
 
-## Read the review
+## Check scheduled coverage
 
-Each row groups a platform, start, step and **planned** edge relation.
+Pipe the same JSON batch into `python3 -m ops.safari --adjudicate --summary`.
+To try the example above, add `--summary` just before `<<'JSON'`.
+The table combines first and second positions by assigned condition. Each
+anchor contributes one scheduled attempt on A and one on B. **N** and **P**
+indicate normal and private starts. **S** and **C** indicate planned same and
+changed addresses. The fabricated example gives these counts.
+
+```text
+Platform Case Verified/scheduled Unverified Deviations Failed Observed changes
+iOS      N-S          unmeasured          -          -      -                -
+iOS      N-C          unmeasured          -          -      -                -
+iOS      P-S                 1/1          0          0      0                0
+iOS      P-C                 1/1          0          0      0                1
+macOS    N-S          unmeasured          -          -      -                -
+macOS    N-C          unmeasured          -          -      -                -
+macOS    P-S          unmeasured          -          -      -                -
+macOS    P-C          unmeasured          -          -      -                -
+```
+
+`unmeasured` means no attempt was scheduled for that cell. If continuity at
+the first return were uncertain, both iOS private rows would show `0/1` and
+one unverified attempt. The P-C row would still show one observed change.
+This table measures protocol coverage only. Recognition accuracy remains unknown.
+
+## Read the JSON review
+
+Omit `--summary` to keep the original JSON output. Each row groups a platform,
+start, step and **planned** edge relation.
 `address.diff` counts observed changes across all attempts, including
 deviations and attempts with uncertain continuity. For **verified changed-address
 coverage**, sum `verified` only in rows where `planned` is `diff`. Sum `n` in
