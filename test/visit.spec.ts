@@ -1,4 +1,5 @@
 import { expect, test as base, type Page, type Request } from "@playwright/test";
+import { observeReads } from "./observe-reads";
 
 const ticket = "0123456789abcdef".repeat(2);
 const receipt = "fedcba9876543210".repeat(2);
@@ -19,29 +20,6 @@ const test = base.extend<{ traffic: Request[] }>({
     }
   }, { auto: true }],
 });
-
-async function observeReads(page: Page) {
-  await page.addInitScript(() => {
-    const reads: string[] = [];
-    Object.assign(window, { reads });
-    for (const [obj, fields] of [
-      [Navigator.prototype, ["platform", "vendor", "maxTouchPoints", "hardwareConcurrency", "languages"]],
-      [Screen.prototype, ["width", "height", "colorDepth"]],
-      [Document.prototype, ["cookie"]],
-    ] as const) {
-      for (const field of fields) {
-        const descriptor = Object.getOwnPropertyDescriptor(obj, field)!;
-        Object.defineProperty(obj, field, {
-          ...descriptor, get() { reads.push(field); return descriptor.get!.call(this); },
-        });
-      }
-    }
-    const getContext = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = new Proxy(getContext, {
-      apply(fn, self, args) { reads.push("drawing"); return Reflect.apply(fn, self, args); },
-    });
-  });
-}
 
 async function expectIdle(page: Page, traffic: Request[]) {
   expect(await page.evaluate(() => Reflect.get(window, "reads"))).toEqual([]);

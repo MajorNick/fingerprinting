@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext, type Request } from "@playwright/tes
 import { build } from "vite";
 import { labConfig } from "../ops/build-lab.mjs";
 import { headers } from "../worker/policy.mjs";
+import { observeReads } from "./observe-reads";
 
 test.use({ offline: true, serviceWorkers: "block", viewport: { width: 320, height: 568 } });
 
@@ -20,7 +21,7 @@ const origin = "https://fieldbook.invalid";
 const valid = "b".repeat(32);
 const receipt = "c".repeat(32);
 
-async function mockLab(context: BrowserContext, gates: { check?: Promise<void>; module?: Promise<void> }) {
+async function mockLab(context: BrowserContext, gates: { check?: Promise<void>; module?: Promise<void>; receipt?: Promise<void> }) {
   const assets = await labAssets();
   const calls: string[] = [];
   const checks: Request[] = [];
@@ -52,6 +53,7 @@ async function mockLab(context: BrowserContext, gates: { check?: Promise<void>; 
       if (request.method() === "POST" && path === "/v1/visits") {
         calls.push("submit");
         visits.push(request);
+        await gates.receipt;
         return route.fulfill({ status: 201, json: { receipt } });
       }
     }
@@ -61,6 +63,34 @@ async function mockLab(context: BrowserContext, gates: { check?: Promise<void>; 
 
   return { checks, visits, measurements, unexpected, calls };
 }
+
+test.describe("phone consent", () => {
+  // Reserve room for the browser bars on a 393 × 852 portrait screen.
+  test.use({ viewport: { width: 393, height: 659 }, isMobile: true, hasTouch: true });
+
+  test("both choices fit and declining triggers no measurements or submissions", async ({ page, context }) => {
+    const { calls, unexpected } = await mockLab(context, {});
+    await observeReads(page);
+    await page.goto(origin);
+    const agree = page.getByRole("button", { name: "I agree and continue" });
+    const decline = page.getByRole("button", { name: "Decline" });
+    const root = page.locator("html");
+    expect(await root.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+    const introBottom = await page.locator(".intro").evaluate(el => el.getBoundingClientRect().bottom);
+    const cardTop = await page.locator(".card").evaluate(el => el.getBoundingClientRect().top);
+    expect(cardTop).toBeGreaterThanOrEqual(introBottom);
+    await expect(agree).toBeInViewport({ ratio: 1 });
+    await expect(decline).toBeInViewport({ ratio: 1 });
+    await agree.tap({ trial: true });
+    await page.getByLabel(/Include a canvas drawing/).check();
+    await decline.tap();
+    await expect(page.getByRole("heading", { name: "Visit declined" })).toBeVisible();
+    expect(calls).toEqual([]);
+    expect(unexpected).toEqual([]);
+    expect(await context.cookies()).toEqual([]);
+    expect(await page.evaluate(() => Reflect.get(window, "reads"))).toEqual([]);
+  });
+});
 
 test("lab waits for consent and code approval, then clears the completed visit", async ({ page, context }) => {
   const rejected = "a".repeat(32);
@@ -203,4 +233,36 @@ test("a slow module yields one timeout report and no late reads even after the r
   }, modulePath);
   expect(reads).toBe(0);
   expect(visits).toHaveLength(1);
+});
+
+test("a delayed receipt preserves the completed readings without a second submission", async ({ page, context }) => {
+  let confirm!: () => void;
+  const response = new Promise<void>(resolve => { confirm = resolve; });
+  const { visits, unexpected, calls } = await mockLab(context, { receipt: response });
+  await page.goto(origin);
+  await page.getByLabel(/Include a canvas drawing/).check();
+  await page.getByRole("button", { name: "I agree and continue" }).click();
+  const code = page.getByLabel("One-use code");
+  const submit = page.getByRole("button", { name: "Submit visit" });
+  await code.fill(valid);
+  try {
+    await submit.click();
+    await expect.poll(() => visits.length).toBe(1);
+    // Hold the response past the collection budget, after the visit has already arrived.
+    await page.evaluate(() => new Promise<void>(resolve => setTimeout(resolve, 3100)));
+    await expect(page.locator("#receipt")).toBeHidden();
+    await expect(submit).toBeVisible();
+    await expect(submit).toBeDisabled();
+    await expect(code).toHaveValue("");
+    await expect(code).toBeDisabled();
+    expect(visits[0].postDataJSON()).toMatchObject({
+      observation: { version: 1, groups: Array(5).fill({ status: "available" }) },
+    });
+  } finally {
+    confirm();
+  }
+  await expect(page.locator("#receipt")).toBeVisible();
+  await expect(page.locator("#receipt")).toHaveText(receipt);
+  expect(calls).toEqual(["check", "module", "submit"]);
+  expect(unexpected).toEqual([]);
 });

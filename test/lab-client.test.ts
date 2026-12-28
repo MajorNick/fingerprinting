@@ -146,13 +146,30 @@ it("requires an explicit submission and resets the code, drawing and consent bet
   expect(select("#choice").hidden).toBe(false);
 });
 
-it("builds a self-contained lab page with only allowed assets and no eager measurement script", async () => {
+async function buildLab() {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   const { build } = await import("vite");
   const { labConfig } = await import("../ops/build-lab.mjs");
   const bundle = await build({ ...labConfig, logLevel: "silent", build: { ...labConfig.build, write: false } });
   if (!("output" in bundle)) throw new Error("Expected a single lab bundle.");
+  return bundle;
+}
+
+it("keeps the consent layout breakpoints readable by iOS Safari 16.0 after CSS minification", async () => {
+  const bundle = await buildLab();
+  const css = bundle.output.flatMap(file =>
+    file.type === "asset" && file.fileName.endsWith(".css") ? [Buffer.from(file.source).toString()] : [],
+  ).join("\n");
+  const queries = Array.from(css.matchAll(/@media\s*([^{]+)/g), ([, query]) => query.trim().replace(/:\s*/g, ":"));
+  expect(queries).toEqual([
+    "(max-width:900px)", "(max-width:520px)", "(max-width:370px)",
+    "(max-width:900px)", "(max-width:400px)", "(max-width:360px) and (max-height:620px)",
+  ]);
+});
+
+it("builds a self-contained lab page with only allowed assets and no eager measurement script", async () => {
+  const bundle = await buildLab();
   const page = bundle.output.find(file => file.fileName === "index.html");
   if (page?.type !== "asset") throw new Error("Missing lab entry page.");
   const html = String(page.source);

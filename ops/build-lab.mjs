@@ -12,6 +12,8 @@ export const labConfig = {
   build: {
     outDir: fileURLToPath(new URL("../dist-lab/", import.meta.url)),
     emptyOutDir: true,
+    // Lower only Vite 8's Safari CSS targets to keep max-width and max-height queries on iOS 16.0.
+    cssTarget: ["chrome111", "edge111", "firefox114", "safari16", "ios16"],
   },
 };
 
