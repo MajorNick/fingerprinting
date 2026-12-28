@@ -1,0 +1,402 @@
+"""Two isolated custodians operating on synthetic, real-schema exports."""
+from copy import deepcopy
+import fcntl
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import patch
+
+from ops import StudyError
+from ops.records import DAY
+from ops.v5.protocol import ISSUE, VISIT, schedule, template
+from ops.v5.wave import operate
+from tests.v5_support import EPOCH, setup, build
+
+
+REVIEW = {"independent_review": True}
+REMOVED = dict(source_removed=True, copies_removed=True, restore_checked=True)
+CLEAR = dict(custody=True, reconciled=True, clock=True)
+
+
+def store(path, value):
+    path.write_text(json.dumps(value))
+    path.chmod(0o600)
+
+
+class Wave(TestCase):
+    def setUp(self):
+        self.directories("challenge")
+
+    def directories(self, name):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)/"coordinator"
+        self.vault = Path(tmp.name)/"witness"
+        for d in self.home, self.vault:
+            d.mkdir(mode=0o700)
+        self.guard = self.vault/"guard.json"
+        self.statefile = self.home/"wave.json"
+        self.intake = self.home/"intake.sqlite"
+        self.witness = self.vault/"witness.json"
+        self.enterContext(patch.dict(os.environ, FIELDBOOK_V5_HOME=str(self.home),
+                                     FIELDBOOK_V5_WITNESS=str(self.vault)))
+        self.state, self.final = setup(name)
+        # Give tickets a disjoint namespace from fabricated evidence tokens.
+        for ticket in self.state["issues"].values():
+            ticket["digest"] = "d"+ticket["digest"][1:]
+        self.state["collector"] = self.final["collector"] = (
+            "7dd153efcaa7afe7b8343331efd7c0540ceb49bc133ed695f9ac984a5b07946f")
+        self.registration = {k: self.state[k] for k in template(name, "register")}
+        self.start, self.queries = {"issues": {}}, {"issues": {}}
+        for p in schedule(name):
+            v = p["visit"]
+            target = self.start if p["case"] == "anchor" else self.queries
+            target["issues"][v] = {k: self.state["issues"][v][k] for k in ISSUE}
+        self.first = dict(self.final, visits={k: self.final["visits"][k] for k in self.start["issues"]})
+
+    def request(self, action, packet):
+        current = json.loads(self.guard.read_text()) if self.guard.exists() else {}
+        store(self.witness, dict(wave=current.get("wave"), generation=current.get("generation", 0),
+                                 seal=current.get("seal"), preflight=current.get("preflight"),
+                                 action=action, packet=packet))
+
+    def run_op(self, action, body, at=0, witnessed=True):
+        if witnessed and action not in ("retire", "withdraw", "pause", "status"):
+            self.request(action, body)
+        with patch("ops.v5.wave.time.time", return_value=EPOCH+at):
+            return operate(action, body)
+
+    def enroll(self):
+        self.run_op("register", self.registration)
+        self.run_op("issue", self.start, 1)
+        build(self.intake, self.state, self.final, starts=True)
+
+    def ready(self):
+        self.enroll()
+        answer = self.run_op("preflight", self.first, 100)
+        self.assertTrue(answer["enrollment"]["can_continue"])
+        self.assertFalse(self.intake.exists())
+        self.run_op("issue", self.queries, 102)
+        build(self.intake, self.state, self.final)
+
+    def test_both_plans_end_to_end(self):
+        for study in ("challenge", "pilot"):
+            with self.subTest(study=study):
+                self.directories(study)
+                self.ready()
+                closed = self.run_op("close", self.final, 800)
+                self.assertEqual(closed["phase"], "closed")
+                self.assertNotIn("cases", closed)
+                self.assertFalse(self.intake.exists())
+                result = self.run_op("verify", REVIEW, 810)
+                self.assertEqual(result["decision"]["qualification"], "blocked")
+                self.assertEqual(result["decision"]["stage"], "review_only")
+                self.assertEqual(result["cases"]["U"]["false_links"], 0)
+                for case in ("N-S", "N-C", "P-S", "P-C"):
+                    self.assertEqual(result["cases"][case]["correct"], 4 if study == "challenge" else 20)
+                for value in ("receipt", "device", "profile", "digest", "address_tag",
+                              self.state["collector"], self.state["key_scope"]):
+                    self.assertNotIn(value, json.dumps(result))
+                self.assertFalse(self.witness.exists())
+                self.assertEqual(self.guard.stat().st_mode & 0o777, 0o600)
+                self.assertEqual(self.statefile.stat().st_mode & 0o777, 0o600)
+                with self.assertRaises(StudyError):
+                    self.run_op("verify", REVIEW, 820)
+
+    def test_prerequisites_and_alias_conflicts(self):
+        with self.assertRaises(StudyError):
+            self.run_op("register", dict(self.registration, collector="0"*64))
+        for field in ("disjoint", "independent", "encrypted"):
+            with self.assertRaises(StudyError):
+                self.run_op("register", dict(self.registration, **{field: 1}))
+        for field, value in (("device", "1"*64), ("household", "person"), ("matched", False),
+                             ("permission", None), ("profile", "0"*15+"1"),
+                             ("device", "0"*15+"2"), ("extra", True)):
+            reg = deepcopy(self.registration)
+            reg["inventory"]["T1A"][field] = value
+            with self.assertRaises(StudyError):
+                self.run_op("register", reg)
+        self.run_op("register", self.registration)
+        for action, body in (("issue", self.queries), ("close", self.final), ("verify", REVIEW),
+                             ("register", self.registration), ("issue", {"issues": {}})):
+            with self.assertRaises(StudyError):
+                self.run_op(action, body, 2)
+
+    def test_independent_receipt_required(self):
+        with self.assertRaises(StudyError):
+            self.run_op("register", self.registration, witnessed=False)
+        self.request("register", self.registration)
+        changed = deepcopy(self.registration)
+        changed["inventory"]["T1C"]["device"] = "a"*16
+        with self.assertRaises(StudyError):
+            self.run_op("register", changed, witnessed=False)
+        self.run_op("register", self.registration)
+        self.request("issue", self.start)
+        saved = self.witness.read_bytes()
+        self.run_op("issue", self.start, 1)
+        self.witness.write_bytes(saved)
+        self.witness.chmod(0o600)
+        with self.assertRaises(StudyError):
+            self.run_op("issue", self.start, 2, witnessed=False)
+        build(self.intake, self.state, self.final, starts=True)
+        self.run_op("preflight", self.first, 100)
+        for field, value in (("preflight", None), ("generation", 0), ("wave", "a"*32),
+                             ("seal", "a"*64), ("action", "preflight")):
+            self.request("issue", self.queries)
+            store(self.witness, dict(json.loads(self.witness.read_text()), **{field: value}))
+            with self.assertRaises(StudyError):
+                self.run_op("issue", self.queries, 102, witnessed=False)
+        self.guard.unlink()
+        with self.assertRaises(StudyError):
+            self.run_op("issue", self.queries, 102)
+
+    def test_reassignment_refused(self):
+        self.enroll()
+        for body, when in ((self.start, 2), (self.queries, 98)):
+            with self.assertRaises(StudyError):
+                self.run_op("issue", body, when)
+        self.run_op("preflight", self.first, 100)
+        with self.assertRaises(StudyError):
+            self.run_op("preflight", self.first, 101)
+        for when in (98, 100, 900):
+            with self.assertRaises(StudyError):
+                self.run_op("issue", self.queries, when)
+        for first, second in (("T1A-1", "T3A-1"), ("T1C-0", "T2C-0")):
+            for field in ("device", "profile", "digest"):
+                changes = deepcopy(self.queries)
+                parts = changes["issues"]
+                parts[first][field], parts[second][field] = parts[second][field], parts[first][field]
+                self.request("issue", self.queries)
+                with self.assertRaises(StudyError):
+                    self.run_op("issue", changes, 102, witnessed=field != "digest")
+        self.run_op("issue", self.queries, 102)
+        build(self.intake, self.state, self.final)
+        for first, second in (("T1A-0", "T1B-0"), ("T1C-0", "T2C-0"), ("T1A-1", "T3A-1")):
+            for field in ("receipt", "device", "profile"):
+                packet = deepcopy(self.final)
+                parts = packet["visits"]
+                parts[first][field], parts[second][field] = parts[second][field], parts[first][field]
+                with self.assertRaises(StudyError):
+                    self.run_op("close", packet, 800)
+        for sql in ("UPDATE quality SET received_at=received_at+1",
+                    "UPDATE quality SET operator_tag=printf('%064x',8)",
+                    "UPDATE evidence SET observation=(SELECT observation FROM evidence ORDER BY receipt LIMIT 1)"):
+            build(self.intake, self.state, self.final, alter=lambda db: db.execute(sql))
+            with self.assertRaises(StudyError):
+                self.run_op("close", self.final, 801)
+        build(self.intake, self.state, self.final)
+        final = deepcopy(self.final)
+        final["visits"]["T1A-0"]["closed"] = True
+        with self.assertRaises(StudyError):
+            self.run_op("close", final, 801)
+        self.assertEqual(self.run_op("close", dict(reversed(self.final.items())), 801)["phase"], "closed")
+
+    def test_provisioning_and_unreleased_queries(self):
+        self.directories("pilot")
+        self.registration["provisioned"] = {
+            k: {f: v[f] for f in ("digest", "valid_from", "valid_until")}
+            for k, v in self.state["issues"].items()}
+        self.run_op("register", self.registration)
+        invalid = deepcopy(self.start)
+        invalid["issues"]["P01-0"]["digest"] = "a"*64
+        with self.assertRaises(StudyError):
+            self.run_op("issue", invalid, 1)
+        self.run_op("issue", self.start, 1)
+        build(self.intake, self.state, self.final)
+        with self.assertRaises(StudyError):
+            self.run_op("preflight", self.first, 799)
+
+        def provision(db):
+            for v in self.queries["issues"].values():
+                db.execute("INSERT INTO tickets VALUES(?,?,?)", (v["digest"], v["valid_from"], v["valid_until"]))
+        build(self.intake, self.state, self.final, starts=True, alter=provision)
+        self.run_op("preflight", self.first, 100)
+        self.run_op("issue", self.queries, 102)
+        build(self.intake, self.state, self.final)
+        self.run_op("close", self.final, 800)
+        self.assertIn("cases", self.run_op("verify", REVIEW, 41*DAY))
+
+    def test_retire_and_withdraw_survive_restore(self):
+        self.ready()
+        self.run_op("close", self.final, 800)
+        self.run_op("verify", REVIEW, 810)
+        previous = self.statefile.read_bytes()
+        old_guard = json.loads(self.guard.read_bytes())
+        self.request("verify", REVIEW)
+        build(self.intake, self.state, self.final)
+        result = self.run_op("withdraw", {"slot": "T1C"}, 815)
+        self.assertTrue(result["pending"])
+        self.assertFalse(self.intake.exists() or self.witness.exists())
+        words = self.statefile.read_text()+self.guard.read_text()
+        for key in ("profile", "household"):
+            self.assertNotIn('"'+self.state["inventory"]["T1C"][key]+'"', words)
+        for value in (self.state["issues"]["T1C-0"]["digest"], old_guard["seal"],
+                      self.final["visits"]["T1C-0"]["receipt"]):
+            self.assertNotIn('"'+value+'"', words)
+        for action, body in (("verify", REVIEW), ("resume", CLEAR),
+                             ("confirm", dict(REMOVED, copies_removed=False))):
+            with self.assertRaises(StudyError):
+                self.run_op(action, body, 821)
+        self.run_op("confirm", REMOVED, 822)
+        self.run_op("resume", CLEAR, 823)
+        report = self.run_op("verify", REVIEW, 824)
+        self.assertEqual(report["cases"]["U"]["eligible"], 3)
+        self.assertEqual(report["decision"]["stage"], "incomplete")
+        self.statefile.write_bytes(previous)
+        with self.assertRaises(StudyError):
+            self.run_op("status", {}, 825)
+        self.assertTrue(self.run_op("retire", {}, 830)["pending"])
+        self.assertFalse(self.statefile.exists() or self.witness.exists())
+        self.assertNotIn("seal", json.loads(self.guard.read_text()))
+        self.assertFalse(self.run_op("confirm", REMOVED, 840)["pending"])
+        self.statefile.write_bytes(previous)
+        self.statefile.chmod(0o600)
+        with self.assertRaises(StudyError):
+            self.run_op("verify", REVIEW, 850)
+        self.run_op("retire", {}, 860)
+        self.assertEqual(list(self.home.iterdir()), [])
+
+    def test_withdraw_with_broken_input_and_interrupted_cleanup(self):
+        self.ready()
+        self.statefile.write_bytes(b"{")
+        self.witness.write_bytes(b"broken")
+        self.witness.chmod(0o600)
+        self.run_op("withdraw", {"slot": "T2B"}, 500)
+        self.assertEqual(list(self.home.iterdir()), [])
+        self.assertEqual(list(self.vault.iterdir()), [self.guard])
+        self.assertEqual(json.loads(self.guard.read_text())["phase"], "retired")
+
+        self.directories("challenge")
+        self.ready()
+        with patch("ops.v5.storage.remove", side_effect=OSError("simulated power loss")):
+            with self.assertRaises(StudyError):
+                self.run_op("withdraw", {"slot": "T1C"}, 500)
+        self.assertEqual(json.loads(self.guard.read_text())["phase"], "deleting")
+        with self.assertRaises(StudyError):
+            self.run_op("close", self.final, 800)
+        self.assertFalse(self.statefile.exists() or self.intake.exists() or self.witness.exists())
+        self.assertTrue(self.run_op("status", {}, 830)["pending"])
+
+    def test_enrolled_withdrawal_ends_wave(self):
+        self.ready()
+        self.run_op("withdraw", {"slot": "T1A"}, 100)
+        current = self.statefile.read_text()
+        self.assertNotIn("T1A", json.loads(current)["inventory"])
+        for n in range(3):
+            self.assertNotIn(self.state["issues"][f"T1A-{n}"]["digest"], current)
+        self.run_op("confirm", REMOVED, 805)
+        for action, body in (("close", self.final), ("resume", CLEAR), ("verify", REVIEW)):
+            with self.assertRaises(StudyError):
+                self.run_op(action, body, 810)
+
+    def test_timeouts_and_early_erasure(self):
+        self.registration["expires"] = EPOCH+200
+        self.run_op("register", self.registration)
+        with self.assertRaises(StudyError):
+            self.run_op("issue", self.start, 1)
+        with self.assertRaises(StudyError):
+            self.run_op("issue", self.start, 200)
+        self.assertFalse(self.statefile.exists())
+        for study, days in (("challenge", 2), ("pilot", 45)):
+            self.directories(study)
+            self.ready()
+            self.run_op("close", self.final, 800)
+            with self.assertRaises(StudyError):
+                self.run_op("verify", REVIEW, days*DAY)
+            self.assertFalse(self.statefile.exists())
+            self.assertTrue(self.run_op("status", {}, days*DAY+2)["pending"])
+        self.directories("pilot")
+        self.ready()
+        self.run_op("close", self.final, 800)
+        with self.assertRaises(StudyError):
+            self.run_op("verify", REVIEW, 42*DAY)
+
+    def test_stale_locks_privacy_and_partial_publication(self):
+        self.home.chmod(0o750)
+        with self.assertRaises(StudyError):
+            self.run_op("register", self.registration)
+        self.home.chmod(0o700)
+        with patch.dict(os.environ, FIELDBOOK_V5_WITNESS=str(self.home)):
+            with self.assertRaises(StudyError):
+                self.run_op("register", self.registration, witnessed=False)
+        fd = os.open(self.home, os.O_DIRECTORY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            with self.assertRaises(StudyError):
+                self.run_op("register", self.registration)
+        finally:
+            os.close(fd)
+        self.witness.chmod(0o644)
+        with self.assertRaises(StudyError):
+            self.run_op("register", self.registration, witnessed=False)
+        self.run_op("register", self.registration)
+        old_state = self.statefile.read_bytes()
+        self.run_op("issue", self.start, 1)
+        self.statefile.write_bytes(old_state)
+        with self.assertRaises(StudyError):
+            self.run_op("status", {}, 2)
+        self.directories("challenge")
+        self.run_op("register", self.registration)
+        (self.home/"wave.next").touch(mode=0o600)
+        with self.assertRaises(StudyError):
+            self.run_op("issue", self.start, 1)
+        self.run_op("retire", {}, 2)
+        self.assertEqual(list(self.home.iterdir()), [])
+
+    def test_pause_and_futility_block_releases(self):
+        self.enroll()
+        self.run_op("pause", {"reason": "delivery"}, 10)
+        with self.assertRaises(StudyError):
+            self.run_op("preflight", self.first, 100)
+        with self.assertRaises(StudyError):
+            self.run_op("resume", dict(CLEAR, clock=1), 40)
+        self.run_op("resume", CLEAR, 50)
+        build(self.intake, self.state, self.final, starts=True,
+              alter=lambda db: db.execute("UPDATE evidence SET observation=(SELECT observation FROM evidence LIMIT 1)"))
+        result = self.run_op("preflight", self.first, 100)
+        self.assertFalse(result["enrollment"]["can_continue"])
+        self.assertEqual(result["enrollment"]["all"]["equal_pairs"], 28)
+        for action, body in (("issue", self.queries), ("preflight", self.first), ("resume", CLEAR)):
+            with self.assertRaises(StudyError):
+                self.run_op(action, body, 102)
+    def test_withdrawal_has_priority_over_clock_and_damaged_guard(self):
+        self.ready()
+        with patch("ops.v5.wave.time.time", side_effect=OSError("clock unavailable")):
+            self.assertTrue(operate("withdraw", {"slot": "T3A"})["pending"])
+        self.assertFalse(self.statefile.exists())
+        self.directories("challenge")
+        self.ready()
+        self.guard.chmod(0o644)
+        self.assertTrue(self.run_op("retire", {})["pending"])
+        self.assertFalse(self.statefile.exists())
+        self.assertEqual(self.guard.stat().st_mode & 0o777, 0o600)
+
+    def test_no_new_releases_after_the_window(self):
+        self.enroll()
+        self.run_op("preflight", self.first, 100)
+        late = deepcopy(self.queries)
+        for ticket in late["issues"].values():
+            ticket.update(valid_from=EPOCH+1900, valid_until=EPOCH+2600)
+        with self.assertRaises(StudyError):
+            self.run_op("issue", late, 1901)
+
+    def test_recovery_even_when_the_next_request_is_registration(self):
+        self.ready()
+        with patch("ops.v5.storage.remove", side_effect=OSError("interrupted delete")):
+            with self.assertRaises(StudyError):
+                self.run_op("retire", {})
+        with self.assertRaises(StudyError):
+            self.run_op("register", self.registration, 400)
+        self.assertEqual(list(self.home.iterdir()), [])
+        self.assertEqual(json.loads(self.guard.read_text())["phase"], "retired")
+
+    def test_no_scope_read_without_independent_check(self):
+        self.enroll()
+        with patch("ops.v5.wave.snapshot") as reader, self.assertRaises(StudyError):
+            self.run_op("preflight", dict(self.first, scoped=False), 100)
+        reader.assert_not_called()
+        self.run_op("pause", {"reason": "custody_broken"}, 104)
+        with self.assertRaises(StudyError):
+            self.run_op("resume", CLEAR, 110)
