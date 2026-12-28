@@ -1,0 +1,66 @@
+"""Compare eight fixed policies offline on fabricated observations only."""
+
+import argparse
+import json
+
+from .comparison import evaluate, fit_policies, seal
+from .v3_example import example_inputs
+
+
+def example() -> dict:
+    """Illustrative floors are fixed before evaluation and have no field calibration."""
+    pairs, references, tuning, challenges = example_inputs()
+    policies = fit_policies(pairs, references, minimum=10., gap=1., include_core=True)
+
+    def panel(data):
+        wave, split, pool, queries, trials = data
+        frozen = seal(policies, pool, queries)
+        return evaluate(frozen, wave, trials, split=split)
+
+    return dict(synthetic=True, verdict="unqualified", fit_size=len(references),
+                evaluation=panel(tuning),
+                stress={name: panel(data) for name, data in challenges.items()})
+
+
+def _summary(report):
+    main, stress = report["evaluation"], report["stress"]
+    floors = main["weighted"]
+    cases = main["cases"]
+    returns = sum(cell["valid"] for case, cell in cases.items() if case != "U")
+    print("Synthetic, unqualified comparison. These examples cannot establish field accuracy.")
+    print(f'Fit pool {report["fit_size"]}   Tuning pool {main["pool_size"]}   '
+          f'Illustrative score floor {floors["minimum"]:g}   Gap floor {floors["gap"]:g}')
+    print(f'Tuning includes {returns} eligible returns and {cases["U"]["valid"]} new queries.')
+    print("Tuning gains and losses compare correct returns with exact_no_canvas.")
+    print(f'{"Policy":23} {"Correct":>7} {"Wrong":>5} {"Unknown returns":>15} '
+          f'{"False links":>11} {"Gains":>5} {"Losses":>6}')
+    for name, result in main["variants"].items():
+        counts = result["observed"]
+        changes = main["paired"].get(f"{name}_vs_exact_no_canvas", {})
+        print(f'{name:23} {counts["correct"]:7} {counts["wrong"]:5} {counts["return_unknown"]:15} '
+              f'{counts["false_links"]:11} {changes.get("gained", 0):5} {changes.get("lost", 0):6}')
+    print("\nSeparate challenges. First three columns count ties on two returns per panel.")
+    print("Last two count false links on one new browser per panel.")
+    print(f'{"Policy":23} {"Display only":>12} {"Drawing only":>12} {"Identical":>9} '
+          f'{"New twin":>8} {"New display":>11}')
+    for name in main["variants"]:
+        ties = [stress[key]["variants"][name]["unknown_reasons"].get("tie", 0)
+                for key in ("display_only", "drawing_only", "identical")]
+        links = [stress[key]["variants"][name]["observed"]["false_links"]
+                 for key in ("never_enrolled", "new_display_only")]
+        print(f'{name:23} {ties[0]:12} {ties[1]:12} {ties[2]:9} {links[0]:8} {links[1]:11}')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--summary", action="store_true", help="Print short aggregate tables")
+    args = parser.parse_args()
+    report = example()
+    if args.summary:
+        _summary(report)
+    else:
+        print(json.dumps(report))
+
+
+if __name__ == "__main__":
+    main()

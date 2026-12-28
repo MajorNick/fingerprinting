@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from .metrics import Trial
 
 GROUP_NAMES = ("environment", "display", "hardware", "region", "canvas")
+CORE_GROUPS = ("environment", "hardware", "region")
 MISSING_STATUSES = frozenset({
     "absent", "skipped", "unsupported", "unstable", "blocked", "timeout", "error",
 })
@@ -230,11 +231,14 @@ class Policy:
     minimum: float = 0.
     gap: float = 0.
     version: int = 1
+    core: bool = field(default=False, kw_only=True)
 
     def __post_init__(self):
         _validate_id(self.wave)
         if type(self.canvas) is not bool or type(self.version) is not int or self.version != 1:
             raise ValueError("Invalid group set or schema version")
+        if type(self.core) is not bool or self.core and (self.canvas or self.weights is None):
+            raise ValueError("Reduced evidence requires a weighted policy without canvas")
         if any(type(x) not in (int, float) or not math.isfinite(x) or x < 0
                for x in (self.minimum, self.gap)):
             raise ValueError("Invalid thresholds")
@@ -246,7 +250,14 @@ class Policy:
 
     @property
     def groups(self):
+        if self.core:
+            return CORE_GROUPS
         return GROUP_NAMES if self.canvas else GROUP_NAMES[:4]
+
+    @property
+    def group_indices(self):
+        """Wire positions shared by scoring, diagnostics and collision counts."""
+        return tuple(GROUP_NAMES.index(name) for name in self.groups)
 
     @property
     def checksum(self):

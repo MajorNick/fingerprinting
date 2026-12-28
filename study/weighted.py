@@ -98,8 +98,9 @@ def _fit(pairs, references, *, states):
                    ratios, states=states)
 
 
-def _parts(query, reference, model, table):
-    for i, values in enumerate(table):
+def _parts(query, reference, model, table, indices):
+    for i in indices:
+        values = table[i]
         state = _state(query.groups[i].token, reference.groups[i].token,
                        model.frequencies[i], model.available[i], model.states)
         yield None if values is None or state is None else values[state]
@@ -110,19 +111,19 @@ def contributions(query: Observation, reference: Reference, policy: Policy):
     if (type(query) is not Observation or type(reference) is not Reference
             or type(policy) is not Policy or policy.weights is None):
         raise ValueError("Expected an observation, reference and weighted policy")
-    table = policy.weights.values[:len(policy.groups)]
-    terms = _parts(query, reference.observation, policy.weights, table)
-    return dict(zip(policy.groups, terms))
+    terms = _parts(query, reference.observation, policy.weights,
+                   policy.weights.values, policy.group_indices)
+    return dict(zip(policy.groups, terms, strict=True))
 
 
-def _bind(pool, *, model, count, minimum, gap):
+def _bind(pool, *, model, indices, minimum, gap):
     reference_ids(pool)
     if model.ratios is not None:
-        table = model.ratios[:count]
+        table = model.ratios
     else:
         # Explicit numeric weights are also supported for hand-built fixtures.
         table = tuple(tuple(Decimal(str(x)) for x in row) if row else None
-                      for row in model.values[:count])
+                      for row in model.values)
     quantum = Decimal("1e-12")
 
     def decide(query):
@@ -134,7 +135,8 @@ def _bind(pool, *, model, count, minimum, gap):
         scores = {}
         with localcontext(Context(prec=64)):
             for ref in pool:
-                terms = [x for x in _parts(query, ref.observation, model, table) if x is not None]
+                terms = [x for x in _parts(query, ref.observation, model, table, indices)
+                         if x is not None]
                 if len(terms) < 3:
                     continue
                 if model.ratios is None:
@@ -170,7 +172,7 @@ def rule(policy: Policy, *, checksum: str | None = None) -> Rule:
         raise ValueError("Policy mismatch")
     if policy.weights is None:
         return partial(ExactIndex, canvas=policy.canvas)
-    return partial(_bind, model=policy.weights, count=len(policy.groups),
+    return partial(_bind, model=policy.weights, indices=policy.group_indices,
                    minimum=policy.minimum, gap=policy.gap)
 
 

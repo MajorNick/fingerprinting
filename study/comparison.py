@@ -26,6 +26,11 @@ _PAIRS = (
     *((f"{method}_with_canvas", "exact_with_canvas") for method in _METHODS[1:]),
     *((f"two_state_{variant}", f"three_state_{variant}") for variant, _ in _VARIANTS),
 )
+_CORE_PAIRS = tuple(
+    (f"{method}_core", comparator)
+    for method in _METHODS[1:]
+    for comparator in (_BASELINE, f"{method}_no_canvas", f"{method}_with_canvas")
+)
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -38,11 +43,14 @@ class Policies:
     references: InitVar[tuple[Reference, ...]]
     minimum: float
     gap: float
+    include_core: bool = field(default=False, kw_only=True)
     variants: Mapping[str, Policy] = field(init=False)
 
     def __post_init__(self, pairs, references):
         if type(pairs) is not list or type(references) is not tuple:
             raise ValueError("Expected fitting pairs and a frozen reference pool")
+        if type(self.include_core) is not bool:
+            raise ValueError("Expected a boolean core setting")
         # Pairs and references are immutable records. Snapshot the mutable list
         # once and give each fitter its own list view of those same pairs.
         snapshot = tuple(pairs)
@@ -56,13 +64,16 @@ class Policies:
             for variant, canvas in _VARIANTS:
                 variants[f"{method}_{variant}"] = Policy(
                     three.wave, canvas, model, self.minimum if model else 0., self.gap if model else 0.)
+            if self.include_core and model is not None:
+                variants[f"{method}_core"] = Policy(
+                    three.wave, False, model, self.minimum, self.gap, core=True)
         object.__setattr__(self, "variants", MappingProxyType(variants))
 
 
 def fit_policies(pairs: list[FitPair], references: tuple[Reference, ...], *,
-                 minimum: float = 0., gap: float = 0.) -> Policies:
+                 minimum: float = 0., gap: float = 0., include_core: bool = False) -> Policies:
     """Freeze both fits on identical fitting pairs. No searching evaluation labels."""
-    return Policies(pairs, references, minimum, gap)
+    return Policies(pairs, references, minimum, gap, include_core=include_core)
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -96,8 +107,12 @@ class Sealed:
         for name, policy in policies.variants.items():
             scored = replay(list(evidence.values()), references, rule(policy))
             predictions[name] = MappingProxyType(dict(zip(evidence, scored, strict=True)))
-        enrollment = {name: MappingProxyType(_enrollment(references, canvas))
-                      for name, canvas in _VARIANTS}
+        # Enrollment collisions depend on the selected groups alone.
+        masks = {name: policies.variants[f"exact_{name}"].group_indices for name, _ in _VARIANTS}
+        if policies.include_core:
+            masks["core"] = policies.variants["two_state_core"].group_indices
+        enrollment = {name: MappingProxyType(_enrollment(references, indices))
+                      for name, indices in masks.items()}
         object.__setattr__(self, "wave", policies.three_state.wave)
         object.__setattr__(self, "fit_stamp", policies.three_state.fit_stamp)
         object.__setattr__(self, "minimum", policies.minimum)
@@ -114,8 +129,8 @@ def seal(policies: Policies, references: tuple[Reference, ...],
     return Sealed(policies, references, queries)
 
 
-def _enrollment(pool, canvas):
-    groups = [ref.observation.groups[:5 if canvas else 4] for ref in pool]
+def _enrollment(pool, indices):
+    groups = (tuple(ref.observation.groups[i] for i in indices) for ref in pool)
     counts = Counter(row for row in groups if all(group.token is not None for group in row))
     return dict(distinct_signatures=len(counts),
                 ambiguous_records=sum(n for n in counts.values() if n > 1),
@@ -142,7 +157,8 @@ def _paired(trials, predictions):
             ids[event].add(trial.id)
         events[name] = ids
     result = {}
-    for candidate, baseline in _PAIRS:
+    pairs = _PAIRS + _CORE_PAIRS if "two_state_core" in predictions else _PAIRS
+    for candidate, baseline in pairs:
         after, before = events[candidate], events[baseline]
         changes = dict(gained=len(after["correct"] - before["correct"]),
                        lost=len(before["correct"] - after["correct"]))
