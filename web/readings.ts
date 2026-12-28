@@ -2,6 +2,18 @@ export function missing(value: unknown): never {
   throw new DOMException("", value === undefined ? "NotSupportedError" : "NotFoundError");
 }
 
+export function readFailure(error: unknown) {
+  switch (error instanceof DOMException && error.name) {
+    case "NotAllowedError":
+    case "SecurityError": return "blocked";
+    case "NotSupportedError": return "unsupported";
+    case "InvalidStateError": return "unstable";
+    case "NotFoundError": return "absent";
+    case "TimeoutError": return "timeout";
+    default: return "error";
+  }
+}
+
 function text(value: string): string {
   if (typeof value !== "string" || !value.length) missing(value);
   return value;

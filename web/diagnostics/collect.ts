@@ -1,0 +1,13 @@
+import { withinDeadline } from "../deadline";
+import { fields } from "./fields.mjs";
+
+// Called only after the operator's one-use code has been redeemed.
+export async function collectComponents(salt: string, signal: AbortSignal) {
+  if (!/^[0-9a-f]{32}$/.test(salt)) throw Error("Missing pair key");
+  const { observation: values, phase } = await withinDeadline(
+    signal, () => import("./readings"),
+    (status): Record<string, string> => Object.fromEntries(fields.map(name => [name, status])),
+    (module, active, result) => module.readComponents(salt, active, result),
+  );
+  return { values, phase };
+}

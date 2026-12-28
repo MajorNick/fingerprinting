@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Compare two visits · Fieldbook</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/visit.css">
+  <link rel="stylesheet" href="/local.css">
+  <script type="module" src="/main.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand">
+      <svg viewBox="0 0 42 42" width="40" height="40" fill="none" aria-hidden="true">
+        <path d="M5 14 27 4l9 21-21 12Z" fill="#e7b35d" stroke="#163e35" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M8 9 31 5l4 26-23 5Z" fill="#fffef9" stroke="#163e35" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M14 5c7 .8 16 1.8 23 3l-4 28c-7-1.1-16-2.5-23-3.1Z" fill="#126553" stroke="#163e35" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M19 13c3.5.3 8.1 12 1.8M18.4 17.6l9.3 1.4" stroke="#fffef9" stroke-width="1.7" stroke-linecap="round"/>
+      </svg>
+      Fieldbook
+    </div>
+    <span class="mode">Local only</span>
+  </header>
+  <main>
+    <section class="intro">
+      <p class="eyebrow">Two-visit study</p>
+      <h1>What changes <em>between visits?</em></h1>
+      <p class="lead">Help us check which browser settings stay the same across two visits, including private windows.</p>
+      <div class="notes">
+        <details>
+          <summary>Which settings are compared?</summary>
+          <p>We check the platform, browser vendor, screen dimensions, color depth, touch capacity, processor count, language list and time zone separately. No drawing or cookies are used.</p>
+        </details>
+        <details>
+          <summary>Who sees the results?</summary>
+          <p>This computer receives temporary codes for each setting. They can link these two visits. The operator sees which settings agreed, differed or were unavailable. Settings and comparison codes stay on this computer.</p>
+          <p>The local service clears the codes when the pair finishes, when you withdraw or after 30 minutes. The comparison summary remains in the operator’s terminal.</p>
+        </details>
+      </div>
+    </section>
+    <section class="card" aria-label="Component check">
+      <div id="choice">
+        <h2>Your choice</h2>
+        <p>Compare browser, screen, hardware and regional settings on this computer. Your operator sees only changes and availability.</p>
+        <div class="actions">
+          <button id="agree" type="button" disabled>I agree and continue</button>
+          <button id="decline" type="button" class="secondary" disabled>Decline</button>
+        </div>
+        <p class="hint">The check starts after we verify your one-use code.</p>
+        <noscript>This check needs JavaScript. No measurements were made.</noscript>
+      </div>
+      <form hidden id="entry" method="post" autocomplete="off">
+        <h2>Enter your code</h2>
+        <p>Use a new code for each visit. Your operator has it in the local terminal.</p>
+        <label for="code">One-use code</label>
+        <input id="code" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
+               required pattern="[a-f0-9]{32}" maxlength="32" placeholder="Paste 32 characters" aria-describedby="format">
+        <p id="format" class="hint">Use digits and lowercase a–f.</p>
+        <div class="actions">
+          <button id="run" type="submit">Run check</button>
+          <button id="cancel" type="button" class="secondary">Cancel</button>
+        </div>
+        <p class="hint" role="status" id="status"></p>
+      </form>
+      <div id="result" hidden>
+        <h2 tabindex="-1"></h2>
+        <p id="message"></p>
+        <button id="withdraw" class="secondary" type="button" hidden>Withdraw pair</button>
+      </div>
+    </section>
+  </main>
+  <footer>To withdraw before the pair finishes, ask the operator to stop the local check.</footer>
+</body>
+</html>

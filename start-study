@@ -20,6 +20,14 @@ if [ ! -f node_modules/vite/bin/vite.js ] || [ ! -d node_modules/miniflare ]; th
     exit 1
 fi
 
+if [ "$#" = 1 ] && [ "$1" = "--diagnostics" ]; then
+    exec node ops/diagnostics.mjs
+fi
+if [ "$#" -ne 0 ]; then
+    echo 'Usage: ./start-study [--diagnostics]' >&2
+    exit 2
+fi
+
 export WRANGLER_SEND_METRICS=false WRANGLER_SEND_ERROR_REPORTS=false CLOUDFLARE_CF_FETCH_ENABLED=false
 node node_modules/vite/bin/vite.js build web --outDir ../dist --emptyOutDir --logLevel error
 exec python3 -m ops.dashboard
