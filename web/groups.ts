@@ -28,5 +28,6 @@ export async function collectDetailed(consent: Consent, signal: AbortSignal) {
   return withinDeadline(
     signal, () => import("./measure"), status => unavailable(status, choice.canvas),
     (module, active, observation) => module.measure(choice, { active, observation }),
+    observation => observation.groups.some(group => group.status === "timeout"),
   );
 }

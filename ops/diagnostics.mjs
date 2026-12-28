@@ -129,7 +129,8 @@ export async function startDiagnostics({ onCode, onReport }) {
   return { url, stop };
 }
 
-if (import.meta.main) {
+// Node 24.0 and 24.1 do not expose import.meta.main.
+if (import.meta.main ?? (process.argv[1] === fileURLToPath(import.meta.url))) {
   console.log("Fieldbook · Local component check\nOpen the link in a fresh browser context for each visit on this computer. " +
     "Pass each code privately, one at a time. Finish within 30 minutes. " +
     "If cancelled, press Ctrl+C to discard the pair. Restart with ./start-study --diagnostics.");

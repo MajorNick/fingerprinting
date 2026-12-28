@@ -12,6 +12,7 @@ export async function collectComponents(
     signal, () => import("./readings"),
     (status): Record<string, string> => Object.fromEntries(fields.map(name => [name, status])),
     (module, active, result) => module.readComponents(salt, () => active() && current(), result, grant.confirm),
+    result => Object.values(result).includes("timeout"),
   );
   if (!current()) throw Error("Expired pair");
   return { values, phase };

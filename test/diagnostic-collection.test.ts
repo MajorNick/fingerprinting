@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { DiagnosticPair } from "../ops/diagnostic-pair.mjs";
 import { collectComponents } from "../web/diagnostics/collect";
 
 const salt = "abcd".repeat(8);
@@ -46,6 +47,29 @@ it("checks pair expiry between synchronous getters even when the timeout cannot 
   const pending = collectComponents(salt, new AbortController().signal, { ...grant, expiresAt });
   await expect(pending).rejects.toThrow();
   expect(height).not.toHaveBeenCalled();
+});
+
+it("accepts all eight on-time tags even when the deadline passes as the promises unwind", async () => {
+  const pair = new DiagnosticPair();
+  const access = pair.begin({ code: pair.code, consent: "components-v2" })!;
+  let now = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => now);
+  let finish!: (tag: ArrayBuffer) => void;
+  const last = new Promise<ArrayBuffer>(resolve => { finish = resolve; });
+  let signs = 0;
+  vi.spyOn(crypto.subtle, "importKey").mockResolvedValue({} as CryptoKey);
+  vi.spyOn(crypto.subtle, "sign").mockImplementation(() =>
+    ++signs === 8 ? last : Promise.resolve(new ArrayBuffer(32)));
+  const pending = collectComponents(access.salt, new AbortController().signal, { ...grant, expiresAt: access.expiresAt });
+  await vi.dynamicImportSettled();
+  now = 2999.9;
+  finish(new ArrayBuffer(32));
+  queueMicrotask(() => { now = 3000; });
+
+  const result = await pending;
+  expect(Object.values(result.values)).toEqual(Array(8).fill("0".repeat(64)));
+  const accepted = pair.accept({ permit: access.permit, ...result });
+  expect({ phase: result.phase, accepted }).toEqual({ phase: "complete", accepted: { status: "waiting" } });
 });
 
 it("declares a stuck operation missing while preserving other finished readings", async () => {

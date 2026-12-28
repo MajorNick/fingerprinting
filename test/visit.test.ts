@@ -76,14 +76,15 @@ it("discards incomplete groups and reports unsupported drawing without retrying 
   expect(blocked).toHaveBeenCalledTimes(1);
 });
 
-it("keeps failures local to individual groups", async () => {
+it("keeps failures local to individual groups when a getter reports a timeout within budget", async () => {
   vi.stubGlobal("navigator", {
     get platform() { throw new DOMException("", "InvalidStateError"); },
     get maxTouchPoints() { throw new Error("sensitive"); },
     get languages() { throw new DOMException("", "TimeoutError"); },
   });
-  const { groups } = await collect(consent, signal);
-  expect(groups).toEqual([
+  const { observation, phase } = await collectDetailed(consent, signal);
+  expect(phase).toBe("complete");
+  expect(observation.groups).toEqual([
     { status: "unstable" }, { status: "available", token: expect.stringMatching(/^[a-f0-9]{64}$/) },
     { status: "error" }, { status: "timeout" }, { status: "skipped" },
   ]);
@@ -144,18 +145,38 @@ it("keeps the other groups at three seconds if the first digest stalls, even if 
   expect(observation).toEqual(expected);
 });
 
-it("preserves all four basic groups if the optional digest stalls", async () => {
+function delayDrawingDigest() {
   const digest = timedDigests();
   const drawing = stalledDigest();
   vi.stubGlobal("document", { createElement() {
     digest.mockImplementationOnce(drawing.run);
     return { getContext: drawingContext };
   } });
+  return { digest, drawing };
+}
+
+it("preserves all four basic groups if the optional digest stalls", async () => {
+  const { digest, drawing } = delayDrawingDigest();
   const pending = collect({ ...consent, canvas: true }, signal);
   await drawing.started;
   await vi.advanceTimersByTimeAsync(3000);
   expect(await pending).toEqual({ version: 1, groups: [available, available, available, available, timeout] });
   expect(digest).toHaveBeenCalledTimes(5);
+});
+
+it("reports completion when all five groups were stored just before the deadline", async () => {
+  const { drawing } = delayDrawingDigest();
+  let now = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => now);
+  const pending = collectDetailed({ ...consent, canvas: true }, signal);
+  await drawing.started;
+  now = 2999.9;
+  drawing.finish();
+  queueMicrotask(() => { now = 3000; });
+  expect(await pending).toEqual({
+    observation: { version: 1, groups: [available, available, available, available, available] },
+    phase: "complete",
+  });
 });
 
 it("settles the basic groups before a synchronous drawing can block the deadline timer", async () => {

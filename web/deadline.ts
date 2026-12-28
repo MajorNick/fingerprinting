@@ -7,6 +7,7 @@ export async function withinDeadline<M, T>(
   load: () => Promise<M>,
   unavailable: (status: "timeout" | "error") => T,
   measure: (module: M, active: () => boolean, observation: T) => Promise<unknown>,
+  hasTimeout: (observation: T) => boolean,
 ): Promise<{ observation: T; phase: Phase }> {
   signal.throwIfAborted();
   const end = performance.now() + 3000;
@@ -26,7 +27,9 @@ export async function withinDeadline<M, T>(
     if (!loaded) return { observation: unavailable("error"), phase: "module_error" };
     await Promise.race([measure(loaded, active, observation), limit]);
     signal.throwIfAborted();
-    return { observation, phase: active() ? "complete" : "reading_timeout" };
+    // Promise.all can settle after the deadline even if every guarded write was on time.
+    const timedOut = !active() && hasTimeout(observation);
+    return { observation, phase: timedOut ? "reading_timeout" : "complete" };
   } finally {
     stopped = true;
     clearTimeout(timer);
