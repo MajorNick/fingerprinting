@@ -155,8 +155,28 @@ class BoundaryTests(unittest.TestCase):
         other = fit_policies([replace(p, wave=wave) for p in self.pairs], self.fit_pool)
         for model in (other.two_state, self.policies.three_state,
                       replace(self.policies.two_state, fit_stamp="0" * 64)):
-            with self.subTest(), self.assertRaises(ValueError):
-                seal(replace(self.policies, two_state=model), self.pool, self.queries)
+            with self.subTest(), self.assertRaises((TypeError, ValueError)):
+                replace(self.policies, two_state=model)
+
+    def test_fits_cannot_mix_different_queries_from_the_same_roster(self):
+        a, b = self.pairs
+        shifted = fit_policies([replace(a, query=b.query), replace(b, query=a.query)], self.fit_pool)
+        other = seal(shifted, self.pool, self.queries)
+        for method in ("two_state", "three_state"):
+            name = method + "_no_canvas"
+            self.assertEqual(self.sealed.predictions[name]["secret-query"].ref_id, "secret-left")
+            self.assertEqual(other.predictions[name]["secret-query"].ref_id, "secret-right")
+            with self.subTest(method=method), self.assertRaises((TypeError, ValueError)):
+                replace(self.policies, **{method: getattr(shifted, method)})
+
+    def test_saved_results_identify_the_validated_panel_without_the_cli_wrapper(self):
+        pairs, refs, *panels = example_inputs()
+        policies = fit_policies(pairs, refs)
+        for panel, expected in zip(panels, ("tuning", "challenge", "challenge"), strict=True):
+            wave, split, pool, queries, trials = panel
+            report = evaluate(seal(policies, pool, queries), wave, trials, split=split)
+            with self.subTest(expected=expected):
+                self.assertEqual(report.get("split"), expected)
 
     def test_split_roster_and_every_assigned_anchor_are_required(self):
         for bad in (dict(split="fit"), dict(split="challenge"), dict(split="blind"),

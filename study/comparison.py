@@ -30,20 +30,26 @@ _PAIRS = (
 
 @dataclass(frozen=True, slots=True, repr=False)
 class Policies:
-    three_state: Weights
-    two_state: Weights
+    """Both fits derive from one snapshot. Individual models cannot be substituted."""
+
+    three_state: Weights = field(init=False)
+    two_state: Weights = field(init=False)
+    pairs: InitVar[list[FitPair]]
+    references: InitVar[tuple[Reference, ...]]
     minimum: float
     gap: float
     variants: Mapping[str, Policy] = field(init=False)
 
-    def __post_init__(self):
-        three, two = self.three_state, self.two_state
-        if (type(three) is not Weights or type(two) is not Weights
-                or (three.states, two.states) != (3, 2)
-                or three.ratios is None or two.ratios is None
-                or three.wave != two.wave or three.fit_stamp != two.fit_stamp
-                or three.frequencies != two.frequencies):
-            raise ValueError("Expected both fitted models from one fitting partition")
+    def __post_init__(self, pairs, references):
+        if type(pairs) is not list or type(references) is not tuple:
+            raise ValueError("Expected fitting pairs and a frozen reference pool")
+        # Pairs and references are immutable records. Snapshot the mutable list
+        # once and give each fitter its own list view of those same pairs.
+        snapshot = tuple(pairs)
+        three = fit(list(snapshot), references)
+        two = fit_binary(list(snapshot), references)
+        object.__setattr__(self, "three_state", three)
+        object.__setattr__(self, "two_state", two)
 
         variants = {}
         for method, model in zip(_METHODS, (None, three, two), strict=True):
@@ -56,7 +62,7 @@ class Policies:
 def fit_policies(pairs: list[FitPair], references: tuple[Reference, ...], *,
                  minimum: float = 0., gap: float = 0.) -> Policies:
     """Freeze both fits on identical fitting pairs. No searching evaluation labels."""
-    return Policies(fit(pairs, references), fit_binary(pairs, references), minimum, gap)
+    return Policies(pairs, references, minimum, gap)
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -207,7 +213,7 @@ def evaluate(sealed: Sealed, wave: StudyWave, trials: tuple[Trial, ...], *,
 
     n = totals[_BASELINE].observed.unseen
     return dict(
-        verdict="unqualified", pool_size=size, checkpoint=checkpoint,
+        verdict="unqualified", split=split, pool_size=size, checkpoint=checkpoint,
         weighted=dict(minimum=sealed.minimum, gap=sealed.gap),
         low_u=(upper_error(n, 0) or 1) >= .001,
         enrollment=dict(planned=scheduled.total(), unassigned=scheduled.total() - size,
