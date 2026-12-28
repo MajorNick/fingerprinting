@@ -17,4 +17,14 @@ export const labConfig = {
   },
 };
 
-if (import.meta.main) await build(labConfig);
+/** @type {import("vite").InlineConfig} */
+export const v4LabConfig = {
+  ...labConfig,
+  root: fileURLToPath(new URL("../web/lab/v4/", import.meta.url)),
+  build: { ...labConfig.build, outDir: fileURLToPath(new URL("../dist-lab/v4/", import.meta.url)) },
+};
+
+if (import.meta.main) {
+  await build(labConfig);
+  await build(v4LabConfig);
+}

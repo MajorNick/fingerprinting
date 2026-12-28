@@ -47,6 +47,12 @@ export default {
       const url = new URL(request.url);
       if(url.origin !== "https://" + __LAB_HOST__ || url.search) return empty(404);
       if(!env.DB || typeof env.STUDY_KEY !== "string" || !/^[a-f0-9]{64}$/.test(env.STUDY_KEY)) return empty(503);
+      if(url.pathname === "/v4" || url.pathname === "/v4/") {
+        if(request.method !== "GET" && request.method !== "HEAD") return empty(405);
+        return new Response(request.method === "HEAD" ? null : assets["/v4"], {
+          headers: {...labHeaders,"Content-Type":"text/html; charset=utf-8"},
+        });
+      }
       if(url.pathname === "/v1/check") return await check(request,env);
       const response = await intake.fetch(request,{
         DB:env.DB,STUDY_KEY:env.STUDY_KEY,ASSETS,

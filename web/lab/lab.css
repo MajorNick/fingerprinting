@@ -1,3 +1,7 @@
+.study-v4 #code { -webkit-text-security: disc; }
+.study-v4 #proof { margin-top: 12px; }
+.study-v4 #proof summary { padding: 8px 0; }
+
 @media (max-width: 900px) {
   .masthead { padding-block: 13px; }
   main { padding-block: 14px; gap: 14px; }

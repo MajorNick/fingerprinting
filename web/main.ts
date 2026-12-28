@@ -2,7 +2,7 @@ import { CodeCheckError, deviceLab, visit } from "./visit";
 import type { Consent } from "./groups";
 
 const choice = document.querySelector<HTMLElement>("#choice")!;
-const canvas = document.querySelector<HTMLInputElement>("#canvas")!;
+const canvas = document.querySelector<HTMLInputElement>("#canvas");
 const parts = deviceLab ? document.querySelector<HTMLInputElement>("#parts")! : null;
 const agree = document.querySelector<HTMLButtonElement>("#agree")!;
 const decline = document.querySelector<HTMLButtonElement>("#decline")!;
@@ -14,6 +14,7 @@ const result = document.querySelector<HTMLElement>("#result")!;
 const heading = result.querySelector("h2")!;
 const message = document.querySelector<HTMLElement>("#message")!;
 const receipt = document.querySelector<HTMLOutputElement>("#receipt")!;
+const proof = document.querySelector<HTMLDetailsElement>("#proof");
 const noVisit = deviceLab
   ? "No measurements were taken. You can close this page."
   : "No study measurements were taken. You can close this page.";
@@ -24,12 +25,16 @@ function clearVisit() {
   pending?.abort();
   pending = undefined;
   consent = undefined;
-  canvas.checked = false;
+  if (canvas) canvas.checked = false;
   if (parts) parts.checked = false;
   code.value = "";
   status.textContent = "";
   receipt.value = "";
   receipt.hidden = true;
+  if (proof) {
+    proof.open = false;
+    proof.hidden = true;
+  }
 }
 
 function finish(title: string, explanation: string) {
@@ -45,14 +50,15 @@ function start() {
   clearVisit();
   entry.hidden = result.hidden = true;
   choice.hidden = false;
-  canvas.disabled = agree.disabled = decline.disabled = submit.disabled = code.disabled = false;
+  agree.disabled = decline.disabled = submit.disabled = code.disabled = false;
+  if (canvas) canvas.disabled = false;
   if (parts) parts.disabled = false;
   message.removeAttribute("role");
 }
 
 agree.addEventListener("click", () => {
   if (choice.hidden) return;
-  consent = { revision: "study-v1", accepted: true, canvas: canvas.checked };
+  consent = { revision: "study-v1", accepted: true, canvas: canvas?.checked ?? false };
   if (deviceLab && parts) {
     parts.disabled = true;
     if (parts.checked) consent = { ...consent, displayParts: true };
@@ -62,7 +68,7 @@ agree.addEventListener("click", () => {
     document.querySelector<HTMLElement>("#format")!.textContent = code.title;
   }
   choice.hidden = true;
-  canvas.disabled = true;
+  if (canvas) canvas.disabled = true;
   entry.hidden = false;
   code.focus();
 });
@@ -102,6 +108,7 @@ entry.addEventListener("submit", async event => {
       : "Show this receipt to your study operator. Keep it in case you want to withdraw.");
     receipt.hidden = false;
     receipt.value = response.receipt;
+    if (proof) proof.hidden = false;
   } catch (error) {
     if (controller.signal.aborted) return;
     message.setAttribute("role", "alert");

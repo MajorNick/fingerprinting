@@ -3,7 +3,7 @@
 import { fileURLToPath } from "node:url";
 import { build as bundle } from "esbuild";
 import { build as vite } from "vite";
-import { labConfig } from "./build-lab.mjs";
+import { labConfig, v4LabConfig } from "./build-lab.mjs";
 import { assetPath } from "../worker/policy.mjs";
 
 /** @param {string} host */
@@ -11,17 +11,22 @@ export async function bundleLab(host) {
   if (!/^(?:[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.){2}workers\.dev$/.test(host)) {
     throw new Error("Expected one concrete workers.dev host");
   }
-  const built = await vite({ ...labConfig, logLevel: "silent", build: {...labConfig.build, write:false} });
-  if (!("output" in built)) throw new Error("Expected a single lab build");
   /** @type {Record<string,string>} */
   const files = {};
-  for (const item of built.output) {
-    const path = item.fileName === "index.html" ? "/" : "/" + item.fileName;
-    if (path !== "/" && !assetPath.test(path)) throw new Error("Unexpected output");
-    const value = item.type === "chunk" ? item.code : item.source;
-    files[path] = typeof value === "string" ? value : new TextDecoder().decode(value);
+  for (const [entry, config] of Object.entries({"/":labConfig, "/v4":v4LabConfig})) {
+    const built = await vite({ ...config, logLevel: "silent", build: {...config.build, write:false} });
+    if (!("output" in built)) throw new Error("Expected one lab build per entry");
+    for (const item of built.output) {
+      const path = item.fileName === "index.html" ? entry : "/" + item.fileName;
+      if (path !== entry && !assetPath.test(path)) throw new Error("Unexpected output");
+      const value = item.type === "chunk" ? item.code : item.source;
+      const contents = typeof value === "string" ? value : new TextDecoder().decode(value);
+      if (Object.hasOwn(files,path) && files[path] !== contents) throw new Error("Asset collision");
+      files[path] = contents;
+    }
   }
-  if (!files["/"]?.includes("Fieldbook device lab") || !Object.keys(files).some(k=>k.startsWith("/assets/measure-"))) {
+  if (!files["/"]?.includes("Fieldbook device lab") || !files["/v4"]?.includes("Safari study")
+      || !Object.keys(files).some(k=>k.startsWith("/assets/measure-"))) {
     throw new Error("Incomplete participant site");
   }
   const result = await bundle({

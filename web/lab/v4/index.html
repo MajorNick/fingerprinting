@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Fieldbook V4 · Safari study</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="../../visit.css">
+    <link rel="stylesheet" href="../lab.css">
+    <script type="module" src="../../main.ts"></script>
+  </head>
+  <body class="study-v4">
+    <header class="masthead">
+      <div class="brand">
+        <svg viewBox="0 0 42 42" width="40" height="40" fill="none" aria-hidden="true">
+          <path d="M5 14 27 4l9 21-21 12Z" fill="#e7b35d" stroke="#163e35" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M8 9 31 5l4 26-23 5Z" fill="#fffef9" stroke="#163e35" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M14 5c7 .8 16 1.8 23 3l-4 28c-7-1.1-16-2.5-23-3.1Z" fill="#126553" stroke="#163e35" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M19 13c3.5.3 8.1 1 12 1.8M18.4 17.6l9.3 1.4" stroke="#fffef9" stroke-width="1.7" stroke-linecap="round"/>
+        </svg>
+        Fieldbook
+      </div>
+      <span class="mode">Safari study · V4</span>
+    </header>
+    <main>
+      <section class="intro" aria-labelledby="title">
+        <p class="eyebrow">Supervised test devices only</p>
+        <h1 id="title">One <em>Safari</em> visit</h1>
+        <p class="lead">We study whether regular and private visits look alike and how often different iPhones are confused.</p>
+        <div class="notes">
+          <details>
+            <summary>What will be compared?</summary>
+            <p>After approval, Safari reports platform and vendor, screen size and color depth, touch capacity and processor count, languages and time zone. Only comparison tags and availability leave the browser for these readings. V4 skips drawing and the optional display split.</p>
+            <p>A temporary session cookie helps check whether this is a fresh visit. Its value is the same for every device. We send the check result, your choices and your one-use code.</p>
+          </details>
+          <details>
+            <summary>Privacy and deletion</summary>
+            <p>Cloudflare sees page requests, even if you decline. On submission the lab creates keyed tags for the observed IP address and network operator when available. They help verify the connection and are excluded from matching.</p>
+            <p>The operator removes active test records within 48 hours. Cloudflare D1 Free may keep recovery history for up to seven days. To withdraw, give the operator your receipt.</p>
+          </details>
+        </div>
+      </section>
+      <section class="card" aria-label="Lab visit">
+        <div id="choice">
+          <h2 tabindex="-1">Your choice for this visit</h2>
+          <p>With your permission, we check a session cookie and compare browser, screen, hardware and region tags offline. These tags can link visits, including private ones.</p>
+          <div class="actions">
+            <button id="agree" type="button" disabled>I agree and continue</button>
+            <button id="decline" type="button" class="secondary" disabled>Decline</button>
+          </div>
+          <p class="hint">Checks start only after a valid one-use code.</p>
+          <noscript>JavaScript is unavailable. No checks can run.</noscript>
+        </div>
+        <form hidden id="entry" autocomplete="off" method="post">
+          <h2 tabindex="-1">Enter your code</h2>
+          <p>Use a different code from the test operator for every visit. A valid code starts the checks you agreed to.</p>
+          <label for="code">One-use code</label>
+          <input id="code" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
+                 required pattern="[a-f0-9]{32}" aria-describedby="format" placeholder="Paste your code"
+                 title="Use 32 characters with digits and lowercase a–f.">
+          <p id="format" class="hint">Use 32 characters with digits and lowercase a–f.</p>
+          <div class="actions">
+            <button id="submit" type="submit">Submit visit</button>
+            <button id="cancel" type="button" class="secondary">Cancel</button>
+          </div>
+          <p class="hint" role="status" id="status"></p>
+        </form>
+
+        <div id="result" hidden>
+          <h2 tabindex="-1"></h2>
+          <p id="message"></p>
+          <details id="proof" hidden><summary>Show visit receipt</summary>
+            <output id="receipt" aria-label="Visit receipt" hidden></output>
+          </details>
+          <div class="actions">
+            <button id="restart" type="button">Start another visit</button>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M5 17a9 9 0 1 1 4 3L3 21Z"/>
+        <path d="M8 10h8m-8 4h5"/>
+      </svg>
+      <p>Cloudflare sees page requests. To delete a visit, ask the test operator.</p>
+    </footer>
+  </body>
+</html>

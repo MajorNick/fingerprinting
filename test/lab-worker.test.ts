@@ -49,6 +49,26 @@ beforeAll(async () => {
 }, 15000);
 afterEach(async()=>{ await db?.prepare("DELETE FROM tickets").run(); });
 afterAll(async()=>{ await mf?.dispose(); });
+test("V4 serves just the consented single-visit page and approved assets", async()=>{
+  for (const path of ["/v4","/v4/"]) {
+    const response = await mf.dispatchFetch(origin + path);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toContain("text/html");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(response.headers.get("Set-Cookie")).toBeNull();
+    expect(response.headers.get("Content-Security-Policy")).toContain("connect-src 'self'");
+    const html=await response.text();
+    expect(html).toContain("Safari study");
+    expect(html).toContain("V4");
+    expect(html).not.toMatch(/id="(?:parts|canvas)"|T1A-0|[a-f0-9]{32}|operator code|measure-[a-zA-Z0-9_-]+\.js/);
+    const paths=[...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map(m=>m[1]);
+    expect(paths).toHaveLength(2);
+    for (const asset of paths) expect((await mf.dispatchFetch(origin+asset)).status).toBe(200);
+  }
+  for(const path of ["/v4?code=example","/v4/admin","/v4/audit","/v4/records","/v4/report"])
+    expect((await mf.dispatchFetch(origin+path)).status).toBe(404);
+  expect((await mf.dispatchFetch(origin+"/v4",{method:"POST"})).status).toBe(405);
+});
 test("private lab is pinned to the canonical HTTPS host, with only the lab participant assets",async()=>{
   const response=await mf.dispatchFetch(origin+"/");
   expect(response.status).toBe(200);

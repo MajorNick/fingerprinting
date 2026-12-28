@@ -1,18 +1,19 @@
 import { expect, test, type BrowserContext, type Request } from "@playwright/test";
 import { createHash, createHmac } from "node:crypto";
 import { build } from "vite";
-import { labConfig } from "../ops/build-lab.mjs";
+import { labConfig, v4LabConfig } from "../ops/build-lab.mjs";
 import { headers } from "../worker/policy.mjs";
 import { observeReads } from "./observe-reads";
 
 test.use({ offline: true, serviceWorkers: "block", viewport: { width: 320, height: 568 } });
 
-async function labAssets() {
+async function labAssets(v4 = false) {
   // Build in memory so this test also works in a clean checkout without a hosted lab or dist-lab.
-  const compiled = await build({ ...labConfig, logLevel: "silent", build: { ...labConfig.build, write: false } });
+  const config = v4 ? v4LabConfig : labConfig;
+  const compiled = await build({ ...config, logLevel: "silent", build: { ...config.build, write: false } });
   if (!("output" in compiled)) throw new Error("Expected a single lab build.");
   return new Map(compiled.output.map(file => [
-    file.fileName === "index.html" ? "/" : "/" + file.fileName,
+    file.fileName === "index.html" ? (v4 ? "/v4" : "/") : "/" + file.fileName,
     file.type === "chunk" ? file.code : Buffer.from(file.source),
   ]));
 }
@@ -25,8 +26,8 @@ const operatorCode = "0123456789abcdef".repeat(2) + "d".repeat(32);
 const v3Codes = [operatorCode, "b".repeat(32) + "d".repeat(32), "b".repeat(32) + "e".repeat(32)];
 const v3Tickets = v3Codes.map(code => createHash("sha256").update("fieldbook:lab-v3:" + code).digest("hex").slice(0, 32));
 
-async function mockLab(context: BrowserContext, gates: { check?: Promise<void>; module?: Promise<void>; receipt?: Promise<void> }) {
-  const assets = await labAssets();
+async function mockLab(context: BrowserContext, gates: { check?: Promise<void>; module?: Promise<void>; receipt?: Promise<void> }, v4 = false) {
+  const assets = await labAssets(v4);
   const calls: string[] = [];
   const checks: Request[] = [];
   const visits: Request[] = [];
@@ -44,7 +45,7 @@ async function mockLab(context: BrowserContext, gates: { check?: Promise<void>; 
           measurements.push(path);
           await gates.module;
         }
-        const contentType = path === "/" ? "text/html" : path.endsWith(".css") ? "text/css" : "text/javascript";
+        const contentType = path === "/" || path === "/v4" ? "text/html" : path.endsWith(".css") ? "text/css" : "text/javascript";
         return route.fulfill({ headers, contentType, body });
       }
       if (request.method() === "POST" && path === "/v1/check") {
@@ -67,6 +68,61 @@ async function mockLab(context: BrowserContext, gates: { check?: Promise<void>; 
 
   return { checks, visits, measurements, unexpected, calls };
 }
+
+test("V4 accepts only single visits and leaves receipt details closed", async ({page,context}) => {
+  const {calls,visits,unexpected} = await mockLab(context,{},true);
+  await observeReads(page);
+  await page.goto(origin+"/v4");
+  await expect(page.locator("#parts,#canvas")).toHaveCount(0);
+  for (const width of [320,375,393,440,900,1180]) {
+    await page.setViewportSize({width,height:670});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expect(page.locator("#decline")).toBeInViewport({ratio:1});
+  }
+  await page.locator("#decline").click();
+  expect(calls).toEqual([]);
+  await expect(page.locator("#proof")).toBeHidden();
+  await page.setViewportSize({ width: 393, height: 659 });
+  await page.locator("#restart").click();
+  await page.locator("#agree").click();
+  await expect(page.locator("#code")).toHaveCSS("-webkit-text-security", "disc");
+  await page.locator("#code").fill(operatorCode);
+  await page.locator("#submit").click();
+  await expect(page.locator("#code:invalid")).toBeVisible();
+  await page.locator("#cancel").click();
+  await expect(page.locator("#result h2")).toHaveText("Visit cancelled");
+  await expect(page.locator("#code")).toHaveValue("");
+  expect(calls).toEqual([]);
+  expect(await context.cookies()).toEqual([]);
+  expect(await page.evaluate(() => Reflect.get(window, "reads"))).toEqual([]);
+  await page.locator("#restart").click();
+  await page.locator("#agree").click();
+  await page.locator("#code").fill("a".repeat(32));
+  await page.locator("#submit").click();
+  await expect(page.locator("#result h2")).toContainText("Code invalid");
+  expect(calls).toEqual(["check"]);
+  expect(await context.cookies()).toEqual([]);
+  expect(await page.evaluate(()=>Reflect.get(window,"reads"))).toEqual([]);
+  await page.locator("#restart").click();
+  await page.locator("#agree").click();
+  await page.locator("#code").fill(valid);
+  await page.locator("#submit").click();
+  await expect(page.locator("#result h2")).toHaveText("Visit received");
+  expect(calls).toEqual(["check","check","module","submit"]);
+  expect(visits).toHaveLength(1);
+  const posted = visits[0].postDataJSON();
+  expect(posted.consent).toEqual({accepted:true,revision:"study-v1",canvas:false});
+  expect(posted.observation.groups[4]).toEqual({status:"skipped"});
+  expect(posted.observation).not.toHaveProperty("displayParts");
+  expect(await page.evaluate(()=>Reflect.get(window,"reads"))).not.toContain("drawing");
+  await expect(page.locator("#receipt")).toBeHidden();
+  await page.locator("#proof summary").click();
+  await expect(page.locator("#receipt")).toHaveText(receipt);
+  await page.locator("#restart").click();
+  await expect(page.locator("#receipt")).toHaveText("");
+  await expect(page.locator("#proof")).not.toHaveAttribute("open");
+  expect(unexpected).toEqual([]);
+});
 
 test.describe("phone consent", () => {
   // Reserve room for the browser bars on a 393 × 852 portrait screen.
