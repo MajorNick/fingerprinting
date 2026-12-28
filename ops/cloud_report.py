@@ -105,6 +105,24 @@ def progress(bookings):
                  [*rows, row("Total", bookings)])
 
 
+def replaced_releases(bookings):
+    planned = Counter(c.plan["os"] for c in bookings)
+    confirmed = [c for c in bookings if c.closed and c.visits]
+    logged = Counter(c.plan["os"] for c in confirmed)
+    actual = {c.session["os"] for c in confirmed}
+    notes = []
+    for target, slots in planned.items():
+        if logged[target] != slots:
+            continue
+        # A more specific catalog label in any slot can cover the planned release.
+        if any(os == target or os.startswith((target + ".", target + " ")) for os in actual):
+            continue
+        notes.append(f'<p class="note"><strong>{escape(target)}</strong> had no confirmed visits. '
+                     f'{logged[target]} / {slots} planned {"slot" if slots == 1 else "slots"} '
+                     'used a different OS version.</p>')
+    return "".join(notes)
+
+
 def in_window(visit):
     return timing(visit) == "in_window"
 
@@ -260,6 +278,29 @@ def address_order_summary(bookings):
     unknown = sum(any(c.visits[s]["address"] == "unverified" for s in ORDERS) for c in paired)
     return (coverage + f" Of these, <strong>{matched} / {total}</strong> followed the planned address order "
             f"and <strong>{unknown} / {total}</strong> had at least one unverified address comparison.")
+
+
+def address_differences(bookings):
+    returns, contributors = Counter(), Counter()
+    for case in bookings:
+        changed = sum(v["address"] == "diff" for step, v in case.visits.items() if step in ORDERS)
+        if changed:
+            system = case.session["os"].partition(" ")[0] if case.closed else None
+            returns[system] += changed
+            contributors[system] += 1
+    if not returns:
+        return ""
+
+    def quantities(n, cases):
+        return f"{n} {'return' if n == 1 else 'returns'} from {cases} {'booking' if cases == 1 else 'bookings'}"
+
+    total = quantities(returns.total(), contributors.total())
+    if len(returns) == 1 and None not in returns:
+        detail = f"Every contributing booking ran {escape(next(iter(returns)))}."
+    else:
+        detail = " ".join(f"{escape(os or 'OS unconfirmed')} · {quantities(n, contributors[os])}."
+                          for os, n in returns.most_common())
+    return f'<p class="note"><strong>{total}</strong> had a different address from the start. {detail}</p>'
 
 
 def address_agreement(bookings):
@@ -602,6 +643,7 @@ def report(bookings):
     {progress(bookings)}
     <p class="note"><strong>{configs}</strong>. When a substitute fills a slot, its results apply only to
        the configuration used. See <code>setups.csv</code> for setup attempts abandoned before measurement.</p>
+    {replaced_releases(bookings)}
   </section>
   <section id="checks">
     <h2>Starts and private returns</h2>
@@ -629,6 +671,7 @@ def report(bookings):
        The observed address and operator are compared with the start. A spontaneous change cannot confirm a controlled switch.</p>
     <div class="split network">{network_checks(bookings)}</div>
     <p class="note">{address_order_summary(bookings)}</p>
+    {address_differences(bookings)}
     <div class="return-counts address-agreement">{address_agreement(bookings)}</div>
     <p class="note">The equal columns count returns that agree with their own booking’s start.
        Missing readings cannot earn agreement. Both returns may contribute to one row, where the booking

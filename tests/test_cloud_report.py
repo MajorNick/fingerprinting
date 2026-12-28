@@ -198,6 +198,37 @@ class CloudReportTests(unittest.TestCase):
         self.assertTrue(any("iPhone 16 · iOS 18 · Safari" in p for p in page.paragraphs))
         self.assertEqual(page.external, [])
 
+    def test_releases_replaced_in_every_slot_are_reported_without_counting_visits_as_slots(self):
+        page = self.render([
+            visit("B02", mode="normal"), visit("B02", "r1", 320), visit("B02", "r2", 660),
+            visit("B06"), visit("B11"), visit("B21"),
+        ], [
+            self.session("B02", os="iOS 18", note="Release unavailable"),
+            self.session("B06", os="iOS 16", note="Release unavailable then interrupted"),
+            self.session("B11", os="iOS 18", note="Release unavailable"),
+            self.session("B21", os="Android 14", note="Release unavailable"),
+        ])
+        missing = [p for p in page.paragraphs if "no confirmed visits" in p]
+        self.assertEqual(len(missing), 2)
+        self.assertRegex(missing[0], r"iOS 17\b.*3 / 3")
+        self.assertRegex(missing[1], r"Android 13\b.*1 / 1")
+
+    def test_release_gaps_exclude_unfinished_slots_and_releases_visited_under_another_target(self):
+        page = self.render([
+            visit("B02", mode="normal"), visit("B06"), visit("B11"),
+            visit("B21"), visit("B22"), visit("B48"),
+        ], [
+            self.session("B06", os="iOS 18", note="Substituted then interrupted"),
+            self.session("B11", os="iOS 18", note="Substituted"),
+            self.session("B07", os="iOS 18", note="Cancelled before measurement"),
+            self.session("B21", os="Android 14", note="Substituted"),
+            self.session("B22", os="Android 13.1", note="Substituted"),
+            self.session("B48", os="macOS Tahoe", note="Substituted"),
+        ])
+        missing = [p for p in page.paragraphs if "no confirmed visits" in p]
+        self.assertEqual(len(missing), 1)
+        self.assertRegex(missing[0], r"macOS Monterey\b.*1 / 1")
+
     def test_returns_use_the_start_clock_and_include_both_endpoints(self):
         page = self.render([
             visit("B01", mode="normal"), visit("B01", "r1", 300), visit("B01", "r2", 1800),
@@ -252,6 +283,35 @@ class CloudReportTests(unittest.TestCase):
         summary = [p for p in page.paragraphs if "address order" in p.lower()]
         self.assertEqual(len(summary), 1)
         self.assertEqual(re.findall(r"\d+ / \d+", summary[0]), ["0 / 40"])
+
+    def test_address_differences_combine_windows_browsers_and_count_bookings_once(self):
+        page = self.render([
+            visit("B25", mode="normal"), visit("B25", "r1", 310, address="diff"),
+            visit("B25", "r2", 600, address="diff"),
+            visit("B56"), visit("B56", "r1", 330, address="diff"), visit("B56", "r2", 640),
+            visit("B50", mode="normal"), visit("B50", "r1", 410), visit("B50", "r2", 650),
+        ], [self.session("B25"), self.session("B56"), self.session("B50")])
+        summary = [p for p in page.paragraphs if "different address from the start" in p]
+        self.assertEqual(len(summary), 1)
+        self.assertIn("3 returns from 2 bookings", summary[0])
+        self.assertIn("Windows", summary[0])
+        self.assertNotIn("macOS", summary[0])
+
+    def test_address_differences_separate_firefox_operating_systems_and_unknown_visits(self):
+        page = self.render([
+            visit("B50", mode="normal"), visit("B50", "r1", 310, address="diff"),
+            visit("B50", "r2", 620, address="diff"),
+            visit("B49", mode="normal"), visit("B49", "r1", 350, address="diff"),
+            visit("B13", mode="normal"), visit("B13", "r1", 340, address="diff"),
+            visit("B05"), visit("B05", "r1", 365, address="unverified", operator="unverified"),
+        ], [self.session("B50"), self.session("B49", note="Interrupted")])
+        summary = [p for p in page.paragraphs if "different address from the start" in p]
+        self.assertEqual(len(summary), 1)
+        self.assertIn("4 returns from 3 bookings", summary[0])
+        self.assertRegex(summary[0], r"macOS[^.]*2 returns from 1 booking\b")
+        self.assertRegex(summary[0], r"Windows[^.]*1 return from 1 booking\b")
+        self.assertRegex(summary[0], r"OS unconfirmed[^.]*1 return from 1 booking\b")
+        self.assertNotRegex(summary[0], r"Android|iOS")
 
     def test_observed_address_counts_returns_and_distinct_bookings_within_each_row(self):
         page = self.render([
