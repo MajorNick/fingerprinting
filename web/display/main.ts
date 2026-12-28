@@ -6,6 +6,7 @@ const decline = document.querySelector<HTMLButtonElement>("#decline")!;
 const entry = document.querySelector<HTMLFormElement>("#entry")!;
 const code = document.querySelector<HTMLInputElement>("#code")!;
 const run = document.querySelector<HTMLButtonElement>("#run")!;
+const cancelButton = document.querySelector<HTMLButtonElement>("#cancel")!;
 const status = document.querySelector<HTMLElement>("#status")!;
 const result = document.querySelector<HTMLElement>("#result")!;
 const heading = result.querySelector("h2")!;
@@ -42,14 +43,15 @@ function start() {
   clear();
   choice.hidden = false;
   entry.hidden = result.hidden = true;
-  agree.disabled = decline.disabled = run.disabled = code.disabled = false;
+  agree.disabled = decline.disabled = run.disabled = cancelButton.disabled = code.disabled = false;
   result.removeAttribute("role");
 }
 
 function post(path: "/start" | "/active" | "/watch" | "/finish" | "/withdraw", body: object, signal: AbortSignal) {
   return fetch(path, {
     method: "POST", credentials: "omit", mode: "same-origin", redirect: "error",
-    referrerPolicy: "no-referrer", cache: "no-store", headers: { "Content-Type": "application/json" },
+    // WebKit sends a null Origin with no-referrer. Keep the origin but omit the path and query.
+    referrerPolicy: "origin", cache: "no-store", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body), signal,
   });
 }
@@ -128,12 +130,15 @@ entry.onsubmit = async event => {
 };
 
 async function stop(cancel: boolean) {
+  if (cancelButton.disabled) return;
   if (!permit) {
     show("Check cancelled", pending ? "Ask the operator to stop this pair." : "No settings were read.");
     return;
   }
   const ticket = permit;
   clear();
+  cancelButton.disabled = true;
+  (cancel ? status : message).textContent = "Withdrawing the pair…";
   const { signal } = pending = new AbortController();
   const response = await post("/withdraw", { permit: ticket }, signal).catch(() => null);
   if (signal.aborted) return;
@@ -142,7 +147,7 @@ async function stop(cancel: boolean) {
 }
 
 withdraw.onclick = () => stop(false);
-document.querySelector<HTMLButtonElement>("#cancel")!.onclick = () => stop(true);
+cancelButton.onclick = () => stop(true);
 window.addEventListener("pagehide", clear);
 window.addEventListener("pageshow", event => { if (event.persisted) start(); });
 start();

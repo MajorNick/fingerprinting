@@ -107,20 +107,24 @@ async function servePair({ onCode, onReport }, consent, tls) {
       }
       const result = pair.accept(data);
       if (!result) return respond(403);
-      if (result.status === "complete") {
-        respond(200, { status: result.status });
+      // Acknowledge a visit only when the operator has received its result or next code.
+      try {
+        if (result.status === "complete") {
+          stop();
+          await onReport(result);
+        } else {
+          const next = pair.code;
+          if (!next) {
+            stop();
+            return respond(410);
+          }
+          await onCode(next);
+        }
+      } catch {
         stop();
-        onReport(result);
-        return;
-      }
-      const next = pair.code;
-      if (!next) {
-        respond(410);
-        stop();
-        return;
+        return respond(500);
       }
       respond(200, { status: result.status });
-      onCode(next);
     } catch {
       if (!res.headersSent) respond(400);
     }
@@ -128,10 +132,6 @@ async function servePair({ onCode, onReport }, consent, tls) {
 
   server.listen(0, bind);
   await once(server, "listening");
-  const address = server.address();
-  if (!address || typeof address === "string" || !pair.code) throw Error("Local listener unavailable");
-  host = bind + ":" + address.port;
-  url = (tls ? "https://" : "http://") + host;
   const timer = setTimeout(stop, lifetime);
   let closing = false;
   function stop() {
@@ -143,8 +143,18 @@ async function servePair({ onCode, onReport }, consent, tls) {
     watchers.clear();
     server.close();
   }
-  onCode(pair.code);
-  return { url, stop };
+  try {
+    const address = server.address();
+    const first = pair.code;
+    if (!address || typeof address === "string" || !first) throw Error("Local listener unavailable");
+    host = bind + ":" + address.port;
+    url = (tls ? "https://" : "http://") + host;
+    await onCode(first);
+    return { url, stop };
+  } catch (error) {
+    stop();
+    throw error;
+  }
 }
 
 // Node 24.0 and 24.1 do not expose import.meta.main.

@@ -1,8 +1,11 @@
 import { spawn } from "node:child_process";
+import { channel } from "node:diagnostics_channel";
 import { once } from "node:events";
+import type { IncomingMessage } from "node:http";
 import { createInterface } from "node:readline";
-import { expect, test as base, type Page } from "@playwright/test";
+import { expect, test as base, type APIResponse, type Page } from "@playwright/test";
 import { startDisplayCheck } from "../ops/display-check.mjs";
+import { startDiagnostics } from "../ops/diagnostics.mjs";
 import { observeReads } from "./observe-reads";
 
 type App = { url: string; codes: string[]; reports: object[] };
@@ -43,6 +46,38 @@ async function submit(page: Page, code: string) {
   await input.fill(code);
   expect(await page.evaluate(() => Reflect.get(window, "reads"))).toEqual([]);
   await page.getByRole("button", { name: "Run check" }).click();
+}
+
+for (const [name, start] of [["display", startDisplayCheck], ["V2 diagnostic", startDiagnostics]] as const) {
+  test(`${name} POSTs identify only the approved origin even from a page with a path and query`, async ({ page }) => {
+    const codes: string[] = [];
+    const app = await start({ onCode: code => codes.push(code), onReport: () => {} });
+    // Inspect the actual incoming headers. The browser can omit headers for an aborted watch.
+    const requests = channel("http.server.request.start");
+    const posts: { path?: string; origin?: string; referer?: string }[] = [];
+    function capture(event: unknown) {
+      const { request } = event as { request: IncomingMessage };
+      const { host, origin, referer } = request.headers;
+      if (host === new URL(app.url).host && request.method === "POST") posts.push({ path: request.url, origin, referer });
+    }
+    requests.subscribe(capture);
+    try {
+      await instrument(page);
+      await page.goto(app.url);
+      await page.evaluate(() => history.replaceState(null, "", "/review?fixture=path"));
+      await submit(page, codes[0]);
+      await expect(page.getByRole("heading", { name: "Check received" })).toBeVisible();
+      await page.getByRole("button", { name: "Withdraw pair" }).click();
+      await expect(page.getByRole("heading", { name: "Pair withdrawn" })).toBeVisible();
+      for (const { origin, referer } of posts) {
+        expect({ origin, referer }).toEqual({ origin: app.url, referer: app.url + "/" });
+      }
+      expect(new Set(posts.map(p => p.path))).toEqual(new Set(["/start", "/active", "/watch", "/finish", "/withdraw"]));
+    } finally {
+      requests.unsubscribe(capture);
+      app.stop();
+    }
+  });
 }
 
 test("the display launcher compares rotated screens from fresh contexts only in the terminal", async ({ browser }) => {
@@ -152,6 +187,33 @@ test("neither an invalid code nor a withdrawn authorization permits reads", asyn
   expect(app.codes).toHaveLength(1);
 });
 
+test("a repeated Cancel cannot abort a pending withdrawal or pretend it was confirmed", async ({ page, app }) => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await instrument(page);
+  await page.route("**/active", async route => { await gate; await route.abort(); });
+  await page.route("**/withdraw", async route => { await gate; await route.fulfill({ status: 503 }); });
+  try {
+    await page.goto(app.url);
+    const active = page.waitForRequest(app.url + "/active");
+    await submit(page, app.codes[0]);
+    await active;
+    const cancel = page.getByRole("button", { name: "Cancel" });
+    const withdrawing = page.waitForRequest(app.url + "/withdraw");
+    await cancel.click();
+    await withdrawing;
+    await cancel.evaluate(button => (button as HTMLButtonElement).click());
+    await expect(page.getByRole("heading", { name: "Check cancelled" })).toHaveCount(0);
+    await expect(cancel).toBeDisabled();
+    release();
+    await expect(page.getByRole("alert")).toContainText("Withdrawal unconfirmed");
+    expect(await page.evaluate(() => Reflect.get(window, "reads"))).toEqual([]);
+    expect(app.reports).toEqual([]);
+  } finally {
+    release();
+  }
+});
+
 for (const stop of ["cancel", "page exit", "withdrawal", "expiry"]) {
   test(`a delayed display module cannot read or submit after ${stop}`, async ({ page, browser, app }) => {
     const first = stop === "withdrawal" ? await browser.newPage() : null;
@@ -169,8 +231,10 @@ for (const stop of ["cancel", "page exit", "withdrawal", "expiry"]) {
       await instrument(page);
       const finishes: string[] = [];
       page.on("request", req => { if (req.url().endsWith("/finish")) finishes.push(req.url()); });
+      // WebKit can fetch the test's second import after the listener has already stopped.
+      let reader: Promise<APIResponse> | undefined;
       await page.route("**/readings.js", async route => {
-        const response = await route.fetch();
+        const response = await (reader ??= route.fetch());
         fetched();
         await gate;
         await route.fulfill({ response });

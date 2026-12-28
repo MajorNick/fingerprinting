@@ -2,12 +2,57 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { request } from "node:https";
+import { Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { startDisplayCheck } from "../ops/display-check.mjs";
 import { loadDisplayTLS } from "../ops/display-https.mjs";
+
+it("closes the listener if the first code cannot reach the operator during startup", async () => {
+  // Capture the real listener, since startup fails before it can return a stop handle.
+  const listen = vi.spyOn(Server.prototype, "listen");
+  try {
+    await expect(startDisplayCheck({
+      onCode: () => { throw Error("operator unavailable"); }, onReport: () => {},
+    })).rejects.toThrow("operator unavailable");
+    expect(listen.mock.instances[0]).toMatchObject({ listening: false });
+  } finally {
+    for (const server of listen.mock.instances) if (server instanceof Server && server.listening) server.close();
+    listen.mockRestore();
+  }
+});
+
+for (const failure of ["second code", "report"]) {
+  it(`ends the pair without a success receipt if the ${failure} cannot reach the operator`, async () => {
+    const codes: string[] = [];
+    const app = await startDisplayCheck({
+      onCode: code => {
+        if (codes.length && failure === "second code") throw Error("operator unavailable");
+        codes.push(code);
+      },
+      onReport: () => { throw Error("operator unavailable"); },
+    });
+    const post = (path: string, data: object) => fetch(app.url + path, {
+      method: "POST", headers: { Origin: app.url, "Content-Type": "application/json" }, body: JSON.stringify(data),
+    });
+    async function visit() {
+      const grant = await post("/start", { code: codes.at(-1), consent: "display-v3" });
+      const { permit } = await grant.json();
+      return post("/finish", { permit, phase: "complete", values: { resolution: "blocked", depth: "absent" } });
+    }
+    try {
+      if (failure === "report") expect((await visit()).status).toBe(200);
+      const response = await visit();
+      expect(response.status).toBe(500);
+      expect(await response.text()).toBe("");
+      expect((await fetch(app.url).catch(() => null))?.ok ?? false).toBe(false);
+    } finally {
+      app.stop();
+    }
+  });
+}
 
 it("uses a trusted loopback TLS connection and enforces the exact host and HTTPS origin", async () => {
   const dir = mkdtempSync(join(tmpdir(), "display-test-"));

@@ -48,7 +48,8 @@ function start() {
 function post(path: "/start" | "/active" | "/watch" | "/finish" | "/withdraw", body: object, signal: AbortSignal) {
   return fetch(path, {
     method: "POST", mode: "same-origin", credentials: "omit", redirect: "error",
-    cache: "no-store", referrerPolicy: "no-referrer", headers: { "Content-Type": "application/json" },
+    // WebKit sends a null Origin with no-referrer. Keep the origin but omit the path and query.
+    cache: "no-store", referrerPolicy: "origin", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body), signal,
   });
 }

@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
-import { expect, test as base, type Page } from "@playwright/test";
+import { expect, test as base, type APIResponse, type Page } from "@playwright/test";
 import { lifetime } from "../ops/diagnostic-pair.mjs";
 import { startDiagnostics } from "../ops/diagnostics.mjs";
 import { observeReads } from "./observe-reads";
@@ -126,8 +126,10 @@ for (const end of ["withdrawal", "expiry"]) {
     const gate = new Promise<void>(resolve => { release = resolve; });
     let fetched!: () => void;
     const loaded = new Promise<void>(resolve => { fetched = resolve; });
+    // Reuse the authorized response if WebKit fetches the test's import after shutdown.
+    let reader: Promise<APIResponse> | undefined;
     await second.route("**/readings.js", async route => {
-      const response = await route.fetch();
+      const response = await (reader ??= route.fetch());
       fetched();
       await gate;
       await route.fulfill({ response });
