@@ -235,6 +235,37 @@ test("a slow module yields one timeout report and no late reads even after the r
   expect(visits).toHaveLength(1);
 });
 
+for (const [name, statuses] of [
+  ["display", ["available", "timeout", "available", "available", "timeout"]],
+  ["canvas", ["available", "available", "available", "available", "timeout"]],
+] as const) {
+  test(`a stalled ${name} digest keeps the other completed groups in one visit`, async ({ page, context }) => {
+    const { checks, visits, calls, unexpected } = await mockLab(context, {});
+    await page.addInitScript(heldGroup => {
+      const digest = crypto.subtle.digest.bind(crypto.subtle);
+      crypto.subtle.digest = (algorithm, bytes) => {
+        const [group] = JSON.parse(new TextDecoder().decode(bytes));
+        if (group === heldGroup) return new Promise<ArrayBuffer>(() => {});
+        return digest(algorithm, bytes);
+      };
+    }, name);
+    await page.goto(origin);
+    await page.getByLabel(/Include a canvas drawing/).check();
+    await page.getByRole("button", { name: "I agree and continue" }).click();
+    await page.getByLabel("One-use code").fill(valid);
+    expect(calls).toEqual([]);
+    await page.getByRole("button", { name: "Submit visit" }).click();
+    await expect(page.locator("#receipt")).toHaveText(receipt, { timeout: 10000 });
+    expect(checks).toHaveLength(1);
+    expect(visits).toHaveLength(1);
+    expect(calls).toEqual(["check", "module", "submit"]);
+    expect(unexpected).toEqual([]);
+    expect(visits[0].postDataJSON().observation.groups).toEqual(statuses.map(status =>
+      status === "available" ? { status, token: expect.stringMatching(/^[a-f0-9]{64}$/) } : { status },
+    ));
+  });
+}
+
 test("a delayed receipt preserves the completed readings without a second submission", async ({ page, context }) => {
   let confirm!: () => void;
   const response = new Promise<void>(resolve => { confirm = resolve; });

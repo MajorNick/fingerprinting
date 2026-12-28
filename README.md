@@ -2,9 +2,9 @@
 
 ## Start here
 
-**V2 local study** · [Explore which readings repeat](output/v2-agreement.html) · [Run the new checks](docs/study/v2.md) · [Research and priorities](docs/research/2026-12-28-upgrade-priorities.md)
+**V2 collector deployed** · [Open the lab](https://fieldbook-q7.nika-tchighladze.workers.dev/) · [Mobile test protocol](docs/study/v2-mobile/protocol.md) · [Run the local checks](docs/study/v2.md) · [Research and priorities](docs/research/2026-12-28-upgrade-priorities.md)
 
-Use `./start-study --diagnostics` for a supervised, two-visit component check on this computer. Run `python3 -m study.comparison --summary` for a synthetic comparison of six offline policies. The [pilot explorer](output/v2-agreement.html) uses the earlier BrowserStack agreement counts. V2 runs locally. The hosted lab remains on the previous release and recognition stays off.
+The hosted V2 collector preserves groups completed before the deadline. It still requires a fresh code and consent for each visit. Recognition stays off. Use `./start-study --diagnostics` for a supervised, two-visit component check on this computer. Run `python3 -m study.comparison --summary` for a synthetic comparison of six offline policies. The [pilot explorer](output/v2-agreement.html) uses the earlier BrowserStack agreement counts.
 
 **BrowserStack pilot complete** · [Two-page decision brief](output/pdf/cloud-pilot-decision.pdf) · [Findings and next steps](docs/study/cloud-pilot/results.md) · [Explore all 60 bookings](output/fieldbook/lab/cloud-pilot.html) · [Rebuild the report](docs/study/cloud-pilot/data.md#reproduce-the-offline-report)
 
