@@ -67,4 +67,10 @@
 - [x] Test the aggregate-only, self-contained report against the preceding interfaces. Verify first and repeat returns, platform and fresh-start controls, empty network cells and independent simulated lookalike cases.
 - [x] Build the report with an explicit provenance label for each section, strong mobile layout, keyboard controls and no remote resources. Document how to launch each tool and how to interpret both errors and abstentions. Show failed collections, missing decisions and excluded attempts in the mixed tuning example.
 - [x] Exercise the last candidate at 100, 1,000, 10,000 and 100,000 fabricated enrollments. Check for ties in both reduced methods when this candidate differs from the first only in display. Use `python3 -m unittest tests.test_v3_pool` to reproduce this functional check. No synthetic pool can qualify a study checkpoint.
-- [ ] Check the existing launch paths and display shortcut. Run all Python, TypeScript, browser and worker tests, rebuild the report and inspect narrow and wide layouts. Resolve independent task reviews and a final integrated review. Commit the verified work on the study branch.
+- [x] Check the existing launch paths and display shortcut. Run all Python, TypeScript, browser and worker tests, rebuild the report and inspect narrow and wide layouts. Resolve independent task reviews and a final integrated review. Commit the verified work on the study branch.
+
+## Verification on 28 December 2026
+
+The integrated review approved the local build at `c109a00`. The final run passed 291 Python tests, 122 Vitest tests, 70 Chromium checks and 40 WebKit checks. TypeScript, the Vite build and the [offline report](../../../output/v3.html) reproduction passed. All four V2 comparison commands produced the same bytes as `c19fc31`. Run the shared-memory cleanup and dashboard suites separately.
+
+The two browser engines exercised fast and slow phone clocks and delayed confirmation. Only the operator service can confirm closure. The local HTTPS test used a temporary certificate without changing system trust. No physical phone, network handoff or new hosted visit was used for V3. Recognition remains off. See the [operator guide](../../study/v3.md) for the next supervised checks.
