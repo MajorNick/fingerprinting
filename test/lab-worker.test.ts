@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { beforeAll, afterAll, afterEach, test, expect, vi } from "vitest";
 import { Miniflare, Log, LogLevel } from "miniflare";
@@ -8,6 +8,7 @@ const host = "demo.fieldbook.workers.dev";
 const origin = "https://" + host;
 const code = "0123456789abcdef".repeat(2);
 const digest = createHash("sha256").update(code).digest("hex");
+const secret = randomBytes(32).toString("hex");
 let mf: Miniflare;
 let db: Awaited<ReturnType<Miniflare["getD1Database"]>>;
 const now = () => Math.floor(Date.now()/1000);
@@ -17,9 +18,24 @@ const check = () => post({ticket:code});
 const enroll = (from=now()-60,until=now()+600) => db.prepare("INSERT INTO tickets VALUES (?,?,?)").bind(digest,from,until).run();
 const data = {ticket:code,consent:{revision:"study-v1",accepted:true,canvas:false},freshness:"fresh",
   observation:{version:1, groups:[...Array(4).fill({status:"blocked"}),{status:"skipped"}]}};
+// Equal client tags make accidental reuse of any of the three HMAC domains visible.
+const available = {status:"available", token:"7".repeat(64)};
+const split = {
+  ...data, consent:{...data.consent, displayParts:true},
+  observation:{version:1, groups:[{status:"blocked"}, available, ...data.observation.groups.slice(2)],
+    displayParts:{resolution:available, depth:available}},
+};
+const keyed = (domain:string) => ({
+  status:"available",
+  token:createHmac("sha256",Buffer.from(secret,"hex")).update(`fieldbook:v1:${domain}\0${available.token}`).digest("hex"),
+});
+async function removeAndCheck() {
+  await db.prepare("DELETE FROM tickets WHERE digest=?").bind(digest).run();
+  for(const table of ["tickets","redemptions","quality","evidence","consents"])
+    expect(await db.prepare("SELECT COUNT(*) AS n FROM "+table).first("n")).toBe(0);
+}
 beforeAll(async () => {
   const source = await bundleLab(host);
-  const secret = randomBytes(32).toString("hex");
   mf = new Miniflare({
     host:"127.0.0.1",port:0,cf:false,logRequests:false,log:new Log(LogLevel.NONE),
     enableDevRegistry:false,unsafeLocalExplorer:false,telemetry:{enabled:false},
@@ -86,15 +102,101 @@ test("a successful check still requires consent and atomic redemption, removal c
   expect(replies.map(r=>r.status).sort()).toEqual([201,409]);
   const success=replies.find(r=>r.status===201)!;
   expect(await success.json()).toEqual({receipt:expect.stringMatching(/^[0-9a-f]{32}$/)});
+  expect((await post(split,"/v1/visits")).status).toBe(409);
+  const observation = await db.prepare("SELECT observation FROM evidence").first<string>("observation");
+  expect(JSON.parse(observation!)).toEqual(data.observation);
   expect((await check()).status).toBe(403);
-  await db.prepare("DELETE FROM tickets WHERE digest=?").bind(digest).run();
-  for(const table of ["tickets","redemptions","quality","evidence","consents"])
-    expect(await db.prepare("SELECT COUNT(*) AS n FROM "+table).first("n")).toBe(0);
+  await removeAndCheck();
+});
+test("only a receipt leaves the lab, and each consented display part is rekeyed separately",async()=>{
+  await enroll();
+  const response = await post(split,"/v1/visits");
+  expect(response.status).toBe(201);
+  const body = await response.json() as {receipt:string};
+  expect(body).toEqual({receipt:expect.stringMatching(/^[0-9a-f]{32}$/)});
+  const row = await db.prepare("SELECT receipt, observation FROM evidence").first<{receipt:string,observation:string}>();
+  expect(row!.receipt).toBe(body.receipt);
+  expect(JSON.parse(row!.observation)).toEqual({
+    version:1, groups:[{status:"blocked"},keyed("group:display"),{status:"blocked"},{status:"blocked"},{status:"skipped"}],
+    displayParts:{resolution:keyed("display:resolution"),depth:keyed("display:depth")},
+  });
+  expect(await db.prepare("SELECT * FROM consents").first()).toEqual({receipt:body.receipt, revision:"study-v1", canvas:0});
+});
+test("unavailable depth preserves resolution, replay cannot replace evidence and ticket deletion clears it",async()=>{
+  await enroll();
+  const displayParts = {resolution:available,depth:{status:"unsupported"}};
+  const partial = {...split,observation:{...data.observation,displayParts}};
+  expect((await post(partial,"/v1/visits")).status).toBe(201);
+  expect((await check()).status).toBe(403);
+  for(const replay of [split,data]){
+    const response = await post(replay,"/v1/visits");
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({error:"consumed"});
+  }
+  const rows = await db.prepare(`SELECT
+    json_extract(observation,'$.displayParts.resolution.status') AS resolution,
+    json_extract(observation,'$.displayParts.resolution.token') AS resolution_token,
+    json_extract(observation,'$.displayParts.depth.status') AS depth,
+    json_type(observation,'$.displayParts.depth.token') AS depth_token FROM evidence`).all();
+  expect(rows.results).toEqual([{resolution:"available",resolution_token:keyed("display:resolution").token,
+    depth:"unsupported",depth_token:null}]);
+  await removeAndCheck();
+});
+test("display parts require matching explicit consent without weakening ticket, study or drawing checks",async()=>{
+  expect((await post(split,"/v1/visits")).status).toBe(403);
+  await enroll();
+  expect((await post(split,"/v1/visits",{Origin:"https://other.example"})).status).toBe(403);
+  expect((await post(split,"/v1/visits",{"Content-Type":"text/plain"})).status).toBe(400);
+  expect((await post({...split,ticket:"a".repeat(8192)},"/v1/visits")).status).toBe(413);
+  const {consent, observation} = split;
+  for(const body of [
+    {...split, ticket:code + "a".repeat(64)},
+    {...split, consent:{...consent,accepted:false}},
+    {...split, consent:{...consent,revision:"study-v2"}},
+    {...split, consent:{...consent,displayParts:false}},
+    {...split, consent:{...consent,displayParts:1}},
+    {...data, consent:{...data.consent,displayParts:false}},
+    {...split, observation:{...observation,groups:[...observation.groups.slice(0,4),available]}},
+  ]) {
+    const response = await post(body,"/v1/visits");
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({error:"forbidden"});
+  }
+  expect((await check()).status).toBe(204);
+  expect((await post(split,"/v1/visits")).status).toBe(201);
+});
+test("the display extension accepts only two exact non-skipped groups and no raw settings or booking secret",async()=>{
+  await enroll();
+  const {consent, observation} = split;
+  const parts = observation.displayParts;
+  const malformed = [
+    null, {status:"skipped"}, {status:"unknown"}, {status:"available"}, {status:"blocked",token:available.token},
+    {...available,token:"A".repeat(64)}, {...available,token:"1".repeat(63)}, {...available,raw:24},
+  ];
+  for(const body of [
+    {...split,consent:data.consent},
+    {...data,consent},
+    {...split,bookingKey:"a".repeat(64)},
+    {...split,consent:{...consent,extra:true}},
+    {...split,observation:{...observation,raw:[390,844]}},
+    {...split,observation:{...observation,groups:observation.groups.slice(0,4)}},
+    ...[
+      null, [available,available], {resolution:available}, {depth:available}, {...parts,raw:24},
+      ...malformed.flatMap(group=>[{...parts,resolution:group},{...parts,depth:group}]),
+    ].map(displayParts=>({...split,observation:{...observation,displayParts}})),
+  ]) {
+    const response = await post(body,"/v1/visits");
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({error:"invalid"});
+  }
+  expect((await check()).status).toBe(204);
+  expect((await post(split,"/v1/visits")).status).toBe(201);
 });
 test.each([[-120,-1],[3600,7200]])("invalid issuance window %i to %i rejects both paths",async(a,b)=>{
   await enroll(now()+a,now()+b);
   expect((await check()).status).toBe(403);
   expect((await post(data,"/v1/visits")).status).toBe(403);
+  expect((await post(split,"/v1/visits")).status).toBe(403);
 });
 test.each(["", "example.com", "a.b.workers.dev/c", "https://a.b.workers.dev", "x.*.workers.dev"])("rejects a broad or invalid deployment host %s",async invalid=>{
   await expect(bundleLab(invalid)).rejects.toThrow(/host/i);

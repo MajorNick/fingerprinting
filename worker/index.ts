@@ -8,6 +8,7 @@ type Env = {
   DB: D1Database;
   STUDY_KEY: string;
   TRUSTED_EDGE?: boolean;
+  LAB_DISPLAY_PARTS?: true;
   ASSETS: { fetch(request: Request): Promise<Response> };
 };
 const missing = new Set(["absent", "skipped", "unsupported", "unstable", "blocked", "timeout", "error"]);
@@ -32,17 +33,30 @@ function validGroup(value: unknown): value is Group {
   return exact(value, ["status"]) && typeof value.status === "string" && missing.has(value.status);
 }
 
-function validate(value: unknown): Visit | 400 | 403 {
+function validDisplayPart(value: unknown) {
+  return validGroup(value) && value.status !== "skipped";
+}
+
+function validate(value: unknown, allowDisplayParts: boolean): Visit | 400 | 403 {
   if (!exact(value, ["ticket", "consent", "freshness", "observation"])) return 400;
   const { ticket, consent, freshness, observation } = value;
-  if (!exact(consent, ["revision", "accepted", "canvas"])) return 400;
+  const split = allowDisplayParts && exact(consent, ["revision", "accepted", "canvas", "displayParts"]);
+  if (split) {
+    if (consent.displayParts !== true) return 403;
+  } else if (!exact(consent, ["revision", "accepted", "canvas"])) return 400;
   if (typeof ticket !== "string" || !/^[0-9a-f]{32}$/.test(ticket)
       || consent.revision !== "study-v1" || consent.accepted !== true || typeof consent.canvas !== "boolean") return 403;
   if (freshness !== "fresh" && freshness !== "present" && freshness !== "unverified") return 400;
-  if (!exact(observation, ["version", "groups"]) || observation.version !== 1
+  const fields = split ? ["version", "groups", "displayParts"] : ["version", "groups"];
+  if (!exact(observation, fields) || observation.version !== 1
       || !Array.isArray(observation.groups) || observation.groups.length !== 5
       || !observation.groups.every(validGroup)) return 400;
   if (!consent.canvas && observation.groups[4].status !== "skipped") return 403;
+  if (split) {
+    const parts = observation.displayParts;
+    if (!exact(parts, ["resolution", "depth"])
+        || !validDisplayPart(parts.resolution) || !validDisplayPart(parts.depth)) return 400;
+  }
   return value as Visit;
 }
 
@@ -94,7 +108,7 @@ export default {
       if (!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(type)) return failure(400);
       const body = await readJsonBody(request);
       if (typeof body === "number") return failure(body);
-      const visit = validate(body.json);
+      const visit = validate(body.json, env.LAB_DISPLAY_PARTS === true);
       if (typeof visit === "number") return failure(visit);
       const result = await redeem(env.DB, env.STUDY_KEY, visit, env.TRUSTED_EDGE === true ? request : undefined);
       if (typeof result === "number") return failure(result);

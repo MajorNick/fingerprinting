@@ -50,6 +50,7 @@ export default {
       if(url.pathname === "/v1/check") return await check(request,env);
       const response = await intake.fetch(request,{
         DB:env.DB,STUDY_KEY:env.STUDY_KEY,ASSETS,
+        LAB_DISPLAY_PARTS:true,
         TRUSTED_EDGE:!request.headers.has("CF-Worker"),
       });
       const output = new Response(response.body,response);

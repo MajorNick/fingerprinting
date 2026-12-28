@@ -1,12 +1,12 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import type { ClientObservation, Consent } from "../web/groups";
+import type { ClientObservation, Consent, Group } from "../web/groups";
 import { networkTags } from "./edge";
 
 export type Visit = {
   ticket: string;
-  consent: Consent;
+  consent: Consent & { displayParts?: true };
   freshness: "fresh" | "present" | "unverified";
-  observation: ClientObservation;
+  observation: ClientObservation & { displayParts?: { resolution: Group; depth: Group } };
 };
 
 const utf8 = new TextEncoder();
@@ -29,11 +29,19 @@ async function tagger(studyKey: string) {
 
 export async function redeem(db: D1Database, studyKey: string, visit: Visit, edge?: Request) {
   const tag = await tagger(studyKey);
-  const groups = await Promise.all(visit.observation.groups.map(async (group, index) =>
+  const rekey = async (domain: string, group: Group) =>
     group.status === "available"
-      ? { status: group.status, token: await tag("group:" + names[index], group.token) }
-      : { status: group.status }));
-  const observation = JSON.stringify({ version: 1, groups });
+      ? { status: group.status, token: await tag(domain, group.token) }
+      : { status: group.status };
+  const groups = await Promise.all(visit.observation.groups.map((group, index) =>
+    rekey("group:" + names[index], group)));
+  // The optional evidence field records the additional consent. Omit it on ordinary visits.
+  const parts = visit.observation.displayParts;
+  const displayParts = visit.consent.displayParts && parts ? {
+    resolution: await rekey("display:resolution", parts.resolution),
+    depth: await rekey("display:depth", parts.depth),
+  } : undefined;
+  const observation = JSON.stringify({ version: 1, groups, displayParts });
   const network = await networkTags(edge, tag);
   const digest = hex(await crypto.subtle.digest("SHA-256", utf8.encode(visit.ticket)));
   const receipt = hex(crypto.getRandomValues(new Uint8Array(16)).buffer);

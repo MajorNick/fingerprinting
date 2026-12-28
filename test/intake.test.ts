@@ -208,6 +208,18 @@ test("wrong ticket format, missing agreement or unapproved drawing is forbidden"
   expect(await counts()).toEqual([1, 0, 0, 0, 0]);
 });
 
+test("local rehearsal refuses the hosted display extension and leaves the ticket unused", async () => {
+  await issue();
+  const { consent, observation } = payload();
+  const response = await send({
+    ...payload(), consent: { ...consent, displayParts: true },
+    observation: { ...observation, displayParts: { resolution: available, depth: available } },
+  });
+  expect(response.status).toBe(400);
+  expect(await counts()).toEqual([1, 0, 0, 0, 0]);
+  expect((await send()).status).toBe(201);
+});
+
 test("only exact same-origin JSON can change state", async () => {
   await issue();
   for (const supplied of ["", "null", origin + "/", "https://example.test", "http://127.0.0.1:41001"]) {
