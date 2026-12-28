@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Fieldbook · Safari booking</title>
+    <link rel="stylesheet" href="./codes.css">
+    <script defer src="./v3.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 42 42" width="40" height="40" fill="none" aria-hidden="true">
+          <path d="M5 14 27 4l9 21-21 12Z" fill="#e7b35d" stroke="#163e35" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M8 9 31 5l4 26-23 5Z" fill="#fffef9" stroke="#163e35" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M14 5c7 .8 16 1.8 23 3l-4 28c-7-1.1-16-2.5-23-3.1Z" fill="#126553" stroke="#163e35" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M19 13c3.5.3 8.1 1 12 1.8M18.4 17.6l9.3 1.4" stroke="#fffef9" stroke-width="1.7" stroke-linecap="round"/>
+        </svg>
+        Fieldbook
+      </div>
+      <span class="mode">Offline operator</span>
+    </header>
+    <main>
+      <section class="intro" aria-labelledby="title">
+        <p class="eyebrow">Supervised display check · V3</p>
+        <h1 id="title">One booking<em>Three visits</em></h1>
+        <p class="lead">Compare two fresh private returns with the original visit on one test phone. This page works from disk. Run its SQL in the D1 console for <code>fieldbook-q7-intake</code>.</p>
+        <details>
+          <summary>Protect the booking</summary>
+          <p>Keep this tab open. Turn off recording and clipboard sharing. Never put a code in a URL, chat or SQL. Each code includes a private comparison key for this booking only.</p>
+        </details>
+        <details>
+          <summary>Compare the same phone</summary>
+          <p>Confirm native Safari and the starting mode. Obtain consent and select display parts for each visit. The drawing has a separate choice. Close every private tab before each return. Use the same booking throughout.</p>
+          <p>After the start, check the age in seconds. Submit each return after at least 300 seconds and before expiry. A repeat never resets the clock. A different booking has a different key and cannot be compared here.</p>
+        </details>
+        <details>
+          <summary>Finish or withdraw</summary>
+          <p>Run the removal SQL immediately after comparison or on cancellation. Check that all three issued and accepted flags return to zero. Expiry alone leaves rows in storage. Cloudflare recovery history can outlast deletion.</p>
+        </details>
+      </section>
+      <section class="card" aria-label="Safari booking">
+        <div id="ready">
+          <h2>Prepare a phone</h2>
+          <p>Start when the phone is ready. All three tickets expire 15 minutes after insertion in D1.</p>
+          <p class="notice">Keep this tab open until you remove all three tickets. Reloading loses the codes and the removal SQL.</p>
+          <button id="new" type="button" disabled>Prepare booking</button>
+          <p class="hint" role="status" id="status">Open this file locally with JavaScript enabled.</p>
+        </div>
+        <div id="ticket" hidden>
+          <h2 id="heading" tabindex="-1">Run the visits</h2>
+          <ol>
+            <li>
+              <h3>Issue once in D1</h3>
+              <p>Run the insert and check for three issued tickets.</p>
+              <details><summary>View issue SQL</summary><pre id="issue-sql" tabindex="0"></pre></details>
+            </li>
+            <li>
+              <h3>Reveal one code at a time</h3>
+              <p>Enter the code on the test page. It hides here after 30 seconds.</p>
+              <div class="actions">
+                <button id="reveal-0" type="button" aria-controls="code" aria-expanded="false">Start</button>
+                <button id="reveal-1" type="button" aria-controls="code" aria-expanded="false">Return 1</button>
+                <button id="reveal-2" type="button" aria-controls="code" aria-expanded="false">Return 2</button>
+              </div>
+              <code id="code" hidden></code>
+            </li>
+            <li>
+              <h3>Check after each visit</h3>
+              <p>Step 0 is the start. Steps 1 and 2 compare against it. Save only the status flags and elapsed seconds.</p>
+              <details><summary>View comparison SQL</summary><pre id="check-sql" tabindex="0"></pre></details>
+            </li>
+            <li>
+              <h3>Remove all three tickets</h3>
+              <p>Remove unused tickets too. Run the comparison again to verify deletion.</p>
+              <details><summary>View removal SQL</summary><pre id="remove-sql" tabindex="0"></pre></details>
+              <label><input id="verified" type="checkbox" autocomplete="off"> I checked that all three tickets are gone.</label>
+            </li>
+          </ol>
+          <button id="clear" type="button" disabled>Clear booking</button>
+        </div>
+      </section>
+    </main>
+    <footer>Fieldbook · Operator only · Nothing leaves this page automatically.</footer>
+  </body>
+</html>

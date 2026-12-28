@@ -1,0 +1,7 @@
+case,device,os,browser,start,r1,r2
+S01,iPhone 16,iOS 18,Safari,normal,private,private
+S02,iPhone 14 Pro,iOS 16,Safari,private,private,private
+S03,iPhone 17,iOS 26,Safari,normal,private,private
+S04,iPhone 16,iOS 18,Safari,private,private,private
+S05,iPhone 14 Pro,iOS 16,Safari,normal,private,private
+S06,iPhone 17,iOS 26,Safari,private,private,private
