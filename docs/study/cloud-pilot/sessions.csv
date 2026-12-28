@@ -47,3 +47,9 @@ B60,Desktop,Windows 10,Firefox 160,yes,yes,Unmeasured launch tab showed Not Secu
 B12,iPhone 15 Pro Max,iOS 17,Safari,yes,yes,Private browsing was unavailable on managed iPhone 17e with iOS 26. Ended that launch before issuing codes. Used iPhone 15 Pro Max with iOS 17 for the standalone visit.
 B24,Pixel 11,Android 17,Chrome,yes,yes,Android showed the screen sharing timer during Live. The BrowserStack Record Session control was idle.
 B40,Desktop,macOS Sonoma,Safari 17.3,yes,yes,
+B52,Desktop,Windows 10,Firefox 162,yes,yes,
+B04,iPhone 16 Plus,iOS 18,Safari,yes,yes,Private browsing was unavailable on managed iPhone 17 with iOS 26. Ended that launch without issuing codes. Used iPhone 16 Plus with iOS 18. Empty private group observed before the normal start.
+B16,Pixel 10,Android 16,Chrome,yes,yes,Android showed the screen sharing timer during Live. The BrowserStack Record Session control was idle.
+B28,Desktop,Windows 10,Chrome 158,yes,yes,First return arrived from a different address with the same operator. Second matched the start address after delayed confirmation. No switch requested or visit resubmitted.
+B55,Desktop,macOS Tahoe,Firefox 161,yes,yes,Remote Firefox showed a disabled sandbox warning. Settings unchanged.
+B07,iPhone 14 Pro,iOS 16,Safari,yes,yes,The original CSS clipped the consent card in iOS 16 Safari. Scrolled horizontally before each consent to see the full notice and both choices. No settings changed.
