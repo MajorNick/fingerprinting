@@ -138,7 +138,10 @@ def report(folder=FOLDER, *, exploratory=False):
 
 def studies(folder=FOLDER):
     main = report(folder)
-    if (folder / "exploratory").exists():
+    follow_up = folder / "exploratory"
+    logs = [(follow_up / name).is_file() for name in ("sessions.csv", "visits.csv")]
+    if any(logs):
+        check(all(logs), "exploratory", "incomplete follow-up logs")
         main["exploratory"] = report(folder, exploratory=True)
     return main
 

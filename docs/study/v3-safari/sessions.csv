@@ -1,0 +1,7 @@
+case,device,os,browser,ended,cleared,continuous,note
+S01,iPhone 16,iOS 18.6,Safari,yes,yes,yes,Live reported 18.6. Both private groups were empty before navigation. Protections left unchanged.
+S02,iPhone 14 Pro,iOS 16.3,Safari,yes,yes,yes,Live reported 16.3. Verified the empty Private group before all three visits.
+S03,iPhone 17,iOS 26.5,Safari,yes,yes,yes,Live reported 26.5. After the accepted normal start Safari showed Private Browsing Unavailable under app or device management. No private requests submitted. Both missed returns retained and settings unchanged.
+S04,iPhone 16,iOS 18.6,Safari,yes,yes,yes,Live reported 18.6. Verified an empty private group before each visit. The browser kept its default protection settings.
+S05,iPhone 14 Pro,iOS 16.3,Safari,yes,yes,yes,Live reported 16.3. Native private closure confirmed for both returns. Both display parts agreed.
+S06,iPhone 17,iOS 26.6,Safari,yes,yes,unverified,Initial launch returned to dashboard. Safari on iPhone 17 and iPhone 17 Pro then reported Private Browsing Unavailable before any study submission. Both Live allocations ended. No tickets issued.

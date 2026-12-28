@@ -124,6 +124,29 @@ class SafariRollout(unittest.TestCase):
         with self.assertRaises(InvalidLog):
             lab.report(folder)
 
+    def test_schedule_alone_is_optional_but_incomplete_follow_up_is_an_error(self):
+        self.run_report()
+        folder = self.folder / "exploratory"
+        folder.mkdir()
+        shutil.copy(lab.FOLDER / "exploratory" / "schedule.csv", folder)
+        self.assertNotIn("exploratory", lab.studies(self.folder))
+        shutil.copy(self.folder / "visits.csv", folder)
+        with self.assertRaises(InvalidLog):
+            lab.studies(self.folder)
+
+    def test_private_setup_blocked_before_any_ticket(self):
+        for row in self.visits[-3:]:
+            row[3:] = ["unverified","unverified","no","","missing","","","",*(["missing"]*7)]
+        self.sessions[5][6] = "unverified"
+        result = self.run_report()
+        self.assertEqual(result["bookings"], 6)
+        self.assertEqual(result["accepted"], 15)
+        self.assertEqual(result["fresh_starts"], 5)
+        self.assertEqual(result["r1"]["scheduled"], 5)
+        self.assertEqual(result["r2"]["address"]["same"], 5)
+        self.assertEqual(result["by_mode"]["private"]["r2"]["missing"], 1)
+        self.assertEqual(result["fresh_starts_only"]["r1"]["n"], 5)
+
     def test_fail_closed_on_corrupt_headers_order_private_context_or_impossible_display(self):
         for index, column, replacement in [(2, 6, "299"), (2, 6, "300"), (1, 6, "201"), (3, 4, "na"),
                                            (0, 11, "same"), (1, 12, "diff"), (1, 17, "diff"),

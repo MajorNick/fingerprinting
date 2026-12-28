@@ -1,0 +1,4 @@
+case,device,os,stage,private,action,ended,cleared
+S03,iPhone 17,iOS 26.5,after_normal_start,managed_restriction,stop_and_keep_missing_returns,yes,yes
+S06,iPhone 17,iOS 26.6,before_start,managed_restriction,no_codes_issued,yes,yes
+S06,iPhone 17 Pro,iOS 26.6,before_start,managed_restriction,no_codes_issued,yes,yes
