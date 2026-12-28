@@ -23,8 +23,9 @@ Missing enrollments block the separate full-pool audit. This step still
 records independent checks on other slots for coverage.
 
 A withdrawal excludes the entire slot. Missing proof leaves an attempt
-unverified, and a known protocol error is a deviation. Lost continuity also
-excludes later attempts. A present marker is a deviation. Independently
+unverified, and a known protocol error is a deviation. A continuity loss
+excludes that attempt and all later ones on the same slot by either schedule
+or recorded time, including ties. A present marker is a deviation. Independently
 witnessed teardown can substitute for an unavailable marker, with a visible
 warning. A witnessed collection failure needs the same checks as a successful
 collection and remains eligible as an empty reference or an unknown query.
@@ -142,20 +143,17 @@ def _validate_visit(plan, row):
     require(plan["case"] == "U" or row["newness"] is None)
 
 
-def _sequence_issue(plan, visits, enrolled, lost, last_anchor):
+def _sequence_issue(plan, visits, enrolled, losses, last_anchor):
     """Check the unit, the global enrollment cut and this slot's return order."""
     slot = plan["slot"]
-    if plan["step"] and slot not in enrolled:
-        return "unverified", "missing_anchor"
-    if slot in lost:
-        return "unverified", "continuity_unverified"
     second = visits[plan["visit"]]["second"]
     if second is None:
         return "unverified", "timing_unverified"
     if plan["case"] != "anchor" and second <= last_anchor:
         return "deviation", "before_pool"
     if plan["step"]:
-        if not 300 <= second - visits[slot + "-0"]["second"] <= 1800:
+        anchor_time = visits[slot + "-0"]["second"]
+        if anchor_time is not None and not 300 <= second - anchor_time <= 1800:
             return "deviation", "outside_window"
         if plan["step"] == 2:
             first = visits[slot + "-1"]
@@ -164,6 +162,11 @@ def _sequence_issue(plan, visits, enrolled, lost, last_anchor):
                     return "unverified", "order_unverified"
                 if second <= first["second"]:
                     return "deviation", "out_of_order"
+        if slot not in enrolled:
+            return "unverified", "missing_anchor"
+    for lost_step, lost_time in losses[slot]:
+        if plan["step"] >= lost_step or (lost_time is not None and second >= lost_time):
+            return "unverified", "continuity_unverified"
     return None
 
 
@@ -208,18 +211,22 @@ def adjudicate(data: dict) -> list[dict]:
     visits = _index(data["visits"], {"visit", "outcome", *_EVIDENCE},
                     "visit", {p["visit"] for p in plans})
     withdrawn = set()
+    # A later scheduled attempt may have occurred first, or at the same second.
+    losses = {slot: [] for slot in _SLOTS}
     for plan in plans:
         row = visits[plan["visit"]]
         _validate_visit(plan, row)
         if row["outcome"] == "withdrawn":
             withdrawn.add(plan["slot"])
+        elif row["outcome"] not in _ABSENT and row["continuity"] is not True:
+            losses[plan["slot"]].append((plan["step"], row["second"]))
 
     # A known later enrollment invalidates earlier queries, even across trios.
     # Missing enrollments still block scoring in the separate full-pool audit.
     times = (visits[p["visit"]]["second"] for p in plans
              if p["case"] == "anchor" and p["slot"] not in withdrawn)
     last_anchor = max((t for t in times if t is not None), default=-1)
-    enrolled, lost = set(), set()
+    enrolled = set()
     results = []
     for plan in plans:
         slot = plan["slot"]
@@ -229,9 +236,7 @@ def adjudicate(data: dict) -> list[dict]:
         elif row["outcome"] in _ABSENT:
             status, reason = row["outcome"], None
         else:
-            if row["continuity"] is not True:
-                lost.add(slot)
-            issue = _sequence_issue(plan, visits, enrolled, lost, last_anchor)
+            issue = _sequence_issue(plan, visits, enrolled, losses, last_anchor)
             status, reason = _assess(plan, row, inventory[slot]["matched"], issue)
         if plan["case"] == "anchor" and status in ("valid", "collection_failed"):
             enrolled.add(slot)

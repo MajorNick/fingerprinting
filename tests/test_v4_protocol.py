@@ -161,6 +161,33 @@ class EvidenceTests(unittest.TestCase):
             with self.subTest(first=first):
                 self.assertEqual(finding(panel, "T1A-2")[0], expected)
 
+    def test_continuity_loss_on_reversed_or_tied_returns_excludes_the_later_attempt(self):
+        for value in (False, None):
+            for when in (350, 360, 361):
+                panel = example()
+                visit(panel, "T1A-1").update(second=360)
+                visit(panel, "T1A-2").update(second=when, continuity=value)
+                panel["visits"].reverse()
+                with self.subTest(when=when, continuity=value):
+                    self.assertEqual(finding(panel, "T1A-0"), ("valid", None))
+                    self.assertEqual(finding(panel, "T1B-1"), ("valid", None))
+                    first = finding(panel, "T1A-1")
+                    second = finding(panel, "T1A-2")
+                    lost = ("unverified", "continuity_unverified")
+                    if when <= 360:
+                        self.assertEqual((first, second), (lost, ("deviation", "out_of_order")))
+                    else:
+                        self.assertEqual((first, second), (("valid", None), lost))
+
+    def test_lost_continuity_cannot_hide_known_pool_or_window_deviations(self):
+        for when, reason in [(0, "before_pool"), (70, "before_pool"), (299, "outside_window")]:
+            panel = example()
+            visit(panel, "T1A-1").update(second=when, continuity=False)
+            with self.subTest(when=when):
+                self.assertEqual(finding(panel, "T1A-1"), ("deviation", reason))
+                self.assertEqual(finding(panel, "T1A-2")[0], "unverified")
+                self.assertEqual(finding(panel, "T1A-0")[0], "unverified" if when == 0 else "valid")
+
     def test_query_must_be_strictly_after_every_anchor_including_other_trios(self):
         for key in ("T1A-1", "T1B-2", "T1C-0"):
             for gap, expected in [(-1, "deviation"), (0, "deviation"), (1, "valid")]:
