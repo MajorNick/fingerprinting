@@ -94,13 +94,21 @@ repeated or reordered steps. It exits with status 2 and emits no report on inval
 ## Read the review
 
 Each row groups a platform, start, step and **planned** edge relation.
-`address` counts actual relations independently, including mismatches.
+`address.diff` counts observed changes across all attempts, including
+deviations and attempts with uncertain continuity. For **verified changed-address
+coverage**, sum `verified` only in rows where `planned` is `diff`. Sum `n` in
+those same rows for the scheduled denominator.
+
 `restarts` counts reported restarts. Four exclusive outcomes sum to `n`.
 
 1. `failed` preserves a failed scheduled check, including one stopped before the comparison could complete.
 2. `unverified` applies when continuity is uncertain. Once lost, it stays uncertain for later returns in that sequence.
 3. `deviation` records a known protocol error such as a present marker, wrong mode, incomplete closure, wrong time, wrong controlled connection or wrong observed address.
 4. Any remaining missing proof gives `unverified`. Only complete, consistent evidence gives `verified`.
+
+Under the [field protocol](../research/field-protocol.md#3-reconcile-every-attempt-before-opening-predictions),
+a collection failure on an independently verified valid return stays in the
+field scoring denominator and counts as unknown.
 
 The program checks the supplied flags. It cannot authenticate an operator's
 observations, detect a relabeled retry or establish physical independence.
