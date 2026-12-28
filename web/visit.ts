@@ -1,8 +1,7 @@
-/// <reference types="vite/client" />
-import { checkedConsent, collect, type Consent } from "./groups";
+import { checkedConsent, collect, deviceLab, hex, type Consent } from "./groups";
 
 export type Receipt = { receipt: string };
-export const deviceLab = import.meta.env.MODE === "lab";
+export { deviceLab };
 export class CodeCheckError extends Error {}
 const code = /^[0-9a-f]{32}$/;
 
@@ -34,12 +33,29 @@ function checkSession(): "present" | "fresh" | "unverified" {
 }
 
 export async function visit(
-  ticket: string,
+  input: string,
   choice: Consent,
   signal = new AbortController().signal,
 ): Promise<Receipt> {
   const consent = checkedConsent(choice);
-  if (typeof ticket !== "string" || !code.test(ticket)) throw new CodeCheckError("Invalid code.");
+  if (typeof input !== "string") throw new CodeCheckError("Invalid code.");
+  let ticket: string;
+  let displayKey: string | undefined;
+  if (deviceLab && consent.displayParts) {
+    if (!/^[0-9a-f]{64}$/.test(input)) throw new CodeCheckError("Invalid code.");
+    signal.throwIfAborted();
+    try {
+      const bytes = new TextEncoder().encode("fieldbook:lab-v3:" + input);
+      ticket = hex(await crypto.subtle.digest("SHA-256", bytes)).slice(0, 32);
+    } catch {
+      signal.throwIfAborted();
+      throw new CodeCheckError("Code check unavailable");
+    }
+    displayKey = input.slice(32);
+  } else {
+    if (!code.test(input)) throw new CodeCheckError("Invalid code.");
+    ticket = input;
+  }
   if (deviceLab) {
     signal.throwIfAborted();
     const check = await post("/v1/check", { ticket }, signal).catch(() => undefined);
@@ -49,7 +65,7 @@ export async function visit(
         ? "Code invalid, expired or already used" : "Code check unavailable");
     }
   }
-  const observation = await collect(consent, signal);
+  const observation = await collect(consent, signal, displayKey);
   signal.throwIfAborted();
   const freshness = checkSession();
   try {

@@ -3,6 +3,7 @@ import type { Consent } from "./groups";
 
 const choice = document.querySelector<HTMLElement>("#choice")!;
 const canvas = document.querySelector<HTMLInputElement>("#canvas")!;
+const parts = deviceLab ? document.querySelector<HTMLInputElement>("#parts")! : null;
 const agree = document.querySelector<HTMLButtonElement>("#agree")!;
 const decline = document.querySelector<HTMLButtonElement>("#decline")!;
 const entry = document.querySelector<HTMLFormElement>("#entry")!;
@@ -24,6 +25,7 @@ function clearVisit() {
   pending = undefined;
   consent = undefined;
   canvas.checked = false;
+  if (parts) parts.checked = false;
   code.value = "";
   status.textContent = "";
   receipt.value = "";
@@ -44,12 +46,21 @@ function start() {
   entry.hidden = result.hidden = true;
   choice.hidden = false;
   canvas.disabled = agree.disabled = decline.disabled = submit.disabled = code.disabled = false;
+  if (parts) parts.disabled = false;
   message.removeAttribute("role");
 }
 
 agree.addEventListener("click", () => {
   if (choice.hidden) return;
   consent = { revision: "study-v1", accepted: true, canvas: canvas.checked };
+  if (deviceLab && parts) {
+    parts.disabled = true;
+    if (parts.checked) consent = { ...consent, displayParts: true };
+    const length = parts.checked ? 64 : 32;
+    code.pattern = `[a-f0-9]{${length}}`;
+    code.title = `Use ${length} characters with digits and lowercase a–f.`;
+    document.querySelector<HTMLElement>("#format")!.textContent = code.title;
+  }
   choice.hidden = true;
   canvas.disabled = true;
   entry.hidden = false;
@@ -77,14 +88,14 @@ entry.addEventListener("submit", async event => {
   event.preventDefault();
   if (!consent || pending) return;
   const controller = pending = new AbortController();
-  const ticket = code.value;
+  const input = code.value;
   code.value = "";
   submit.disabled = code.disabled = true;
   status.textContent = deviceLab
     ? "Checking your code before measuring and submitting…"
     : "Checking your browser and submitting this visit…";
   try {
-    const response = await visit(ticket, consent, controller.signal);
+    const response = await visit(input, consent, controller.signal);
     if (controller.signal.aborted) return;
     finish("Visit received", deviceLab
       ? "Show this receipt to the test operator. Use a different code for the next visit."

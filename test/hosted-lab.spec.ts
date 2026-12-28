@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Request } from "@playwright/test";
+import { createHash, createHmac } from "node:crypto";
 import { build } from "vite";
 import { labConfig } from "../ops/build-lab.mjs";
 import { headers } from "../worker/policy.mjs";
@@ -20,6 +21,9 @@ const origin = "https://fieldbook.invalid";
 
 const valid = "b".repeat(32);
 const receipt = "c".repeat(32);
+const operatorCode = "0123456789abcdef".repeat(2) + "d".repeat(32);
+const v3Codes = [operatorCode, "b".repeat(32) + "d".repeat(32), "b".repeat(32) + "e".repeat(32)];
+const v3Tickets = v3Codes.map(code => createHash("sha256").update("fieldbook:lab-v3:" + code).digest("hex").slice(0, 32));
 
 async function mockLab(context: BrowserContext, gates: { check?: Promise<void>; module?: Promise<void>; receipt?: Promise<void> }) {
   const assets = await labAssets();
@@ -46,7 +50,7 @@ async function mockLab(context: BrowserContext, gates: { check?: Promise<void>; 
       if (request.method() === "POST" && path === "/v1/check") {
         calls.push("check");
         checks.push(request);
-        if (request.postDataJSON().ticket !== valid) return route.fulfill({ status: 403 });
+        if (![valid, ...v3Tickets].includes(request.postDataJSON().ticket)) return route.fulfill({ status: 403 });
         await gates.check;
         return route.fulfill({ status: 204 });
       }
@@ -81,7 +85,12 @@ test.describe("phone consent", () => {
     expect(cardTop).toBeGreaterThanOrEqual(introBottom);
     await expect(agree).toBeInViewport({ ratio: 1 });
     await expect(decline).toBeInViewport({ ratio: 1 });
+    const parts = page.getByLabel(/Compare display parts/);
+    await expect(parts).toBeInViewport({ ratio: 1 });
+    await expect(parts).not.toBeChecked();
+    await expect(page.getByLabel(/Include a canvas drawing/)).toBeInViewport({ ratio: 1 });
     await agree.tap({ trial: true });
+    await parts.check();
     await page.getByLabel(/Include a canvas drawing/).check();
     await decline.tap();
     await expect(page.getByRole("heading", { name: "Visit declined" })).toBeVisible();
@@ -112,6 +121,8 @@ test("lab waits for consent and code approval, then clears the completed visit",
   await page.goto(origin);
   await expect(agree).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole("button", { name: "Decline" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByLabel(/Compare display parts/)).toBeInViewport({ ratio: 1 });
+  await expect(drawing).toBeInViewport({ ratio: 1 });
   await expect(drawing).not.toBeChecked();
   await expect(code).toBeHidden();
   await idle();
@@ -161,6 +172,159 @@ test("lab waits for consent and code approval, then clears the completed visit",
   await expect(code).toBeHidden();
   await expect(code).toHaveValue("");
   await expect(page.locator("#receipt")).toHaveText("");
+  expect(unexpected).toEqual([]);
+});
+
+test("V3 validates one code, reads the screen once and clears the opt-in after submission", async ({ page, context }) => {
+  const { checks, visits, calls, unexpected } = await mockLab(context, {});
+  await observeReads(page);
+  await page.goto(origin);
+  const parts = page.getByLabel(/Compare display parts/);
+  const drawing = page.getByLabel(/Include a canvas drawing/);
+  const agree = page.locator("#agree");
+  const code = page.getByLabel("One-use code");
+  const submit = page.locator("#submit");
+  await expect(parts).toBeVisible();
+  await expect(parts).not.toBeChecked();
+  await parts.check();
+  await agree.click();
+  await expect(page.locator("#format")).toContainText("64");
+  for (const invalid of [valid, operatorCode.toUpperCase()]) {
+    await code.fill(invalid);
+    await submit.click();
+    await expect(code).toBeEditable();
+    expect(await code.evaluate((el: HTMLInputElement) => el.validity.patternMismatch)).toBe(true);
+  }
+  expect(calls).toEqual([]);
+  expect(await page.evaluate(() => Reflect.get(window, "reads"))).toEqual([]);
+  await code.fill(operatorCode);
+  await submit.click();
+  await expect(page.locator("#receipt")).toHaveText(receipt);
+  expect(calls).toEqual(["check", "module", "submit"]);
+  expect(checks[0].postDataJSON()).toEqual({ ticket: v3Tickets[0] });
+  const available = { status: "available", token: expect.stringMatching(/^[a-f0-9]{64}$/) };
+  expect(visits[0].postDataJSON()).toEqual({
+    ticket: v3Tickets[0], consent: { revision: "study-v1", accepted: true, canvas: false, displayParts: true },
+    freshness: "fresh", observation: {
+      version: 1, groups: [available, available, available, available, { status: "skipped" }],
+      displayParts: { resolution: available, depth: available },
+    },
+  });
+  for (const request of [...checks, ...visits]) {
+    const wire = JSON.stringify([request.url(), request.headers(), request.postData()]);
+    expect(wire).not.toContain(operatorCode.slice(0, 32));
+    expect(wire).not.toContain(operatorCode.slice(32));
+  }
+  const reads: string[] = await page.evaluate(() => Reflect.get(window, "reads"));
+  expect(reads.filter(name => ["width", "height", "colorDepth", "drawing"].includes(name)))
+    .toEqual(["width", "height", "colorDepth"]);
+  expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
+  await page.locator("#restart").click();
+  await expect(parts).not.toBeChecked();
+  await expect(drawing).not.toBeChecked();
+  await expect(code).toHaveValue("");
+  await agree.click();
+  await expect(page.locator("#format")).toContainText("32");
+  await code.fill(operatorCode);
+  await submit.click();
+  expect(await code.evaluate((el: HTMLInputElement) => el.validity.patternMismatch)).toBe(true);
+  expect(calls).toEqual(["check", "module", "submit"]);
+  expect(unexpected).toEqual([]);
+});
+
+test("V3 scopes the normalized screen size to its booking even when the browser blocks color depth", async ({ page, context }) => {
+  const { checks, visits, unexpected } = await mockLab(context, {});
+  await page.addInitScript(() => {
+    Object.defineProperties(screen, {
+      width: { value: 800 }, height: { value: 600 },
+      colorDepth: { get() { throw new DOMException("", "SecurityError"); } },
+    });
+  });
+  await page.goto(origin);
+  for (const [i, code] of v3Codes.entries()) {
+    await expect(page.locator("#parts")).toBeVisible();
+    await page.locator("#parts").check();
+    await page.locator("#agree").click();
+    await page.locator("#code").fill(code);
+    await page.locator("#submit").click();
+    await expect(page.locator("#receipt")).toHaveText(receipt);
+    expect(checks[i].postDataJSON()).toEqual({ ticket: v3Tickets[i] });
+    const { observation } = visits[i].postDataJSON();
+    const token = createHmac("sha256", code.slice(32)).update('["display-v3","resolution",[600,800]]').digest("hex");
+    expect(observation.groups[1]).toEqual({ status: "blocked" });
+    expect(observation.displayParts).toEqual({
+      resolution: { status: "available", token }, depth: { status: "blocked" },
+    });
+    await page.locator("#restart").click();
+  }
+  expect(unexpected).toEqual([]);
+});
+
+for (const action of ["cancel", "pagehide"] as const) {
+  test(`V3 clears pending approval on ${action} without late reads`, async ({ page, context }) => {
+    let release!: () => void;
+    const check = new Promise<void>(resolve => { release = resolve; });
+    const { checks, calls, unexpected } = await mockLab(context, { check });
+    await observeReads(page);
+    await page.goto(origin);
+    const parts = page.locator("#parts");
+    await expect(parts).toBeVisible();
+    await parts.check();
+    await page.locator("#canvas").check();
+    await page.locator("#agree").click();
+    await page.locator("#code").fill(operatorCode);
+    try {
+      await page.locator("#submit").click();
+      await expect.poll(() => checks.length).toBe(1);
+      await expect(page.locator("#code")).toHaveValue("");
+      if (action === "cancel") {
+        await page.locator("#cancel").click();
+        await expect(page.getByRole("heading", { name: "Visit cancelled" })).toBeVisible();
+        await page.locator("#restart").click();
+      } else {
+        await page.evaluate(() => {
+          window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+          window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+        });
+      }
+    } finally {
+      release();
+    }
+    await expect(parts).toBeEnabled();
+    await expect(parts).not.toBeChecked();
+    await expect(page.locator("#canvas")).not.toBeChecked();
+    await expect(page.locator("#code")).toHaveValue("");
+    expect(await page.evaluate(() => Reflect.get(window, "reads"))).toEqual([]);
+    expect(await context.cookies()).toEqual([]);
+    expect(calls).toEqual(["check"]);
+    expect(unexpected).toEqual([]);
+  });
+}
+
+test("a stalled V3 tag keeps every completed group and the other tag at the same deadline", async ({ page, context }) => {
+  const { calls, visits, unexpected } = await mockLab(context, {});
+  await page.addInitScript(() => {
+    const sign = crypto.subtle.sign.bind(crypto.subtle);
+    crypto.subtle.sign = (algorithm, key, bytes) => {
+      const [, name] = JSON.parse(new TextDecoder().decode(bytes));
+      if (name === "depth") return new Promise<ArrayBuffer>(() => {});
+      return sign(algorithm, key, bytes);
+    };
+  });
+  await page.goto(origin);
+  await expect(page.locator("#parts")).toBeVisible();
+  await page.locator("#parts").check();
+  await page.locator("#canvas").check();
+  await page.locator("#agree").click();
+  await page.locator("#code").fill(operatorCode);
+  await page.locator("#submit").click();
+  await expect(page.locator("#receipt")).toHaveText(receipt, { timeout: 10000 });
+  expect(calls).toEqual(["check", "module", "submit"]);
+  const available = { status: "available", token: expect.stringMatching(/^[a-f0-9]{64}$/) };
+  expect(visits[0].postDataJSON().observation).toEqual({
+    version: 1, groups: Array(5).fill(available),
+    displayParts: { resolution: available, depth: { status: "timeout" } },
+  });
   expect(unexpected).toEqual([]);
 });
 

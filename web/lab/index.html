@@ -27,7 +27,7 @@
       <section class="intro" aria-labelledby="title">
         <p class="eyebrow">Browser compatibility</p>
         <h1 id="title">Check this <em>browser</em></h1>
-        <p class="lead">For authorized, supervised test devices only. No login or participant recruitment.</p>
+        <p class="lead">Authorized, supervised test devices only.</p>
         <div class="notes">
           <details>
             <summary>
@@ -38,8 +38,9 @@
               What we compare
             </summary>
             <p>The lab compares browser platform and vendor, screen size and color depth, touch capacity and processor count, languages and time zone. The drawing is optional.</p>
-            <p>After you submit a valid code, this page sends comparison tokens and availability results for these groups. Individual readings and drawing pixels stay here.</p>
-            <p>A temporary session cookie marks a prior visit. Its value is the same for every device. The lab receives the marker check, your code and your choices for this visit.</p>
+            <p>After you submit a valid code, this page sends comparison tokens and availability results for these groups. Raw readings and drawing pixels stay here.</p>
+            <p>If you choose V3, the lab also receives temporary keyed tags to compare screen dimensions and color depth separately within this check. The 64-character code and its key stay here. We send a one-use ticket derived from the code.</p>
+            <p>A temporary session cookie marks a prior visit. Its value is the same for every device. The lab receives the marker check, a one-use ticket and your choices for this visit.</p>
           </details>
           <details>
             <summary>
@@ -49,8 +50,8 @@
               </svg>
               Privacy and retention
             </summary>
-            <p>Cloudflare sees page requests even if you decline. After submission, the lab converts the IP address and network operator seen at the edge into keyed tags when available.</p>
-            <p>The test operator deletes temporary test records after the checks, within 48 hours. Cloudflare D1 Free can retain recovery history for up to 7 days. Ask the test operator to delete a visit using its receipt.</p>
+            <p>No login or participant recruitment. Cloudflare sees page requests even if you decline. After submission, the lab converts the IP address and network operator seen at the edge into keyed tags when available.</p>
+            <p>The test operator deletes test records, including V3 tags, within 48 hours. Cloudflare D1 Free can retain recovery history for up to 7 days. Ask the test operator to delete a visit using its receipt.</p>
           </details>
         </div>
       </section>
@@ -58,12 +59,19 @@
       <section class="card" aria-label="Lab visit">
         <div id="choice">
           <h2 tabindex="-1">Your choice for this visit</h2>
-          <p>We check a session cookie and compare browser, screen, hardware and regional settings. Comparison tokens can link visits.</p>
+          <p>We check a session cookie. Tags for browser, screen, hardware and region can link visits.</p>
           <label class="option">
             <input id="canvas" type="checkbox" autocomplete="off" disabled>
             <span>
               <span class="option-title">Include a canvas drawing <small>Optional</small></span>
-              <span class="option-description">Compare a circle. The image stays here.</span>
+              <span class="option-description">Compare a circle. Pixels stay here.</span>
+            </span>
+          </label>
+          <label class="option">
+            <input id="parts" type="checkbox" autocomplete="off" disabled>
+            <span>
+              <span class="option-title">Compare display parts <small>V3 optional</small></span>
+              <span class="option-description">Send separate screen size and color depth tags for this check. Raw values stay here.</span>
             </span>
           </label>
           <div class="actions">
@@ -73,7 +81,7 @@
             </button>
             <button id="decline" type="button" class="secondary" disabled>Decline</button>
           </div>
-          <p class="hint">Measurements start only after you submit a valid code.</p>
+          <p class="hint">Only a valid code starts the checks.</p>
           <noscript>JavaScript is unavailable. No measurements can be made. Please tell the test operator.</noscript>
         </div>
 
@@ -81,7 +89,7 @@
           <h2 tabindex="-1">Enter your code</h2>
           <p>Use a different code from the test operator for every visit. A valid code starts the checks you agreed to.</p>
           <label for="code">One-use code</label>
-          <input id="code" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
+          <input id="code" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
                  required pattern="[a-f0-9]{32}" aria-describedby="format" placeholder="Paste your code"
                  title="Use 32 characters with digits and lowercase a–f.">
           <p id="format" class="hint">Use 32 characters with digits and lowercase a–f.</p>
