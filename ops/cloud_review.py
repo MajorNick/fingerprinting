@@ -51,10 +51,10 @@ def check(ok, where, reason):
         raise InvalidLog(f"{where}: {reason}")
 
 
-def rows(name):
+def rows(name, folder=None):
     filename = name + ".csv"
     try:
-        with (FOLDER / filename).open(encoding="utf8", newline="") as source:
+        with ((folder or FOLDER) / filename).open(encoding="utf8", newline="") as source:
             reader = csv.DictReader(source, strict=True)
             check(reader.fieldnames == HEADERS[name], filename, "unexpected header")
             for row in reader:
@@ -105,9 +105,9 @@ def schedule():
     return plan
 
 
-def read_visits(plan):
+def read_visits(plan, folder=None):
     cases = {case: [] for case in plan}
-    for row, where in rows("visits"):
+    for row, where in rows("visits", folder):
         case = row["case"]
         check(case in plan, where, "unscheduled case")
         prior = cases[case]

@@ -1,0 +1,9 @@
+case,device,os,browser,ended,cleared,note
+M01,iPhone 16,iOS 18,Safari,yes,yes,Safari offered to reduce protections during the final reload. Protections left unchanged.
+M02,Pixel 9,Android 15,Chrome,yes,yes,Corrected altered punctuation before navigating. On the first return a dropped letter led to a placeholder. Re-entered the host and verified Chrome site information and lab before issuing a ticket. No submission to the placeholder.
+M03,iPhone 14 Pro,iOS 16,Safari,yes,yes,Both actions fit in normal and private Safari. The only measured visits were private.
+M04,Galaxy S24,Android 16,Chrome,yes,yes,Verified the target in Chrome site information. Waited for the remote keyboard to finish before navigating.
+M05,iPhone 16,iOS 18,Safari,yes,yes,Safari offered to reduce protections on reload. Protections left unchanged.
+M06,Pixel 9,Android 15,Chrome,yes,yes,Confirmed the secure lab in Chrome. Used individual keystrokes for host entry on both returns.
+M07,iPhone 14 Pro,iOS 16,Safari,yes,yes,The normal start saw a pre-existing marker. BrowserStack cookie persistence was off before the visit and on recheck. Starting freshness unverified. Both returns showed fresh markers.
+M08,Galaxy S24,Android 16,Chrome,yes,yes,Verified secure lab and Incognito indicator on each step. Waited for the remote keyboard to finish.

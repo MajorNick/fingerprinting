@@ -2,7 +2,9 @@
 
 ## Start here
 
-**V2 collector deployed** · [Open the lab](https://fieldbook-q7.nika-tchighladze.workers.dev/) · [Mobile test protocol](docs/study/v2-mobile/protocol.md) · [Run the local checks](docs/study/v2.md) · [Research and priorities](docs/research/2026-12-28-upgrade-priorities.md)
+**V2 collector deployed** · [Open the lab](https://fieldbook-q7.nika-tchighladze.workers.dev/) · [Explore the eight phone bookings](output/v2-mobile.html) · [Results and caveats](docs/study/v2-mobile/results.md) · [Run the local checks](docs/study/v2.md) · [Research and priorities](docs/research/2026-12-28-upgrade-priorities.md)
+
+The V2 mobile checks delivered 120 readings across 24 visits. Four basic groups agreed on 7/8 first returns. Including the drawing reduced this to 6/8. All 16 return addresses matched the respective starting address. One starting marker was already present. The [interactive report](output/v2-mobile.html) includes a fresh-start filter. The checks cannot establish identification accuracy or the false-link rate.
 
 The hosted V2 collector preserves groups completed before the deadline. It still requires a fresh code and consent for each visit. Recognition stays off. Use `./start-study --diagnostics` for a supervised, two-visit component check on this computer. Run `python3 -m study.comparison --summary` for a synthetic comparison of six offline policies. The [pilot explorer](output/v2-agreement.html) uses the earlier BrowserStack agreement counts.
 

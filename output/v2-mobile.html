@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Fieldbook · V2 mobile checks</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#172f2a;--forest:#0c624e;--pale:#def0e7;--paper:#faf9f4;--rule:#d9dfd8;--faint:#526861;--orange:#9f4517;--peach:#ffe8d5}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,main,footer{max-width:1180px;margin:auto;padding:0 36px}
+header{display:flex;align-items:center;justify-content:space-between;padding-block:19px;border-bottom:1px solid var(--rule)}
+.brand{display:flex;align-items:center;gap:10px;font: bold 24px Georgia,serif;letter-spacing:-1px}
+.brand svg{width:35px;height:35px}
+.meta{color:var(--faint);font-size:13px}
+section{margin:40px 0}
+.eyebrow{color:var(--forest);font-weight:750;letter-spacing:.15em;text-transform:uppercase;font-size:11px;margin:0 0 8px}
+h1,h2,p{margin:0}
+h1,h2{font-family:Georgia,serif;font-weight:400;letter-spacing:-.035em;line-height:1.12}
+h1{font-size:clamp(38px,4.5vw,60px)}
+h1 em{color:var(--forest)}
+h2{font-size:32px}
+.intro{display:grid;grid-template-columns:1.55fr 1fr;align-items:end;gap:28px;margin:38px 0 30px}
+.intro>p{color:var(--faint);font-size:16px;max-width:45ch}
+.totals{display:grid;grid-template-columns:repeat(4,1fr);background:#143f35;color:white;border-radius:14px;padding:22px 2px;margin:25px 0 38px}
+.totals div{border-left:1px solid #47685f;padding:0 23px}
+.totals div:first-child{border:0}
+.totals span{display:block;font:34px Georgia,serif;line-height:1.05;color:#fff6de}
+.totals small{color:#deeee7;display:block;font-size:13px;margin-top:6px}
+.topline,.toolbar,.tabs,.filters,.legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.topline,.toolbar{justify-content:space-between}
+.toolbar{margin:18px 0}
+.legend{font-size:13px;color:var(--faint);gap:16px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.dot{border-radius:50%;display:inline-block;width:9px;height:9px;background:#21765e}
+.delta{background:#c56227;border-radius:2px;transform:rotate(45deg)}
+.miss{background:#687470;border-radius:2px;height:3px}
+button,select{cursor:pointer;font:600 13px system-ui;color:var(--ink);border:1px solid #cdd8d0;background:white;padding:9px 12px;min-height:40px;border-radius:8px}
+button:hover,select:hover{border-color:var(--forest)}
+button:focus-visible,select:focus-visible{outline:3px solid #ba7330;outline-offset:2px}
+.tabs{padding:3px;background:#e4e9e4;border-radius:10px;gap:1px}
+.tabs button,#reset{background:none;border-color:transparent}
+.tabs button[aria-pressed=true]{background:#fff;box-shadow:0 1px 4px #172f2a20;border-color:#d2ded7;color:var(--forest)}
+#reset{text-decoration:underline;color:var(--forest)}
+#summary{color:var(--ink);font-size:14px;border-top:1px solid var(--rule);padding:12px 0}
+.scope{display:flex;gap:9px 18px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#fff3de;color:#68401f;font-size:13px;padding:12px 14px;border-radius:9px;margin:0 0 14px}
+.scope p{max-width:78ch}.scope label{font-weight:650;display:inline-flex;gap:7px;align-items:center;cursor:pointer}
+.scope input{margin:0;width:17px;height:17px;accent-color:var(--forest)}
+.flag{color:#85411e;font-weight:650}
+table{width:100%;border-spacing:0;border:1px solid var(--rule);border-radius:11px;overflow:hidden;background:#fff;font-size:13px}
+th,td{text-align:left;padding:12px 10px;border-bottom:1px solid #e3e7e2}
+thead{background:#eef1ec;color:#435952}
+th{font-weight:650}
+th:first-child{padding-left:16px}
+tbody tr:last-child>*{border-bottom:0}
+tbody tr:hover{background:#fafbf8}
+tbody small{display:block;font-weight:400;font-size:12px;color:var(--faint)}
+.status{display:inline-flex;align-items:center;gap:6px;border-radius:6px;padding:4px 9px;color:#125642;background:var(--pale);font-size:12px;font-weight:600}
+.status.diff{background:var(--peach);color:var(--orange)}
+.status.unpaired{color:#4c5551;background:#e8edea}
+.status::before{content:"";height:6px;width:6px;border-radius:50%;background:currentColor}
+.status.diff::before{border-radius:1px;transform:rotate(45deg)}
+.status.unpaired::before{border-radius:0;height:2px}
+.caption{font-size:13px;color:var(--faint);margin:12px 0;max-width:100ch}
+.control{border-top:1px solid var(--rule);padding-top:30px;display:grid;grid-template-columns:1fr 1fr;gap:42px;align-items:start}
+.control p:not(.eyebrow){margin-top:12px;color:var(--faint)}
+.control table{margin-top:5px}
+.control th,.control td{padding:13px 15px}
+.control b{color:var(--forest)}
+footer{padding-block:20px 34px;border-top:1px solid var(--rule);color:var(--faint);font-size:13px;display:flex;justify-content:space-between;gap:14px}
+@media(max-width:1080px){
+  header,main,footer{padding-inline:24px}
+  th,td{padding-inline:6px}
+  .status{padding-inline:6px}
+  .totals div{padding-inline:16px}
+}
+@media(max-width:960px){
+  .intro,.control{grid-template-columns:1fr;gap:14px}
+  .intro>p{max-width:65ch}
+  #grid,#grid tbody{display:block;border:0;background:none;overflow:visible}
+  #grid thead{position:absolute;height:1px;width:1px;clip-path:inset(50%);overflow:hidden}
+  #grid tbody{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  #grid tr{background:#fff;border:1px solid var(--rule);border-radius:10px;padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:5px}
+  #grid td,#grid th{border:0;padding:0}
+  #grid th{grid-column:1/-1;padding-bottom:8px;border-bottom:1px solid var(--rule);font-size:16px}
+  #grid td{display:flex;justify-content:space-between;align-items:center;min-height:27px}
+  #grid td::before{content:attr(data-col);color:var(--faint)}
+  #grid td:nth-child(n+4){grid-column:1/-1}
+  #grid td:nth-child(2){margin-right:12px}
+  #grid td:nth-child(3){margin-left:12px}
+  .totals small{font-size:12px}
+}
+@media(max-width:700px){
+  header,main,footer{padding-inline:16px}
+  header{padding-block:12px}
+  .brand{font-size:21px}
+  .meta{max-width:130px;text-align:right;font-size:12px}
+  .intro{margin:26px 0 16px}
+  .intro>p{font-size:15px}
+  .totals{grid-template-columns:1fr 1fr;row-gap:16px;padding-block:17px;margin:20px 0 26px}
+  .totals div{padding-inline:12px}
+  .totals div:nth-child(3){border:0}
+  .totals span{font-size:29px}
+  h2{font-size:28px}
+  section{margin:26px 0}
+  .toolbar{align-items:start;flex-direction:column;margin:12px 0}
+  .tabs,.filters{width:100%;gap:4px}
+  .tabs button,select{flex:1 1 0;padding-inline:5px}
+  select{min-width:0}
+  #reset{padding-inline:5px}
+  #grid tbody{grid-template-columns:1fr}
+  .control th,.control td{padding:10px 7px}
+  footer{flex-direction:column}
+}
+@media print{
+  .toolbar{display:none}
+  #grid{display:table;width:100%}
+  #grid tbody{display:table-row-group}
+  #grid thead{position:static;clip-path:none}
+  #grid tr{display:table-row}
+  #grid td,#grid th{display:table-cell;padding:6px 2px}
+  #grid td::before{content:none}
+  body{background:white}
+  .totals span,.totals small{color:#143f35}
+}
+</style>
+<body>
+<header>
+<div class="brand"><svg viewBox="0 0 42 42" fill="none" aria-hidden="true"><path d="M5 14 27 4l9 21-21 12Z" fill="#e7b35d" stroke="#163e35" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 9 31 5l4 26-23 5Z" fill="#fffef9" stroke="#163e35" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 5c7 .8 16 1.8 23 3l-4 28c-7-1.1-16-2.5-23-3.1Z" fill="#126553" stroke="#163e35" stroke-width="1.6" stroke-linejoin="round"/><path d="M19 13c3.5.3 8.1 1 12 1.8M18.4 17.6l9.3 1.4" stroke="#fffef9" stroke-width="1.7" stroke-linecap="round"/></svg>Fieldbook</div>
+<div class="meta">V2 mobile checks · 28 December 2026</div>
+</header>
+<main>
+<section class="intro">
+<div><p class="eyebrow">BrowserStack Live · Physical phones</p><h1>What repeated in<br><em>private browsing?</em></h1></div>
+<p>Each booking included two returns in fresh private tabs. We compared each return with the original visit. Agreement alone cannot tell us which phone returned.</p>
+</section>
+<div class="totals" aria-label="Full test run">
+<div><span id="bookings"></span><small>Phone bookings</small></div>
+<div><span id="visits"></span><small>Complete visits</small></div>
+<div><span id="available"></span><small>Available readings</small></div>
+<div><span id="changed"></span><small>Returns with IP change</small></div>
+</div>
+<section>
+<div class="topline">
+<h2>Compare returns</h2>
+<div class="legend"><span><i class="dot"></i>Same</span><span><i class="dot delta"></i>Changed</span><span><i class="dot miss"></i>Unpaired</span></div>
+</div>
+<div class="toolbar">
+<div class="tabs" role="group" aria-label="Return number"><button id="r1" aria-pressed="true">First return</button><button id="r2" aria-pressed="false">Second return</button></div>
+<div class="filters"><select id="browser" aria-label="Browser"><option value="">Both browsers</option><option>Safari</option><option>Chrome</option></select>
+<select id="mode" aria-label="Start mode"><option value="">Both starts</option><option value="normal">Normal start</option><option value="private">Private start</option></select>
+<button id="reset">Reset</button></div>
+</div>
+<div class="scope"><p id="note"></p><label><input type="checkbox" id="fresh">Fresh starts only</label></div>
+<p id="summary" role="status"></p>
+<table id="grid" aria-label="Group agreement for each phone">
+<thead><tr><th scope="col">Device</th><th scope="col">Start</th><th scope="col">Gap</th><th scope="col">Environment</th><th scope="col">Display</th><th scope="col">Hardware</th><th scope="col">Region</th><th scope="col">Drawing</th></tr></thead>
+<tbody></tbody></table>
+<p class="caption">Gaps are measured from the original accepted visit. Four basic groups exclude the optional drawing. A missing reading earns no agreement. Each row is one booking, and the two returns share that booking.</p>
+</section>
+<section class="control">
+<div><p class="eyebrow">Separate offline test</p><h2>What V2 kept during a delay</h2>
+<p>We held one operation open past the three-second deadline in Chromium. The counts show how many of the five readings arrived. Each result repeated three times on each build.</p>
+<p>The drawing waits for the basic checks. A stalled display check also kept the drawing from starting.</p></div>
+<table aria-label="Readings retained in offline delay tests"><thead><tr><th>Test condition</th><th>Previous</th><th>V2</th></tr></thead><tbody id="controls"><tr><td>No delay</td><td>5 / 5</td><td><b>5 / 5</b></td></tr><tr><td>Drawing stalled</td><td>0 / 5</td><td><b>4 / 5</b></td></tr><tr><td>Display stalled</td><td>0 / 5</td><td><b>3 / 5</b></td></tr></tbody></table>
+</section>
+</main>
+<footer><span>Fieldbook · Worker 06120891</span><span>Supervised test devices only. Recognition and false links remain unmeasured.</span></footer>
+<noscript>Open the mobile study results in the project folder for a text version of the data.</noscript>
+<script type="application/json" id="run-data">{"bookings":8,"visits":24,"available":120,"complete":24,"fresh_starts":7,"native":24,"counts":{"r1":{"normal":{"n":4,"basic":3,"five":3,"incomplete":0},"private":{"n":4,"basic":4,"five":3,"incomplete":0}},"r2":{"normal":{"n":4,"basic":3,"five":3,"incomplete":0},"private":{"n":4,"basic":4,"five":3,"incomplete":0}}},"fresh_only":{"r1":{"normal":{"n":3,"basic":2,"five":2,"incomplete":0},"private":{"n":4,"basic":4,"five":3,"incomplete":0}},"r2":{"normal":{"n":3,"basic":2,"five":2,"incomplete":0},"private":{"n":4,"basic":4,"five":3,"incomplete":0}}},"returns":[{"case":"M01","device":"iPhone 16","os":"iOS 18","browser":"Safari","start":"normal","start_marker":"fresh","step":"r1","seconds":305,"timing":"in_window","native":"yes","prior_closed":"yes","marker":"fresh","address":"same","operator":"same","pair":["same","diff","same","same","diff"]},{"case":"M01","device":"iPhone 16","os":"iOS 18","browser":"Safari","start":"normal","start_marker":"fresh","step":"r2","seconds":367,"timing":"in_window","native":"yes","prior_closed":"yes","marker":"fresh","address":"same","operator":"same","pair":["same","diff","same","same","diff"]},{"case":"M02","device":"Pixel 9","os":"Android 15","browser":"Chrome","start":"private","start_marker":"fresh","step":"r1","seconds":305,"timing":"in_window","native":"yes","prior_closed":"yes","marker":"fresh","address":"same","operator":"same","pair":["same","same","same","same","same"]},{"case":"M02","device":"Pixel 9","os":"Android 15","browser":"Chrome","start":"private","start_marker":"fresh","step":"r2","seconds":389,"timing":"in_window","native":"yes","prior_closed":"yes","marker":"fresh","address":"same","operator":"same","pair":["same","same","same","same","same"]},{"case":"M03","device":"iPhone 14 Pro","os":"iOS 16","browser":"Safari","start":"private","start_marker":"fresh","step":"r1","seconds":305,"timing":"in_window","native":"yes","prior_closed":"yes","marker":"fresh","address":"same","operator":"same","pair":["same","same","same","same","same"]},{"case":"M03","device":"iPhone 14 Pro","os":"iOS 16","browser":"Safari","start":"private","start_marker":"fresh","step":"r2","seconds":367,"timing":"in_window","native":"yes","prior_closed":"yes","marker":"fresh","address":"same","operator":"same","pair":["same","same","same","same","same"]},{"case":"M04","device":"Galaxy S24","os":"Android 16","browser":"Chrome","start":"normal","start_marker":"fresh","step":"r1","seconds":305,"timing":"in_window","native":"yes","prior_closed":"yes","marker":"fresh","address":"same","operator":"same","pair":["same","same","same","same","same"]},{"case":"M04","device":"Galaxy S24","os":"Android 16","browser":"Chrome","start":"normal","start_marker":"fresh","step":"r2","seconds":409,"timing":"in_window","native":"yes","prior_closed":"yes","marker":"fresh","address":"same","operator":"same","pair":["same","same","same","same","same"]},{"case":"M05","device":"iPhone 16","os":"iOS 18","browser":"Safari","start":"private","start_marker":"fresh","step":"r1","seconds":306,"timing":"in_window","native":"yes","prior_closed":"yes","marker":"fresh","address":"same","operator":"same","pair":["same","same","same","same","diff"]},{"case":"M05","device":"iPhone 16","os":"iOS 18","browser":"Safari","start":"private","start_marker":"fresh","step":"r2","seconds":367,"timing":"in_window","native":"yes","prior_closed":"yes","marker":"fresh","address":"same","operator":"same","pair":["same","same","same","same","diff"]},{"case":"M06","device":"Pixel 9","os":"Android 15","browser":"Chrome","start":"normal","start_marker":"fresh","step":"r1","seconds":306,"timing":"in_window","native":"yes","prior_closed":"yes","marker":"fresh","address":"same","operator":"same","pair":["same","same","same","same","same"]},{"case":"M06","device":"Pixel 9","os":"Android 15","browser":"Chrome","start":"normal","start_marker":"fresh","step":"r2","seconds":393,"timing":"in_window","native":"yes","prior_closed":"yes","marker":"fresh","address":"same","operator":"same","pair":["same","same","same","same","same"]},{"case":"M07","device":"iPhone 14 Pro","os":"iOS 16","browser":"Safari","start":"normal","start_marker":"present","step":"r1","seconds":306,"timing":"in_window","native":"yes","prior_closed":"yes","marker":"fresh","address":"same","operator":"same","pair":["same","same","same","same","same"]},{"case":"M07","device":"iPhone 14 Pro","os":"iOS 16","browser":"Safari","start":"normal","start_marker":"present","step":"r2","seconds":368,"timing":"in_window","native":"yes","prior_closed":"yes","marker":"fresh","address":"same","operator":"same","pair":["same","same","same","same","same"]},{"case":"M08","device":"Galaxy S24","os":"Android 16","browser":"Chrome","start":"private","start_marker":"fresh","step":"r1","seconds":307,"timing":"in_window","native":"yes","prior_closed":"yes","marker":"fresh","address":"same","operator":"same","pair":["same","same","same","same","same"]},{"case":"M08","device":"Galaxy S24","os":"Android 16","browser":"Chrome","start":"private","start_marker":"fresh","step":"r2","seconds":407,"timing":"in_window","native":"yes","prior_closed":"yes","marker":"fresh","address":"same","operator":"same","pair":["same","same","same","same","same"]}]}</script>
+<script>
+"use strict";
+const byId=id=>document.getElementById(id);
+const study=JSON.parse(byId("run-data").textContent);
+const entries=study.returns;
+const groups=["Environment","Display","Hardware","Region","Drawing"];
+const labels={same:"Same",diff:"Changed",unpaired:"Unpaired"};
+const mode=byId("mode"), browser=byId("browser");
+const fresh=byId("fresh");
+const marked=entries.filter(r=>r.step==="r1"&&r.start_marker!=="fresh").map(r=>r.case);
+byId("note").textContent=marked.join(", ")+" had a session marker on the first visit. Its origin is unknown. Use the filter to exclude uncertain starts from the table and comparison counts.";
+const out=document.querySelector("#grid tbody");
+let step="r1";
+byId("bookings").textContent=study.bookings;
+byId("visits").textContent=study.complete+" / "+study.visits;
+byId("available").textContent=study.available+" / "+(study.visits*5);
+byId("changed").textContent=entries.filter(r=>r.address==="diff").length+" / "+entries.filter(r=>r.address!=="unverified").length;
+function paint(){
+  byId("r1").setAttribute("aria-pressed",String(step==="r1"));
+  byId("r2").setAttribute("aria-pressed",String(step==="r2"));
+  const rows=entries.filter(r=>r.step===step&&(!fresh.checked||r.start_marker==="fresh")&&(!mode.value||r.start===mode.value)&&(!browser.value||r.browser===browser.value));
+  const count=n=>rows.filter(r=>r.pair.slice(0,n).every(v=>v==="same")).length;
+  byId("summary").textContent=(step==="r1"?"First":"Second")+" return · "+count(4)+" of "+rows.length+" agreed on all four basic groups. "+count(5)+" of "+rows.length+" agreed with drawing included.";
+  if(rows.length===0)byId("summary").textContent="No returns in this selection.";
+  out.replaceChildren();
+  for(const row of rows){
+    const tr=out.insertRow();
+    const title=document.createElement("th");
+    title.scope="row";
+    title.textContent=row.device;
+    const detail=document.createElement("small");
+    detail.textContent=row.os+" · "+row.browser+" · "+row.case;
+    title.append(detail);
+    if(row.start_marker!=="fresh"){
+      const flag=document.createElement("small");
+      flag.className="flag";
+      flag.textContent=row.start_marker==="present"?"Marker present":"Start unverified";
+      title.append(flag);
+    }
+    tr.append(title);
+    const start=tr.insertCell();
+    start.dataset.col="Start";
+    start.textContent=row.start==="normal"?"Normal":"Private";
+    const seconds=tr.insertCell();
+    seconds.dataset.col="Gap";
+    seconds.textContent=row.seconds+" s";
+    row.pair.forEach((value,i)=>{
+      const td=tr.insertCell();
+      td.dataset.col=groups[i];
+      const span=document.createElement("span");
+      span.textContent=labels[value];
+      span.className="status "+value;
+      td.append(span);
+    });
+  }
+}
+for(const key of ["r1","r2"])byId(key).onclick=()=>{step=key;paint()};
+for(const el of [mode,browser,fresh])el.onchange=paint;
+byId("reset").onclick=()=>{mode.value=browser.value="";fresh.checked=false;step="r1";paint()};
+paint();
+</script>
+</body>
+</html>
