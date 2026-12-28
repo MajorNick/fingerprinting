@@ -149,36 +149,62 @@ def example():
 
 
 def summary(data):
+    unknowns = {"tie": "tie", "no_match": "no match", "missing": "missing group",
+                "collection_failed": "collection failed"}
+    visits = {"valid": "collected", "collection_failed": "collection failed",
+              "deviation": "deviation", "unverified": "unverified", "withdrawn": "withdrawn",
+              "expired": "expired", "no_show": "no show", "declined": "declined"}
+
+    def breakdown(counts, labels, total):
+        require(isinstance(counts, dict) and counts.keys() <= labels.keys())
+        require(all(type(n) is int and n >= 0 for n in counts.values()))
+        require(sum(counts.values()) == total)
+        return ", ".join(f"{labels[k]} {n}" for k, n in sorted(counts.items()) if n)
+
+    enrollment = "{:<10}  {:>8}  {:>6}  {:>9}  {:>10}  {:>10}".format
     lines = ["Fieldbook V4 · Safari challenge",
              "Synthetic rehearsal" if data["source"] == "synthetic" else "Operator review",
              "Exploratory only · Recognition off", "",
-             "Enrollment    Verified   Unique   Ambiguous   Incomplete    Ceiling"]
+             enrollment("Enrollment", "Verified", "Unique", "Ambiguous", "Incomplete", "Ceiling")]
     for name in ("all", "normal", "private"):
         row = data["enrollment"][name]
         ceiling = "unmeasured" if row["ceiling"] is None else f"{row['ceiling']:.1%}"
-        lines.append(f"{name:<12} {row['verified']:>5}/{row['planned']} {row['unique']:>8} "
-                     f"{row['ambiguous']:>11} {row['incomplete']:>12} {ceiling:>10}")
+        lines.append(enrollment(name, f"{row['verified']}/{row['planned']}", row["unique"],
+                                row["ambiguous"], row["incomplete"], ceiling))
     if not data["pool_complete"]:
         lines.append("\nIncomplete enrollment. No decisions were scored.")
     if data["cases"] is None:
         lines.append("\nEnrollment check only. Return and unseen visits remain unmeasured.")
     else:
-        lines.extend(["", "Case   Valid   Correct   Wrong   Unknown   Unseen links"])
+        outcomes = "{:>7}  {:>5}  {:>7}  {:>7}".format
+        case = "{:<4}  {:>5}  {:<32}  {:>9}  {:>6}  {:>12}".format
+        lines.extend(["", case("Case", "Valid", outcomes("Correct", "Wrong", "Unknown", "U links"),
+                               "Attempted", "Scored", "Conservative")])
+        reasons = []
         for key, row in data["cases"].items():
-            counts = f"{key:<5} {row['valid']:>3}/{row['planned']}"
-            if not data["pool_complete"] or not row["valid"]:
-                lines.append(counts + "   unmeasured")
-                continue
-            unseen = key == "U"
-            lines.append(f"{counts} "
-                         f"{'-' if unseen else row['correct']:>9} "
-                         f"{'-' if unseen else row['wrong']:>7} {row['unknown']:>9} "
-                         f"{row['false_links'] if unseen else '-':>14}")
-        lines.append("N/P = normal/private start. S/C = same/changed address. U = unseen.")
+            observed = "unmeasured"
+            why = breakdown(row["reasons"], unknowns, row["unknown"] or 0)
+            if data["pool_complete"] and row["valid"]:
+                if key == "U":
+                    observed = outcomes("-", "-", row["unknown"], row["false_links"])
+                else:
+                    observed = outcomes(row["correct"], row["wrong"], row["unknown"], "-")
+                if why:
+                    reasons.append(f"{key} · {why}")
+            errors = "-"
+            if data["pool_complete"] and row["conservative_total"]:
+                errors = f"{row['conservative_errors']}/{row['conservative_total']}"
+            lines.append(case(key, f"{row['valid']}/{row['planned']}", observed,
+                              row["attempted"], row["scoreable"], errors))
+        lines.extend(["Valid visits include verified collection failures. Shown as valid/planned.",
+                      "Conservative = errors/attempts. Errors include unresolved attempts,",
+                      "wrong or unknown returns and any link on an unseen visit.",
+                      "N/P = normal/private start. S/C = same/changed address. U = unseen."])
+        if reasons:
+            lines.extend(["", "Unknown reasons", *reasons])
     lines.append("\nVisit coverage")
     for key, counts in data["coverage"].items():
-        totals = ", ".join(f"{k.replace('_', ' ')} {n}" for k, n in sorted(counts.items()))
-        lines.append(f"{key} · {totals}")
+        lines.append(f"{key} · {breakdown(counts, visits, 8 if key == 'anchor' else 4)}")
     if data["issues"]:
         lines.append("\nProtocol findings")
         for key, reasons in data["issues"].items():

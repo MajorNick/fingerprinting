@@ -15,6 +15,10 @@ def invoke(*options, data="", launcher=False):
     return subprocess.run([*cmd, *options], input=data, capture_output=True, text=True, timeout=10)
 
 
+def compact_rows(text):
+    return [" ".join(line.split()) for line in text.splitlines()]
+
+
 def intake(path):
     """Controlled fixture with eight unique starts. No browser or network."""
     from ops.v4_protocol import example
@@ -74,6 +78,34 @@ class V4Launch(unittest.TestCase):
         self.assertIn("Synthetic", self.accepted(launcher=True))
         self.assertEqual(self.accepted("--summary"), self.accepted(launcher=True))
 
+    def test_summary_pairs_observed_outcomes_with_conservative_errors_and_reasons(self):
+        text = self.accepted("--summary")
+        rows = compact_rows(text)
+        self.assertIn("Case Valid Correct Wrong Unknown U links Attempted Scored Conservative", rows)
+        self.assertIn("P-C 4/4 2 1 1 - 4 4 2/4", rows)
+        self.assertIn("U 4/4 - - 3 1 4 4 1/4", rows)
+        self.assertIn("N-C · no match 1, tie 3", rows)
+        self.assertIn("P-S · missing group 1, tie 1", rows)
+        self.assertNotRegex(text, r"[0-9a-f]{16}|T[1-4][ABC]|receipt")
+
+    def test_summary_rejects_unsafe_or_inconsistent_unknown_reasons(self):
+        from ops import v4
+        for reasons in ({"PRIVATE_RECORD": 3}, {"tie": "PRIVATE_RECORD"}, {"tie": 2},
+                        {"tie": True, "missing": 2}, {"tie": 4, "missing": -1}):
+            report = v4.example()
+            report["cases"]["N-S"]["reasons"] = reasons
+            with self.subTest(reasons=reasons):
+                with self.assertRaises(ValueError) as error:
+                    v4.summary(report)
+                self.assertNotIn("PRIVATE_RECORD", str(error.exception))
+
+    def test_summary_rejects_inconsistent_coverage(self):
+        from ops import v4
+        report = v4.example()
+        report["coverage"]["N-S"]["valid"] = 3
+        with self.assertRaises(ValueError):
+            v4.summary(report)
+
     def test_blank_template_and_visit_schedule(self):
         draft = json.loads(self.accepted("--template"))
         self.assertEqual(draft["format"], "fieldbook-v4")
@@ -109,9 +141,33 @@ class V4Launch(unittest.TestCase):
                 wave["visits"][0]["continuity"] = complete
                 text = self.accepted("--audit", "--summary", "--database", str(path), data=json.dumps(wave))
                 self.assertIn("U · no show 4", text)
-                self.assertRegex(text, r"U\s+0/4\s+unmeasured")
+                self.assertIn("U 0/4 unmeasured 0 0 -", compact_rows(text))
                 if not complete:
                     self.assertIn("No decisions were scored", text)
+
+    def test_summary_counts_unverified_attempts_only_in_conservative_fraction(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder)/"PRIVATE_RECORD.sqlite"
+            wave = intake(path)
+            for row in wave["visits"][-4:]:
+                row["newness"] = None
+            absent = json.loads(self.accepted("--template"))["visits"][-1]
+            absent["outcome"] = "no_show"
+            wave["bindings"][absent["visit"]] = None
+            wave["visits"][-1] = absent
+            text = self.accepted("--audit", "--summary", "--database", str(path), data=json.dumps(wave))
+            self.assertIn("U 0/4 unmeasured 3 0 3/3", compact_rows(text))
+            self.assertIn("U · no show 1, unverified 3", text)
+
+    def test_summary_withholds_all_results_for_incomplete_enrollment(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder)/"PRIVATE_RECORD.sqlite"
+            wave = intake(path)
+            wave["visits"][0]["continuity"] = None
+            text = self.accepted("--audit", "--summary", "--database", str(path), data=json.dumps(wave))
+            self.assertIn("U 4/4 unmeasured 4 0 -", compact_rows(text))
+            self.assertIn("N-S 3/4 unmeasured 4 0 -", compact_rows(text))
+            self.assertNotIn("Unknown reasons", text)
 
     def test_private_sqlite_wave_and_anchor_only_preflight(self):
         with TemporaryDirectory() as folder:
@@ -137,6 +193,9 @@ class V4Launch(unittest.TestCase):
             pre = json.loads(self.accepted("--preflight", *options, data=json.dumps(wave)))
             self.assertEqual(pre["enrollment"], report["enrollment"])
             self.assertIsNone(pre["cases"])
+            text = self.accepted("--preflight", "--summary", *options, data=json.dumps(wave))
+            self.assertIn("Enrollment check only", text)
+            self.assertNotRegex(text, r"Attempted|Scored|Conservative|Unknown reasons|[NP]-[SC]|\bU\b")
             self.assertEqual(path.read_bytes(), saved)
             self.refused("--audit", *options, data=json.dumps(wave))
             self.refused("--audit", *options, data='{"format":"fieldbook-v4",'+raw[1:])
@@ -167,6 +226,12 @@ class V4Launch(unittest.TestCase):
             self.assertEqual(data["issues"]["P-S"], {"continuity_unverified": 1})
             text = self.accepted(*options, "--summary", data=json.dumps(wave))
             self.assertIn("connection mismatch", text)
+            self.assertIn("N-S · collection failed 1, collected 3", text.partition("Visit coverage")[2])
+            self.assertIn("N-S 4/4 3 0 1 - 4 3 1/4", compact_rows(text))
+            self.assertIn("N-C 3/4 3 0 0 - 4 3 1/4", compact_rows(text))
+            self.assertIn("N-S · collection failed 1", text.partition("Visit coverage")[0])
+            self.assertIn("Valid visits include verified collection failures", text)
+            self.assertNotRegex(text, r"[0-9a-f]{16}|T[1-4][ABC]|PRIVATE_RECORD|receipt")
             blank = json.loads(self.accepted("--template"))
             for draft in blank["visits"]:
                 key = draft["visit"]
