@@ -4,7 +4,7 @@ import { defineConfig } from "@playwright/test";
 // The full collector suite keeps its existing Chromium and server config.
 export default defineConfig({
   testDir: "./test",
-  testMatch: ["**/display.spec.ts", "**/diagnostics.spec.ts", "**/v3-report.spec.ts"],
+  testMatch: ["**/display.spec.ts", "**/diagnostics.spec.ts", "**/v3-report.spec.ts", "**/v4-report.spec.ts"],
   workers: 2,
   projects: [
     {

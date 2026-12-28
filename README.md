@@ -2,6 +2,10 @@
 
 ## Start here
 
+**V4 Safari challenge** · [Open the offline rehearsal](output/v4.html) · [Operator guide](docs/study/v4.md) · [28-visit schedule](docs/study/v4-schedule.csv) · [Printable sheet](output/pdf/v4-run-sheet.pdf)
+
+Run `./start-study --v4` for a synthetic rehearsal. V4 checks whether eight enrollments can be distinguished before evaluating private returns and four unseen phones. The hosted collector is unchanged.
+
 **V3 deployed** · [Open the device lab](https://fieldbook-q7.nika-tchighladze.workers.dev/) · [Explore real Safari returns](output/v3-safari.html) · [Results](docs/study/v3-safari/results.md) · [Release checks](docs/study/v3-safari/release.md) · [Supervised Safari procedure](docs/study/v3-safari/protocol.md) · [Operator file](ops/lab-codes/v3.html)
 
 For supervised phones, choose **Compare display parts** and use the 64-character one-use code from the operator on each visit. This compares reported dimensions and color depth separately within one booking. The optional drawing has a separate choice. Keep recognition off.

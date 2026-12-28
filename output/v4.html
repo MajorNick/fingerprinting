@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Fieldbook V4 · Safari challenge</title>
+<style>
+*{box-sizing:border-box}
+:root{
+  --ink:#143c35;--green:#116451;--dim:#526963;--edge:#cdd9ce;--white:#fffefa;
+  --page:#f5f5ed;--amber:#f3bc60;--red:#aa3826;--muted:#d7e0d9;--sky:#8cacae;
+}
+body{margin:0;color:var(--ink);background:var(--page);font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+main{width:min(1180px,100%);margin:auto;padding:0 40px 38px}
+header,footer,.row,.brand,.tabs,nav,.legend{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+header,footer,.row{justify-content:space-between}
+header{padding:20px 0;border-bottom:1px solid var(--edge)}
+.brand{font-size:1.4rem;letter-spacing:-.045em;gap:9px}
+.brand small, .upper, th{font-size:.75rem;font-weight:720;letter-spacing:.07em;text-transform:uppercase}
+.brand small{margin-left:5px;padding:3px 8px;border:1px solid #a2bab0;border-radius:6px;letter-spacing:.02em}
+#source{font-size:.86rem;color:#6d4211;background:#ffeac1;border-radius:5px;font-weight:680;padding:6px 11px}
+#source.operator{background:var(--muted);color:var(--ink)}
+h1,h2,h3,p{margin:0}
+h1{font:normal clamp(2.6rem,5vw,4.2rem)/1.07 Georgia,serif;letter-spacing:-.045em;margin:12px 0}
+h2{font-size:clamp(1.3rem,2vw,1.65rem);line-height:1.2;letter-spacing:-.035em}
+h3{font-size:1.03rem;line-height:1.35;letter-spacing:-.015em}
+.upper{color:var(--green)}
+.intro{padding:30px 0 21px}
+.intro p:last-child{max-width:810px;color:var(--dim);font-size:1.07rem}
+button,select{font:inherit;font-size:.93rem;font-weight:620;color:inherit;background:var(--white);border:1px solid #aabbaf;border-radius:7px;min-height:42px;cursor:pointer;padding:9px 14px;line-height:1.25}
+button:hover,select:hover{background:#e0eae1}
+button:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:3px solid #347bc2;outline-offset:3px}
+nav{border-bottom:1px solid #a2b7ae;gap:23px;margin-bottom:23px}
+nav button{font-size:1rem;border:0;border-bottom:3px solid transparent;background:none;border-radius:0;padding:12px 2px;color:var(--dim)}
+nav button[aria-pressed=true]{border-color:var(--green);color:var(--green)}
+.tabs{gap:4px;padding:4px;border:1px solid var(--edge);border-radius:9px;background:#edf0e8}
+.tabs button{background:transparent;border:0;font-size:.9rem;min-height:36px;padding:8px 12px}
+.tabs button:hover{background:var(--muted)}
+.tabs button[aria-pressed=true],.primary{background:var(--ink);color:var(--white)}
+.primary:hover{background:var(--green)}
+.cards{display:grid;grid-template-columns:1.67fr 1fr;gap:18px;margin:17px 0}
+.card{background:var(--white);padding:25px 27px;border:1px solid var(--edge);border-radius:14px;min-width:0}
+.dark{background:#143f38;color:var(--white);border-color:var(--ink);display:flex;flex-direction:column;justify-content:center}
+.dark .upper{color:#b5ddc8}
+#ceiling{display:block;font:normal clamp(3rem,6vw,4.9rem)/1 Georgia,serif;letter-spacing:-.045em;margin:10px 0 16px}
+.dark p{color:#e5f0e9;font-size:.97rem}
+.dark p+p{border-top:1px solid #41655c;padding-top:13px;margin-top:15px}
+#phones{display:flex;gap:clamp(5px,1.25vw,15px);margin:21px 0}
+.phone{display:flex;align-items:center;justify-content:center;border-radius:16% / 9%;border:2px solid var(--mark);aspect-ratio:0.56;width:100%;max-width:52px;position:relative;background:var(--shade);color:var(--mark)}
+.phone:before{content:"";position:absolute;width:34%;height:4%;top:6%;left:33%;background:currentColor;border-radius:30px}
+.phone svg{width:60%;max-width:25px}
+.unique{--mark:#17735b;--shade:#deefe3}
+.ambiguous{--mark:#a25d0f;--shade:#ffe8bb}
+.incomplete{--mark:#486b75;--shade:#e0eaec}
+.absent{--mark:#77827a;--shade:#f3f2ed}
+.legend{gap:9px 20px}
+.legend span{display:flex;gap:6px;align-items:center;font-size:.91rem}
+.legend span:before,.dot{content:"";background:var(--mark);width:9px;height:9px;border-radius:50%}
+.legend b{font-size:1.15rem}
+.small,footer, label{font-size:.9rem;color:var(--dim)}
+.small{margin-top:12px}
+.note{padding:17px 21px;background:#e4eee5;border-radius:9px;margin:15px 0}
+.note.warn{background:#ffeac1;color:#68420f}
+.note p+p{margin-top:8px}
+.line{border-top:1px solid var(--edge);padding-top:20px;margin-top:24px}
+.summary{display:flex;gap:14px;flex-wrap:wrap;margin:15px 0}
+.stat{flex:1;min-width:min(225px,100%);border-left:4px solid var(--green);padding:12px 20px;background:var(--white);border-radius:0 9px 9px 0}
+.stat:nth-child(2){border-color:#a86b17}.stat:last-child{border-color:var(--red)}
+.stat b{display:block;font-size:1.9rem;letter-spacing:-.045em;line-height:1.35}
+.stat span{font-size:.9rem;color:var(--dim)}
+.scroll{overflow-x:auto;margin:12px 0}
+table{border-collapse:collapse;width:100%;text-align:left;white-space:nowrap;font-size:.94rem}
+th{background:#e0eae0;color:#355750;font-size:.7rem}
+th,td{border-bottom:1px solid var(--edge);padding:11px 12px}
+td{background:var(--white)}
+td:first-child{font-weight:670}
+td small{display:block;font-weight:480;color:var(--dim)}
+td.bad{color:var(--red);font-weight:740;background:#fff1e9}
+td.good{color:var(--green);font-weight:700}
+details{background:var(--white);border:1px solid var(--edge);border-radius:10px;margin-top:17px;padding:12px 19px}
+summary{font-weight:650;cursor:pointer}
+details p{margin-top:9px}
+.instructions{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin:17px 0}
+.instructions p{font-size:.92rem;margin-top:4px;color:var(--dim)}
+.controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+.controls label{font-weight:630}.controls select{margin-left:5px}
+#clear{background:transparent;border:0;text-decoration:underline;color:var(--green)}
+#visits td{padding-top:9px;padding-bottom:9px}
+#visits tr.break td{border-top:2px solid #8ba89b}
+footer{border-top:1px solid var(--edge);padding-top:16px;margin-top:28px}
+.print-only{display:none}
+@media(max-width:850px){
+  main{padding:0 23px 24px}
+  .cards{grid-template-columns:1fr}
+  #phones{gap:12px}
+  .card{padding:21px}
+  .instructions{grid-template-columns:1fr;gap:10px}
+  .dark #ceiling{font-size:3.5rem}
+}
+@media(max-width:560px){
+  main{padding:0 15px 24px}
+  header{padding:15px 0;gap:8px}.brand{font-size:1.15rem;gap:6px}.brand small{margin-left:0}
+  #source{font-size:.76rem}
+  .intro{padding:22px 0 13px}
+  .intro p:last-child{font-size:.97rem}
+  .intro .upper{font-size:.69rem;letter-spacing:.04em}
+  nav{gap:0;justify-content:space-between;margin-bottom:18px}
+  nav button{font-size:.89rem;padding:11px 0}
+  .tabs{width:100%;flex-wrap:nowrap}
+  .tabs button{font-size:.83rem;flex:1;padding:7px 2px}
+  .card{padding:17px 14px}
+  #phones{gap:5px;margin:15px 0}
+  .phone{border-width:1.5px}
+  .legend{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+  .legend span{font-size:.8rem}
+  .controls label{display:flex;flex-direction:column;gap:4px}.controls select{margin:0}
+  th,td{padding:9px 8px}
+  .note,details{padding:14px}.stat{min-width:min(185px,100%);padding:9px}
+  .stat b{font-size:1.48rem}
+}
+@media print{
+  @page{size:A4 portrait;margin:12mm}
+  *{print-color-adjust:exact}
+  main{padding:0;width:100%}body{background:white;font-size:10pt}
+  header,.intro,footer,nav,.controls,#print,#sheet-count,#enrollment,#outcomes,#warning{display:none!important}
+  #sheet,#sheet[hidden]{display:block!important}
+  .instructions{grid-template-columns:repeat(3,1fr);gap:14px;margin:12px 0}
+  .instructions p,h3{font-size:9pt}.scroll{overflow:visible}
+  .print-only{display:table-cell}
+  #visits .print-only:before{content:"";display:block;width:11px;height:11px;border:1px solid #526963}
+  #visits td,th{font-size:9pt;padding:4px 6px}
+  tr{break-inside:avoid}
+  .small{font-size:9pt}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand">
+    <svg width="32" height="34" viewBox="0 0 36 38" aria-hidden="true">
+      <path d="M2 4l22 3-3 28L0 32z" fill="#eab764" stroke="#153d35"/>
+      <rect x="7" y="2" width="24" height="32" rx="4" fill="#15644f" transform="rotate(-7 19 18)"/>
+      <path d="M11 11l14-2m-13 7 14-2m-13 7 9-1" stroke="#f8f7ed" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+    <b>Fieldbook</b><small>V4</small>
+  </div>
+  <span id="source">Offline study</span>
+</header>
+<div class="intro">
+  <p class="upper">12 iPhones &nbsp; / &nbsp; 4 matched trios &nbsp; / &nbsp; 28 planned visits</p>
+  <h1>Safari on similar phones</h1>
+  <p id="lead">The study checks whether a private visit can be linked to the right start and how often a new phone gets linked by mistake.</p>
+</div>
+<noscript>JavaScript is required to explore the local report.</noscript>
+<nav aria-label="Report sections">
+  <button type="button" id="show-enrollment" aria-controls="enrollment">Enrollment</button>
+  <button type="button" id="show-outcomes" aria-controls="outcomes">Outcomes</button>
+  <button type="button" id="show-sheet" aria-controls="sheet">Run sheet</button>
+</nav>
+<div id="warning" class="note warn" hidden></div>
+<section id="enrollment" aria-labelledby="enrollment-title">
+  <div class="row">
+    <h2 id="enrollment-title">Can we tell the starts apart?</h2>
+    <div class="tabs" role="group" aria-label="Starting mode">
+      <button type="button" id="all">All starts</button>
+      <button type="button" id="normal">Normal</button>
+      <button type="button" id="private">Private</button>
+    </div>
+  </div>
+  <div class="cards" aria-live="polite">
+    <div class="card">
+      <h3 id="enrollment-count"></h3>
+      <div id="phones" aria-hidden="true"></div>
+      <div class="legend">
+        <span class="unique"><b id="unique"></b> Unique</span>
+        <span class="ambiguous"><b id="ambiguous"></b> Duplicates</span>
+        <span class="incomplete"><b id="incomplete"></b> Incomplete</span>
+        <span class="absent"><b id="absent"></b> Unverified</span>
+      </div>
+      <p class="small">Counts include every phone in a duplicate group. Changing the starting mode filter keeps the entire reference pool in the comparison.</p>
+    </div>
+    <div class="card dark">
+      <div class="upper">Best possible exact match rate</div>
+      <b id="ceiling"></b>
+      <p id="limit"></p>
+      <p id="gate"></p>
+    </div>
+  </div>
+  <div class="note">
+    <h3>How to read the ceiling</h3>
+    <p>A start must have four complete readings and differ from every other start. The ceiling assumes perfect repeats and one return per enrolled phone in each network condition. Actual results can be lower.</p>
+  </div>
+  <div class="line">
+    <h3>Four groups, one fixed rule</h3>
+    <p class="small">Environment, display, hardware and region must all agree with exactly one start. Missing evidence, a tie or no match gives an unknown result. Canvas is excluded. IP is used only to check the planned network change.</p>
+  </div>
+</section>
+<section id="outcomes" aria-labelledby="outcome-title" hidden>
+  <h2 id="outcome-title">Returns and unseen phones</h2>
+  <p id="outcome-status" class="small"></p>
+  <div class="summary" id="summary">
+    <div class="stat"><b id="correct"></b><span>Correct returns</span></div>
+    <div class="stat"><b id="wrong"></b><span>Wrong returns</span></div>
+    <div class="stat"><b id="false-links"></b><span>False links on unseen phones</span></div>
+  </div>
+  <div id="table-wrap">
+    <div class="scroll" tabindex="0" aria-label="Results in each condition">
+      <table><thead><tr><th>Condition</th><th>Planned</th><th>Attempted</th><th>Valid</th><th>Scored</th><th>Correct</th><th>Wrong</th><th>Unknown</th><th>Errors*</th></tr></thead><tbody id="cases"></tbody></table>
+    </div>
+    <p class="small">A valid collection failure counts as unknown. For an unseen phone, any link is wrong. A dash means no measured result or a quantity that does not apply.</p>
+    <p class="small">* The conservative comparison counts unresolved attempts as errors. For returning phones it also counts every wrong or unknown result. Nonattempts stay outside that fraction.</p>
+  </div>
+  <details open id="details"><summary>Why the result was unknown</summary><div class="scroll" tabindex="0" aria-label="Unknown outcomes"><table>
+    <thead><tr><th>Condition</th><th>Tie</th><th>No match</th><th>Missing group</th><th>Collection failed</th></tr></thead>
+    <tbody id="reasons"></tbody>
+  </table></div></details>
+  <details open><summary>Protocol checks</summary><p id="quality"></p><div id="findings" class="small"></div></details>
+  <div class="note"><p>Study targets are over 90% correct in each return condition and below 0.1% false links for unseen phones. Four planned checks per condition can reveal problems. They cannot establish either target.</p></div>
+</section>
+<section id="sheet" aria-labelledby="sheet-title" hidden>
+  <div class="row">
+    <h2 id="sheet-title">Safari challenge run sheet · V4</h2>
+    <button type="button" class="primary" id="print">Print all 28 visits</button>
+  </div>
+  <div class="instructions">
+    <div><h3>1 &nbsp; Match the trios</h3><p>Use three distinct phones with the same model, OS, language, time zone and Wi-Fi. Confirm consent before every visit.</p></div>
+    <div><h3>2 &nbsp; Enroll A and B</h3><p>Finish all eight starts before any query. Keep C in each trio out of enrollment. Check the starting records for duplicates.</p></div>
+    <div><h3>3 &nbsp; Verify returns</h3><p>Close all private tabs before each private visit. Check both returns 5–30 minutes from their own start. Verify the public IP at the server.</p></div>
+  </div>
+  <div class="controls">
+    <label>Round <select id="stage"><option value="all">All rounds</option><option value="anchor">Enrollment</option><option value="first">First returns</option><option value="second">Second returns</option><option value="unseen">Unseen visits</option></select></label>
+    <label>Trio <select id="trio"><option value="all">All trios</option><option>T1</option><option>T2</option><option>T3</option><option>T4</option></select></label>
+    <button id="clear" type="button">Reset filters</button>
+    <span id="sheet-count" role="status" class="small"></span>
+  </div>
+  <div class="scroll" tabindex="0" aria-label="Planned test visits">
+    <table><thead><tr><th>Visit</th><th style="text-transform:none">iOS</th><th>Round</th><th>Safari</th><th>Connection</th><th>Expected IP</th><th class="print-only">Done</th></tr></thead>
+    <tbody id="visits"></tbody></table>
+  </div>
+  <p class="small">These labels are blank schedule positions. Keep device assignments and one-use codes on the operator’s private system. Record unexpected results in their original positions. A device label alone cannot verify physical continuity.</p>
+</section>
+<footer><span>Supervised first-party study · Offline only</span><b>Recognition off · Unqualified</b></footer>
+</main>
+<script id="audit" type="application/json">{"cases":{"N-C":{"attempted":4,"conservative_errors":4,"conservative_total":4,"correct":0,"false_links":0,"planned":4,"reasons":{"no_match":1,"tie":3},"scoreable":4,"unknown":4,"valid":4,"wrong":0},"N-S":{"attempted":4,"conservative_errors":3,"conservative_total":4,"correct":1,"false_links":0,"planned":4,"reasons":{"tie":3},"scoreable":4,"unknown":3,"valid":4,"wrong":0},"P-C":{"attempted":4,"conservative_errors":2,"conservative_total":4,"correct":2,"false_links":0,"planned":4,"reasons":{"tie":1},"scoreable":4,"unknown":1,"valid":4,"wrong":1},"P-S":{"attempted":4,"conservative_errors":2,"conservative_total":4,"correct":2,"false_links":0,"planned":4,"reasons":{"missing":1,"tie":1},"scoreable":4,"unknown":2,"valid":4,"wrong":0},"U":{"attempted":4,"conservative_errors":1,"conservative_total":4,"correct":0,"false_links":1,"planned":4,"reasons":{"no_match":2,"tie":1},"scoreable":4,"unknown":3,"valid":4,"wrong":0}},"coverage":{"N-C":{"valid":4},"N-S":{"valid":4},"P-C":{"valid":4},"P-S":{"valid":4},"U":{"valid":4},"anchor":{"valid":8}},"enrollment":{"all":{"ambiguous":4,"ceiling":0.5,"incomplete":0,"planned":8,"unique":4,"verified":8},"normal":{"ambiguous":3,"ceiling":0.25,"incomplete":0,"planned":4,"unique":1,"verified":4},"private":{"ambiguous":1,"ceiling":0.75,"incomplete":0,"planned":4,"unique":3,"verified":4}},"issues":{},"pool_complete":true,"source":"synthetic","verdict":"unqualified"}</script>
+<script id="schedule" type="application/json">[{"case":"anchor","connection":"wifi","ios":18,"mode":"normal","slot":"T1A","start":"normal","step":0,"trio":"T1","visit":"T1A-0"},{"case":"anchor","connection":"wifi","ios":18,"mode":"normal","slot":"T1B","start":"normal","step":0,"trio":"T1","visit":"T1B-0"},{"case":"anchor","connection":"wifi","ios":18,"mode":"private","slot":"T2A","start":"private","step":0,"trio":"T2","visit":"T2A-0"},{"case":"anchor","connection":"wifi","ios":18,"mode":"private","slot":"T2B","start":"private","step":0,"trio":"T2","visit":"T2B-0"},{"case":"anchor","connection":"wifi","ios":26,"mode":"normal","slot":"T3A","start":"normal","step":0,"trio":"T3","visit":"T3A-0"},{"case":"anchor","connection":"wifi","ios":26,"mode":"normal","slot":"T3B","start":"normal","step":0,"trio":"T3","visit":"T3B-0"},{"case":"anchor","connection":"wifi","ios":26,"mode":"private","slot":"T4A","start":"private","step":0,"trio":"T4","visit":"T4A-0"},{"case":"anchor","connection":"wifi","ios":26,"mode":"private","slot":"T4B","start":"private","step":0,"trio":"T4","visit":"T4B-0"},{"case":"N-S","connection":"wifi","ios":18,"mode":"private","slot":"T1A","start":"normal","step":1,"trio":"T1","visit":"T1A-1"},{"case":"N-C","connection":"cellular","ios":18,"mode":"private","slot":"T1B","start":"normal","step":1,"trio":"T1","visit":"T1B-1"},{"case":"P-S","connection":"wifi","ios":18,"mode":"private","slot":"T2A","start":"private","step":1,"trio":"T2","visit":"T2A-1"},{"case":"P-C","connection":"cellular","ios":18,"mode":"private","slot":"T2B","start":"private","step":1,"trio":"T2","visit":"T2B-1"},{"case":"N-S","connection":"wifi","ios":26,"mode":"private","slot":"T3A","start":"normal","step":1,"trio":"T3","visit":"T3A-1"},{"case":"N-C","connection":"cellular","ios":26,"mode":"private","slot":"T3B","start":"normal","step":1,"trio":"T3","visit":"T3B-1"},{"case":"P-S","connection":"wifi","ios":26,"mode":"private","slot":"T4A","start":"private","step":1,"trio":"T4","visit":"T4A-1"},{"case":"P-C","connection":"cellular","ios":26,"mode":"private","slot":"T4B","start":"private","step":1,"trio":"T4","visit":"T4B-1"},{"case":"N-C","connection":"cellular","ios":18,"mode":"private","slot":"T1A","start":"normal","step":2,"trio":"T1","visit":"T1A-2"},{"case":"N-S","connection":"wifi","ios":18,"mode":"private","slot":"T1B","start":"normal","step":2,"trio":"T1","visit":"T1B-2"},{"case":"P-C","connection":"cellular","ios":18,"mode":"private","slot":"T2A","start":"private","step":2,"trio":"T2","visit":"T2A-2"},{"case":"P-S","connection":"wifi","ios":18,"mode":"private","slot":"T2B","start":"private","step":2,"trio":"T2","visit":"T2B-2"},{"case":"N-C","connection":"cellular","ios":26,"mode":"private","slot":"T3A","start":"normal","step":2,"trio":"T3","visit":"T3A-2"},{"case":"N-S","connection":"wifi","ios":26,"mode":"private","slot":"T3B","start":"normal","step":2,"trio":"T3","visit":"T3B-2"},{"case":"P-C","connection":"cellular","ios":26,"mode":"private","slot":"T4A","start":"private","step":2,"trio":"T4","visit":"T4A-2"},{"case":"P-S","connection":"wifi","ios":26,"mode":"private","slot":"T4B","start":"private","step":2,"trio":"T4","visit":"T4B-2"},{"case":"U","connection":"wifi","ios":18,"mode":"private","slot":"T1C","start":"unseen","step":0,"trio":"T1","visit":"T1C-0"},{"case":"U","connection":"wifi","ios":18,"mode":"private","slot":"T2C","start":"unseen","step":0,"trio":"T2","visit":"T2C-0"},{"case":"U","connection":"wifi","ios":26,"mode":"private","slot":"T3C","start":"unseen","step":0,"trio":"T3","visit":"T3C-0"},{"case":"U","connection":"wifi","ios":26,"mode":"private","slot":"T4C","start":"unseen","step":0,"trio":"T4","visit":"T4C-0"}]</script>
+<script>
+"use strict"
+const get = id => document.getElementById(id)
+const show = (id, text) => { get(id).textContent = text }
+const data = JSON.parse(get("audit").textContent)
+const schedule = JSON.parse(get("schedule").textContent)
+const cases = ["N-S", "N-C", "P-S", "P-C", "U"]
+const labels = {
+  "N-S":"Normal · same IP", "N-C":"Normal · changed IP",
+  "P-S":"Private · same IP", "P-C":"Private · changed IP", U:"Unseen"
+}
+const glyphs = {
+  unique:"M4 12l5 5L20 6", ambiguous:"M5 9h14M5 15h14",
+  incomplete:"M5 12h14", absent:"M6 6l12 12M18 6L6 18"
+}
+const isDemo = data.source === "synthetic"
+show("source", isDemo ? "Synthetic rehearsal" : data.cases ? "Operator review" : "Enrollment check")
+get("source").classList.toggle("operator", !isDemo)
+if (isDemo) show("lead","This rehearsal uses invented data to show how two phones can look alike, and how an unseen phone can be linked by mistake. No live visits are included.")
+if (!data.pool_complete || !data.cases) {
+  get("warning").hidden = false
+  show("warning", data.pool_complete ?
+    "Enrollment check only. No return or unseen outcomes have been measured." :
+    "The pool is incomplete. All eight starting visits need verification before scoring. No decisions were made.")
+}
+function enrollment(arm) {
+  const row = data.enrollment[arm]
+  for (const key of ["all","normal","private"]) get(key).setAttribute("aria-pressed",String(key===arm))
+  show("enrollment-count",row.verified+" of "+row.planned+" planned starts verified")
+  const pool = {...row, absent:row.planned-row.verified}
+  get("phones").replaceChildren()
+  for (const [key, shape] of Object.entries(glyphs)) {
+    show(key,pool[key])
+    for (let i=0; i<pool[key]; i++) {
+      const icon = document.createElement("span")
+      icon.className = "phone " + key
+      icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="'+shape+'"/></svg>'
+      get("phones").append(icon)
+    }
+  }
+  show("ceiling",row.ceiling === null ? "—" : (row.ceiling*100)+"%")
+  if (row.ceiling === null) {
+    show("limit","Unmeasured. The full set of enrollment records could not be verified.")
+    show("gate","The available group counts can change when the missing starts are resolved.")
+    return
+  }
+  show("limit","At most "+row.unique+" of "+row.planned+" returns could select the correct start even if every reading repeated perfectly.")
+  show("gate",row.ceiling <= 0.9 ?
+    "This pool falls short of the 90% target with the current exact rule." :
+    "These starting records are distinct. Return accuracy and false links still need independent checks.")
+}
+function cells(parent, values, highlights={}) {
+  const tr = document.createElement("tr")
+  values.forEach((v,i) => {
+    const td = document.createElement("td")
+    td.textContent = v
+    if (highlights[i]) td.className = highlights[i]
+    tr.append(td)
+  })
+  parent.append(tr)
+  return tr
+}
+const ratio = (n,d) => d ? n+" / "+d : "Unmeasured"
+function outcomes() {
+  const measured = data.pool_complete && data.cases !== null
+  get("summary").hidden = !measured
+  get("table-wrap").hidden = !data.cases
+  get("details").hidden = !measured
+  show("outcome-status",measured ?
+    "Every eligible query uses the same eight starts. The three totals below include only valid visits." :
+    "No decision rates are available. Check the scheduled visit coverage below.")
+  if (measured) {
+    const total = field => cases.slice(0,4).reduce((sum,k)=>sum+data.cases[k][field],0)
+    for (const field of ["correct","wrong"]) show(field,ratio(total(field),total("valid")))
+    show("false-links",ratio(data.cases.U.false_links,data.cases.U.valid))
+  }
+  for (const key of cases) {
+    if (!data.cases) break
+    const r = data.cases[key]
+    const ok = measured && r.valid > 0, unseen = key==="U"
+    const wrong = unseen ? r.false_links : r.wrong
+    const errors = measured ? ratio(r.conservative_errors,r.conservative_total) : "—"
+    cells(get("cases"),[labels[key],r.planned,r.attempted,r.valid,r.scoreable,
+      ok && !unseen ? r.correct : "—",ok ? wrong : "—",ok ? r.unknown : "—",errors],
+      {5:ok && r.correct ? "good" : "",6:ok && wrong ? "bad" : ""})
+    const why = ["tie","no_match","missing","collection_failed"].map(k=>ok ? r.reasons[k] || 0 : "—")
+    cells(get("reasons"),[labels[key],...why])
+  }
+  const findings = get("findings")
+  show("quality","Each planned position keeps its original status. Unverified checks do not count as correct returns.")
+  for (const key of ["anchor",...cases]) {
+    if (!data.coverage[key]) continue
+    const line = document.createElement("p")
+    const entries = Object.entries({...data.coverage[key],...data.issues[key]})
+    line.textContent = (labels[key] || "Enrollment")+" — "+entries.map(([name,n])=>n+" "+name.replaceAll("_"," ")).join(" · ")
+    findings.append(line)
+  }
+}
+const rounds = {anchor:"Enrollment", first:"First return", second:"Second return", unseen:"Unseen"}
+function drawSheet(printAll=false) {
+  const stage = get("stage").value, trio = get("trio").value
+  const body = get("visits")
+  body.replaceChildren()
+  let last = ""
+  for (const visit of schedule) {
+    const round = visit.case === "U" ? "unseen" : ["anchor","first","second"][visit.step]
+    if (!printAll && ((stage !== "all" && stage !== round) || (trio !== "all" && trio !== visit.trio))) continue
+    const ip = visit.case.endsWith("-S") ? "Same" : visit.case.endsWith("-C") ? "Changed" : "—"
+    const tr = cells(body, [visit.visit,visit.ios,rounds[round],
+      visit.mode === "normal" ? "Normal" : "Private",
+      visit.connection === "wifi" ? "Wi-Fi" : "Cellular",ip,""], {6:"print-only"})
+    if (last && last !== round) tr.className = "break"
+    last = round
+  }
+  show("sheet-count",body.rows.length+" of "+schedule.length+" visits")
+}
+const sections = ["enrollment","outcomes","sheet"]
+function view(id) {
+  for (const key of sections) {
+    get(key).hidden = key !== id
+    get("show-"+key).setAttribute("aria-pressed",String(key === id))
+  }
+}
+for (const key of sections) get("show-"+key).addEventListener("click",()=>view(key))
+for (const key of ["all","normal","private"]) get(key).addEventListener("click",()=>enrollment(key))
+for (const id of ["stage","trio"]) get(id).addEventListener("change",()=>drawSheet())
+get("clear").addEventListener("click",()=>{
+  get("stage").value = get("trio").value = "all"
+  drawSheet()
+})
+get("print").addEventListener("click",()=>window.print())
+window.addEventListener("beforeprint",()=>drawSheet(true))
+window.addEventListener("afterprint",()=>drawSheet())
+enrollment("all")
+outcomes()
+drawSheet()
+view("enrollment")
+</script>
+</body>
+</html>
