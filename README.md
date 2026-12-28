@@ -2,6 +2,10 @@
 
 ## Start here
 
+**V3 local study** · [Explore Safari returns and simulated lookalikes](output/v3.html) · [V3 guide](docs/study/v3.md) · [Display check](docs/study/v3-display.md) · [IP change checks](docs/study/v3-network.md)
+
+Run `./start-study --display` for a consented two-visit display check, or `python3 -m study.v3 --summary` to compare eight rules on fabricated examples. The three groups that repeated on every recorded Safari return also made two simulated lookalikes indistinguishable. All 40 recorded Safari returns kept their starting public IP. The four return targets and the new-browser error limit remain unverified.
+
 **V2 collector deployed** · [Open the lab](https://fieldbook-q7.nika-tchighladze.workers.dev/) · [Explore the eight phone bookings](output/v2-mobile.html) · [Results and caveats](docs/study/v2-mobile/results.md) · [Run the local checks](docs/study/v2.md) · [Research and priorities](docs/research/2026-12-28-upgrade-priorities.md)
 
 The V2 mobile checks delivered 120 readings across 24 visits. Four basic groups agreed on 7/8 first returns. Including the drawing reduced this to 6/8. All 16 return addresses matched the respective starting address. One starting marker was already present. The [interactive report](output/v2-mobile.html) includes a fresh-start filter. The checks cannot establish identification accuracy or the false-link rate.
