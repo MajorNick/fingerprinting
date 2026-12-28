@@ -178,6 +178,53 @@ class DemoTests(unittest.TestCase):
             self.assertTrue(seen.isdisjoint(members))
             seen.update(members)
 
+    def test_challenges_are_labeled_ios_safari_only_on_the_evaluator_side(self):
+        for name, panel in self.stress.items():
+            with self.subTest(panel=name):
+                ios = panel["platforms"]["iOS Safari"]
+                self.assertEqual(ios["enrolled"], panel["pool_size"])
+                self.assertEqual(ios["cases"], panel["cases"])
+                for platform, rows in panel["platforms"].items():
+                    if platform != "iOS Safari":
+                        self.assertEqual(rows["enrolled"], 0)
+                        self.assertTrue(all(case["planned"] == 0 for case in rows["cases"].values()))
+
+        # The two inherited challenges must send exactly the V2 blinded inputs
+        # into seal, even though their coordinator labels differ.
+        _, _, _, old_twins, old_new = example_inputs()
+        _, _, _, challenges = v3_inputs()
+        for key, original in (("identical", old_twins), ("never_enrolled", old_new)):
+            self.assertEqual(original[4][0].platform, "Android Chrome")
+            self.assertEqual(challenges[key][2:4], original[2:4])
+
+    def test_private_returns_recover_only_the_changed_display_against_four_groups(self):
+        self.assertIn("private_changes", self.stress.keys())
+        panel = self.stress["private_changes"]
+        self.assertEqual(panel["pool_size"], 2)
+        self.assertEqual(panel["enrollment"]["core"]["distinct_signatures"], 2)
+        self.assertEqual({case: cell["valid"] for case, cell in panel["cases"].items()},
+                         {"N-S": 1, "N-C": 0, "P-S": 1, "P-C": 0, "U": 0})
+        self.assertEqual(panel["variants"]["exact_with_canvas"]["observed"]["correct"], 0)
+        for method in WEIGHTED:
+            core = method + "_core"
+            self.assertEqual(panel["variants"][core]["observed"]["correct"], 2)
+            for baseline in ("exact_no_canvas", method + "_no_canvas"):
+                key = f"{core}_vs_{baseline}"
+                changes = panel["paired"][key]
+                self.assertEqual((changes["gained"], changes["lost"]), (1, 0))
+                self.assertEqual(panel["cases"]["N-S"]["paired"][key]["gained"], 1)
+                self.assertEqual(panel["cases"]["P-S"]["paired"][key]["gained"], 0)
+
+        _, _, _, challenges = v3_inputs()
+        _, _, pool, queries, trials = challenges["private_changes"]
+        refs = {ref.ref_id: ref.observation.groups for ref in pool}
+        for trial in trials:
+            anchor, query = refs[trial.expected_ref], queries[trial.id].groups
+            self.assertTrue(all(group.status == "available" for group in anchor + query))
+            groups = zip(anchor, query, strict=True)
+            changed = {i for i, (before, after) in enumerate(groups) if before != after}
+            self.assertEqual(changed, {"N-S": {1, 4}, "P-S": {4}}[trial.case])
+
     def test_distinguishing_group_removal_turns_two_correct_returns_into_ties(self):
         display = self.stress["display_only"]
         drawing = self.stress["drawing_only"]
@@ -233,5 +280,8 @@ class CliTests(unittest.TestCase):
         self.assertIn("unqualified", summary.lower())
         self.assertRegex(summary, r"18 eligible returns\b")
         self.assertRegex(summary, r"5 new queries\b")
+        self.assertIn("iOS Safari", summary)
+        for method in WEIGHTED:
+            self.assertRegex(summary, rf"{method}_core\s+2/2 correct.*1 gained.*0 lost")
         for policy in ALL_METHODS:
             self.assertIn(policy, summary)

@@ -7,6 +7,15 @@ from .comparison_example import (_handle, _panel, _reading, _slot, _wave,
 from .types import FitPair, Reference
 
 
+def _safari_challenge(panel):
+    """Relabel only the fabricated challenge schedule and evaluator's trials."""
+    wave, split, pool, queries, trials = panel
+    rows = (replace(row, platform="iOS Safari") if row.split == split else row
+            for row in wave.manifest.rows)
+    trials = tuple(replace(trial, platform="iOS Safari") for trial in trials)
+    return _wave(rows, wave.record_ids), split, pool, queries, trials
+
+
 def example_inputs():
     pairs, refs, tuning, identical, new = v2_inputs()
 
@@ -41,5 +50,12 @@ def example_inputs():
         "never_enrolled": same_fit(new),
         "new_display_only": _panel(fitting, "challenge", {700: ("normal", _reading(700))},
                                    {(701, None): _reading(700, display=701)}),
+        "private_changes": _panel(
+            fitting, "challenge",
+            {800: ("normal", _reading(800)), 801: ("private", _reading(801))},
+            {(800, "same"): _reading(800, display=802, canvas=802),
+             (801, "same"): _reading(801, canvas=803)},
+        ),
     }
-    return pairs, refs, same_fit(tuning), stress
+    challenges = {name: _safari_challenge(panel) for name, panel in stress.items()}
+    return pairs, refs, same_fit(tuning), challenges

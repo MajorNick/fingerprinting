@@ -50,6 +50,18 @@ def _summary(report):
                  for key in ("never_enrolled", "new_display_only")]
         print(f'{name:23} {ties[0]:12} {ties[1]:12} {ties[2]:9} {links[0]:8} {links[1]:11}')
 
+    private = stress["private_changes"]
+    returns = sum(private["cases"][case]["valid"] for case in ("N-S", "P-S"))
+    print("\nSimulated iOS Safari private returns with distinct three-group readings.")
+    print("Both drawings change. Only the normal start also has a display change.")
+    print("Each comparison uses the same method with four groups as the baseline.")
+    for method in ("two_state", "three_state"):
+        core = method + "_core"
+        correct = private["variants"][core]["observed"]["correct"]
+        changes = private["paired"][f"{core}_vs_{method}_no_canvas"]
+        print(f'{core:23} {correct}/{returns} correct   '
+              f'{changes["gained"]} gained   {changes["lost"]} lost')
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
