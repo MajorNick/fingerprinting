@@ -6,6 +6,8 @@ import math
 from pathlib import Path
 import sys
 
+from study.v3 import aggregate_count as _count, coverage, example
+
 
 SAMPLES = (("earlier", "iOS"), ("earlier", "macOS"), ("v2", "iOS"))
 HISTORY = ("n", "five", "four", "three", "incomplete", "display_diff", "drawing_diff")
@@ -15,12 +17,6 @@ METHODS = ("exact_no_canvas", "exact_with_canvas",
            "three_state_no_canvas", "three_state_with_canvas", "three_state_core")
 CHALLENGES = ("display_only", "private_changes", "new_display_only", "drawing_only",
               "identical", "never_enrolled")
-
-
-def _count(value):
-    if type(value) is not int or value < 0:
-        raise ValueError("Invalid aggregate count")
-    return value
 
 
 def _history(rows):
@@ -50,16 +46,21 @@ def _history(rows):
 def _scenario(panel):
     if panel["verdict"] != "unqualified":
         raise ValueError("Expected an exploratory comparison")
+    totals = coverage(panel)
     variants = {}
     for name in METHODS:
         variant = panel["variants"][name]
         counts = {k: _count(variant["observed"][k]) for k in OUTCOMES}
+        if (counts["correct"] + counts["wrong"] + counts["return_unknown"] != totals["eligible"]
+                or counts["false_links"] + counts["u_unknown"] != totals["unseen"]):
+            raise ValueError("Outcomes must cover all eligible queries")
         counts["ties"] = _count(variant["unknown_reasons"].get("tie", 0))
         variants[name] = counts
     changes = panel["paired"]["two_state_core_vs_two_state_no_canvas"]
     comparison = {key: _count(changes[key]) for key in
                   ("gained", "lost", "false_links_added", "false_links_removed")}
-    return dict(size=_count(panel["pool_size"]), variants=variants, without_display=comparison)
+    return dict(size=_count(panel["pool_size"]), coverage=totals,
+                variants=variants, without_display=comparison)
 
 
 def aggregate(history, sample):
@@ -78,7 +79,6 @@ def aggregate(history, sample):
 
 def data():
     from .safari import report
-    from study.v3 import example
 
     return aggregate(report(), example())
 

@@ -47,6 +47,7 @@ class V3Report(unittest.TestCase):
         history, sample = report(), example()
         sentinel = "</script><p>not for the report"
         history["rows"][0]["case"] = sentinel
+        sample["evaluation"]["cases"]["P-S"]["dispositions"][sentinel] = 3
         sample["evaluation"]["variants"]["two_state_core"]["observed"]["id"] = sentinel
         sample["stress"]["identical"]["individual"] = sentinel
         selected = v3_report.aggregate(history, sample)
@@ -58,6 +59,38 @@ class V3Report(unittest.TestCase):
         history["rows"][0]["address"]["same"]["n"] = True
         with self.assertRaises(ValueError):
             v3_report.aggregate(history, sample)
+
+    def test_coverage_keeps_only_validated_counts_and_counts_missing_decisions_once(self):
+        from ops.safari import report
+        from study.v3 import example
+        history, sample = report(), example()
+        scenario = v3_report.aggregate(history, sample)["scenarios"]["evaluation"]
+        self.assertEqual(scenario.get("coverage"), {
+            "planned": 20, "attempted": 19, "eligible": 18, "with_decision": 16,
+            "declined": 1, "unverified": 1, "collection_failed": 1, "missing_decision": 1,
+            "unseen": 5, "unseen_collection_failed": 1,
+        })
+        cases = sample["evaluation"]["cases"]
+        observed = sample["evaluation"]["variants"]["two_state_core"]["observed"]
+        for source, key, invalid in (
+            (cases["P-S"]["dispositions"], "declined", True),
+            (cases["N-S"], "planned", -1),
+            (cases["P-S"], "attempted", 5),
+            (cases["P-C"], "attempted", 4),
+            (cases["P-S"], "scoreable", 4),
+            (cases["U"]["dispositions"], "collection_failed", "1"),
+            (cases["U"]["dispositions"], "collection_failed", 6),
+            (observed, "u_unknown", 2),
+            (observed, "return_unknown", 9),
+        ):
+            with self.subTest(key=key, invalid=invalid):
+                original = source[key]
+                try:
+                    source[key] = invalid
+                    with self.assertRaises(ValueError):
+                        v3_report.aggregate(history, sample)
+                finally:
+                    source[key] = original
 
     def test_snapshot_reproduces_offline_with_no_individual_results(self):
         html = v3_report.html()

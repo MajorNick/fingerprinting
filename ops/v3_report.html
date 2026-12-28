@@ -103,6 +103,7 @@ tbody th{font-weight:580}
 .scenario-note{padding:16px 0;font-size:14px;display:grid;grid-template-columns:auto 1fr;align-items:start;gap:14px;border-bottom:1px solid var(--line)}
 .scenario-note .badge{color:var(--earth);background:var(--sand)}
 .scenario-note b{display:block;font-weight:680}
+#coverage:not(:empty){margin-top:6px}
 .results th{white-space:nowrap}
 .results td{min-width:55px}
 .results tbody tr.core{background:#eaf4ed}
@@ -111,6 +112,7 @@ tbody th{font-weight:580}
 .results td:last-child,.results th:last-child{padding-right:12px}
 .results th,.results td{padding-top:10px;padding-bottom:10px}
 .results td.warning{color:var(--earth);font-weight:680}
+.results small{display:block;font-size:12px;font-weight:500;color:var(--muted)}
 .results .group{font-size:12px;color:var(--muted);font-weight:480;display:inline-block;min-width:85px;margin-left:12px}
 .results .method{display:inline-block;min-width:96px}
 .paired{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 20px;font-size:13px;margin-top:16px}
@@ -219,6 +221,7 @@ footer p{max-width:78ch}
   .results thead th:nth-child(5){width:10%}
   .results thead th:nth-child(3){width:14%}
   .results .group{font-size:10px}
+  .results small{font-size:10px}
   .results td{text-align:center}
   .results thead th:not(:first-child){text-align:center}
   .scenario-note{grid-template-columns:1fr;gap:8px}
@@ -262,8 +265,8 @@ footer p{max-width:78ch}
       <p class="intro">Which readings stayed the same in a fresh private session? Each return is compared with the start of its own booking.</p>
     </div>
     <div class="cohorts"><p class="scope">Across both studies</p>
-    <dl class="summary" aria-label="Both Safari studies, all visits">
-      <div><dt>Safari bookings</dt><dd id="bookings"></dd></div>
+    <dl class="summary" aria-label="Paired Safari bookings in both studies">
+      <div><dt>Paired bookings</dt><dd id="bookings"></dd></div>
       <div><dt>Private returns</dt><dd id="returns"></dd></div>
       <div><dt>IP changes</dt><dd id="changes"></dd></div>
     </dl></div>
@@ -320,25 +323,25 @@ footer p{max-width:78ch}
       <p>Compare the same fabricated visits across eight rules. A tie leads to an unknown result. An unseen phone can still receive a false link.</p></div>
       <label class="field"><span>Simulated scenario</span><select id="scenario">
         <option value="display_only">Only the display differs</option>
-        <option value="private_changes">A genuine return with changes</option>
+        <option value="private_changes">Two genuine returns with changes</option>
         <option value="new_display_only">Unseen phone · different display</option>
         <option value="drawing_only">Only the drawing differs</option>
         <option value="identical">Two identical enrollments</option>
         <option value="never_enrolled">Unseen phone · identical readings</option>
-        <option value="evaluation">Mixed test pool</option>
+        <option value="evaluation">Mixed tuning pool</option>
       </select></label>
     </div>
     <div class="sim-card">
       <div class="scenario-note" aria-live="polite">
         <span class="badge">Synthetic</span>
-        <div><b id="scenario-description"></b><p class="small" id="pool"></p></div>
+        <div><b id="scenario-description"></b><p class="small" id="pool"></p><p class="small" id="coverage"></p></div>
       </div>
       <table class="results">
         <thead><tr><th scope="col">Rule</th><th scope="col">Correct</th><th scope="col">Wrong</th><th scope="col">Unknown</th><th scope="col">Ties</th><th scope="col">False links</th></tr></thead>
         <tbody id="scores"></tbody>
       </table>
       <div class="paired"><b>Two-state model after removing display from four groups</b><span id="gained"></span><span id="lost"></span><span id="added"></span><span id="removed"></span></div>
-      <p class="small sim-note">Correct, wrong and unknown cover genuine returns. Ties count equal best scores across all queries and lead to an unknown decision. False links count unseen queries assigned to any enrollment. A dash means no eligible queries.</p>
+      <p class="small sim-note">Correct, wrong and unknown cover genuine returns. Ties count equal best scores across all queries and lead to an unknown decision. False links count unseen queries assigned to any enrollment. The line below each false-link fraction counts unseen queries left unknown. A dash means no eligible queries.</p>
       <details id="methods"><summary>How the rules work</summary>
         <ol><li><b>Evidence groups</b>Five groups include the drawing. Four omit it. The highlighted three also omit display.</li>
         <li><b>Exact and weighted rules</b>Exact requires a unique match on every selected group. Two-state weights distinguish matches and differences. Three-state weights also account for how common a match is.</li>
@@ -442,13 +445,22 @@ const methods = [
 ];
 function renderScenario() {
   const name = byId("scenario").value;
-  const {size, variants, without_display: change} = report.scenarios[name];
-  const first = variants.exact_no_canvas;
-  const n = first.correct + first.wrong + first.return_unknown;
-  const u = first.false_links + first.u_unknown;
+  const {size, variants, coverage, without_display: change} = report.scenarios[name];
+  const {eligible: n, unseen: u} = coverage;
   byId("scenario-description").textContent = scenarios[name];
-  byId("pool").textContent = numberOf(size, "enrollment") + " · " + numberOf(n, "valid return") +
+  byId("pool").textContent = numberOf(size, "enrollment") + " · " + numberOf(n, "eligible return") +
     " · " + u + (u === 1 ? " unseen query" : " unseen queries");
+  const note = byId("coverage");
+  note.replaceChildren();
+  if (name === "evaluation") {
+    note.append(coverage.planned + " planned returns · " + coverage.attempted + " attempted · " +
+      coverage.with_decision + " with decisions. We excluded " + coverage.declined + " declined and " +
+      coverage.unverified + " unverified return.");
+    add(note, "br");
+    note.append("Unknowns include " + numberOf(coverage.collection_failed, "failed collection") + " and " +
+      numberOf(coverage.missing_decision, "missing decision") + " among returns, plus " +
+      numberOf(coverage.unseen_collection_failed, "failed collection") + " among unseen queries.");
+  }
   byId("gained").textContent = n ? numberOf(change.gained, "correct link") + " gained" : "";
   byId("lost").textContent = n ? numberOf(change.lost, "correct link") + " lost" : "";
   byId("added").textContent = u ? numberOf(change.false_links_added, "false link") + " added" : "";
@@ -465,12 +477,20 @@ function renderScenario() {
     const result = variants[key];
     const values = [
       ["Correct", fraction(result.correct, n)], ["Wrong", n ? result.wrong : "—", result.wrong],
-      ["Unknown", n ? result.return_unknown : "—"], ["Ties", n + u ? result.ties : "—"],
-      ["False links", fraction(result.false_links, u), result.false_links]
+      ["Unknown", n ? result.return_unknown : "—"], ["Ties", n + u ? result.ties : "—"]
     ];
     for (const [title, value, warning] of values) {
       const cell = add(tr, "td", value, warning ? "warning" : "");
       cell.setAttribute("aria-label", title + " " + value);
+    }
+    const unseen = add(tr, "td", "", result.false_links ? "warning" : "");
+    const links = add(unseen, "span", fraction(result.false_links, u));
+    links.setAttribute("role", "group");
+    links.setAttribute("aria-label", "False links " + links.textContent);
+    if (u) {
+      const unknown = add(unseen, "small", result.u_unknown + " unknown");
+      unknown.setAttribute("role", "group");
+      unknown.setAttribute("aria-label", "Unseen unknowns " + result.u_unknown);
     }
   }
   byId("thresholds").textContent = report.fit_size + " fabricated enrollments put a value seen once below the 1% frequency threshold. The minimum score is " +

@@ -278,8 +278,11 @@ class CliTests(unittest.TestCase):
         summary = output("--summary")
         self.assertIn("synthetic", summary.lower())
         self.assertIn("unqualified", summary.lower())
-        self.assertRegex(summary, r"18 eligible returns\b")
-        self.assertRegex(summary, r"5 new queries\b")
+        self.assertRegex(summary, r"20 planned returns.*19 attempted.*1 declined.*1 unverified")
+        self.assertRegex(summary, r"18 eligible returns.*16 with decisions")
+        self.assertRegex(summary, r"Unknowns include 1 failed collection and 1 missing decision.*"
+                                  r"1 failed collection among 5 new queries")
+        self.assertRegex(summary, r"two_state_core\s+7\s+1\s+10\s+2\s+3\s+2\s+0\b")
         self.assertIn("iOS Safari", summary)
         for method in WEIGHTED:
             self.assertRegex(summary, rf"{method}_core\s+2/2 correct.*1 gained.*0 lost")

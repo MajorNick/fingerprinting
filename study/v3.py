@@ -4,6 +4,7 @@ import argparse
 import json
 
 from .comparison import evaluate, fit_policies, seal
+from .metrics import CASES
 from .v3_example import example_inputs
 
 
@@ -22,23 +23,60 @@ def example() -> dict:
                 stress={name: panel(data) for name, data in challenges.items()})
 
 
+def aggregate_count(value):
+    if type(value) is not int or value < 0:
+        raise ValueError("Invalid aggregate count")
+    return value
+
+
+def coverage(panel):
+    """Keep only the fixed counts needed to explain the synthetic denominators."""
+    cases = panel["cases"]
+    returns = [cases[key] for key in CASES if key != "U"]
+    unseen = cases["U"]
+
+    def total(field):
+        return sum(aggregate_count(row[field]) for row in returns)
+
+    def disposition(field):
+        return sum(aggregate_count(row["dispositions"].get(field, 0)) for row in returns)
+
+    planned, attempted, eligible = total("planned"), total("attempted"), total("valid")
+    declined, unverified = disposition("declined"), disposition("unverified")
+    decisions, failed = total("scoreable"), disposition("collection_failed")
+    new = aggregate_count(unseen["valid"])
+    new_failed = aggregate_count(unseen["dispositions"].get("collection_failed", 0))
+    if attempted + declined > planned or eligible + unverified > attempted or new_failed > new:
+        raise ValueError("Inconsistent query coverage")
+    # Scoreable includes abstentions. Separate failed collections from missing decisions.
+    missing = aggregate_count(eligible - failed - decisions)
+    return dict(planned=planned, attempted=attempted, eligible=eligible, with_decision=decisions,
+                declined=declined, unverified=unverified, collection_failed=failed,
+                missing_decision=missing, unseen=new, unseen_collection_failed=new_failed)
+
+
 def _summary(report):
     main, stress = report["evaluation"], report["stress"]
     floors = main["weighted"]
-    cases = main["cases"]
-    returns = sum(cell["valid"] for case, cell in cases.items() if case != "U")
+    counts = coverage(main)
     print("Synthetic, unqualified comparison. These examples cannot establish field accuracy.")
     print(f'Fit pool {report["fit_size"]}   Tuning pool {main["pool_size"]}   '
           f'Illustrative score floor {floors["minimum"]:g}   Gap floor {floors["gap"]:g}')
-    print(f'Tuning includes {returns} eligible returns and {cases["U"]["valid"]} new queries.')
+    print(f'{counts["planned"]} planned returns, {counts["attempted"]} attempted. '
+          f'Excluding {counts["declined"]} declined and {counts["unverified"]} unverified leaves '
+          f'{counts["eligible"]} eligible returns, {counts["with_decision"]} with decisions.')
+    print(f'Unknowns include {counts["collection_failed"]} failed collection and '
+          f'{counts["missing_decision"]} missing decision among returns, plus '
+          f'{counts["unseen_collection_failed"]} failed collection among {counts["unseen"]} new queries.')
     print("Tuning gains and losses compare correct returns with exact_no_canvas.")
     print(f'{"Policy":23} {"Correct":>7} {"Wrong":>5} {"Unknown returns":>15} '
-          f'{"False links":>11} {"Gains":>5} {"Losses":>6}')
+          f'{"False links":>11} {"Unknown new":>11} {"Gains":>5} {"Losses":>6}')
     for name, result in main["variants"].items():
         counts = result["observed"]
         changes = main["paired"].get(f"{name}_vs_exact_no_canvas", {})
         print(f'{name:23} {counts["correct"]:7} {counts["wrong"]:5} {counts["return_unknown"]:15} '
-              f'{counts["false_links"]:11} {changes.get("gained", 0):5} {changes.get("lost", 0):6}')
+              f'{counts["false_links"]:11} {counts["u_unknown"]:11} '
+              f'{changes.get("gained", 0):5} {changes.get("lost", 0):6}')
     print("\nSeparate challenges. First three columns count ties on two returns per panel.")
     print("Last two count false links on one new browser per panel.")
     print(f'{"Policy":23} {"Display only":>12} {"Drawing only":>12} {"Identical":>9} '
