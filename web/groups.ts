@@ -2,6 +2,10 @@ export type Consent = Readonly<{ revision: "study-v1"; accepted: true; canvas: b
 type Missing = "absent" | "skipped" | "unsupported" | "unstable" | "blocked" | "timeout" | "error";
 export type Group = { status: "available"; token: string } | { status: Missing };
 export type ClientObservation = { version: 1; groups: [Group, Group, Group, Group, Group] };
+type Collection = {
+  observation: ClientObservation;
+  phase: "complete" | "module_timeout" | "module_error" | "reading_timeout";
+};
 
 export function checkedConsent(choice: Consent): Consent {
   const { revision, accepted, canvas } = choice ?? {};
@@ -11,43 +15,44 @@ export function checkedConsent(choice: Consent): Consent {
   return { revision, accepted, canvas };
 }
 
-function failed(status: "timeout" | "error", canvas: boolean): ClientObservation {
+export function unavailable(status: "timeout" | "error", canvas: boolean): ClientObservation {
   return { version: 1, groups: [
     { status }, { status }, { status }, { status }, { status: canvas ? status : "skipped" },
   ] };
 }
 
 export async function collect(consent: Consent, signal: AbortSignal): Promise<ClientObservation> {
+  return (await collectDetailed(consent, signal)).observation;
+}
+
+export async function collectDetailed(consent: Consent, signal: AbortSignal): Promise<Collection> {
   const choice = checkedConsent(consent);
-  const { canvas } = choice;
   signal.throwIfAborted();
 
-  // Bound the lazy module load and all measurements together. Never allow a
-  // late load to start reading after a cancellation or a collection timeout.
+  // Use one budget for both phases. A synchronous getter can block the timer,
+  // so also check the clock before starting work or recording a result.
   const end = performance.now() + 3000;
-  let timer: ReturnType<typeof setTimeout>;
-  let cancel: () => void;
-  let expired = false;
-  const limit = new Promise<ClientObservation>((resolve, reject) => {
-    timer = setTimeout(() => {
-      expired = true;
-      resolve(failed("timeout", canvas));
-    }, 3000);
-    cancel = () => reject(signal.reason);
-    signal.addEventListener("abort", cancel, { once: true });
+  let stopped = false;
+  const active = () => !stopped && !signal.aborted && performance.now() < end;
+  let stop!: () => void;
+  const limit = new Promise<void>(resolve => {
+    stop = () => { stopped = true; resolve(); };
   });
-  const readings = import("./measure").then(({ measure }) => {
-    signal.throwIfAborted();
-    if (expired || performance.now() >= end) return failed("timeout", canvas);
-    return measure(choice);
-  }).catch(() => failed("error", canvas));
+  const timer = setTimeout(stop, 3000);
+  signal.addEventListener("abort", stop, { once: true });
   try {
-    const result = await Promise.race([readings, limit]);
+    const loaded = await Promise.race([import("./measure").catch(() => null), limit]);
     signal.throwIfAborted();
-    // A synchronous read may run past the deadline before the timer can fire.
-    return performance.now() >= end ? failed("timeout", canvas) : result;
+    const observation = unavailable("timeout", choice.canvas);
+    if (!active()) return { observation, phase: "module_timeout" };
+    if (!loaded) return { observation: unavailable("error", choice.canvas), phase: "module_error" };
+
+    await Promise.race([loaded.measure(choice, { active, observation }), limit]);
+    signal.throwIfAborted();
+    return { observation, phase: active() ? "complete" : "reading_timeout" };
   } finally {
-    clearTimeout(timer!);
-    signal.removeEventListener("abort", cancel!);
+    stopped = true;
+    clearTimeout(timer);
+    signal.removeEventListener("abort", stop);
   }
 }

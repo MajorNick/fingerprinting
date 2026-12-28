@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { collect } from "../web/groups";
+import { collect, collectDetailed } from "../web/groups";
 import { visit } from "../web/visit";
 
 const consent = { revision: "study-v1", accepted: true, canvas: false } as const;
@@ -19,6 +19,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.doUnmock("../web/measure");
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -88,25 +89,201 @@ it("keeps failures local to individual groups", async () => {
   ]);
 });
 
-it("discards even completed groups on overall timeout at three seconds", async () => {
+function deferred<T>() {
+  let resolve!: (result: T) => void;
+  const promise = new Promise<T>(done => { resolve = done; });
+  return { promise, resolve };
+}
+
+const available = { status: "available", token: "00".repeat(32) };
+const timeout = { status: "timeout" };
+const skipped = { status: "skipped" };
+
+function timedDigests() {
   vi.useFakeTimers();
-  vi.spyOn(crypto.subtle, "digest").mockImplementationOnce(() => new Promise(() => {}));
-  const checked = expect(collect(consent, signal)).resolves.toEqual({
-    version: 1, groups: [
-      { status: "timeout" }, { status: "timeout" }, { status: "timeout" },
-      { status: "timeout" }, { status: "skipped" },
-    ],
+  return vi.spyOn(crypto.subtle, "digest").mockResolvedValue(new ArrayBuffer(32));
+}
+
+function stalledDigest() {
+  const start = deferred<void>();
+  const finish = deferred<ArrayBuffer>();
+  return {
+    started: start.promise,
+    run() { start.resolve(); return finish.promise; },
+    finish() { finish.resolve(new ArrayBuffer(32)); },
+  };
+}
+
+function delayModule() {
+  const load = deferred<void>();
+  vi.doMock("../web/measure", async importOriginal => {
+    await load.promise;
+    return importOriginal<typeof import("../web/measure")>();
   });
-  await Promise.all([checked, vi.advanceTimersByTimeAsync(3000)]);
+  return load.resolve;
+}
+
+function drawingContext() {
+  return {
+    beginPath() {}, arc() {}, fill() {},
+    getImageData: () => ({ data: new Uint8ClampedArray(24 * 24 * 4) }),
+  };
+}
+
+it("keeps the other groups at three seconds if the first digest stalls, even if it finishes later", async () => {
+  const late = stalledDigest();
+  timedDigests().mockImplementationOnce(late.run);
+  const pending = collect(consent, signal);
+  await late.started;
+  await vi.advanceTimersByTimeAsync(3000);
+  const observation = await pending;
+  const expected = { version: 1, groups: [timeout, available, available, available, skipped] };
+  expect(observation).toEqual(expected);
+  late.finish();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(observation).toEqual(expected);
 });
 
-it("stops an unfinished collection on cancellation without waiting for the deadline", async () => {
-  vi.useFakeTimers();
-  vi.spyOn(crypto.subtle, "digest").mockImplementationOnce(() => new Promise(() => {}));
+it("preserves all four basic groups if the optional digest stalls", async () => {
+  const digest = timedDigests();
+  const drawing = stalledDigest();
+  vi.stubGlobal("document", { createElement() {
+    digest.mockImplementationOnce(drawing.run);
+    return { getContext: drawingContext };
+  } });
+  const pending = collect({ ...consent, canvas: true }, signal);
+  await drawing.started;
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(await pending).toEqual({ version: 1, groups: [available, available, available, available, timeout] });
+  expect(digest).toHaveBeenCalledTimes(5);
+});
+
+it("settles the basic groups before a synchronous drawing can block the deadline timer", async () => {
+  const digest = timedDigests();
+  let now = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => now);
+  vi.stubGlobal("document", { createElement() {
+    now = 3000;
+    return { getContext: drawingContext };
+  } });
+  const result = await collect({ ...consent, canvas: true }, signal);
+  expect(result.groups).toEqual([available, available, available, available, timeout]);
+  expect(digest).toHaveBeenCalledTimes(4);
+});
+
+it("stops starting reads as soon as a synchronous getter exhausts the budget", async () => {
+  const digest = timedDigests();
+  let now = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => now);
+  const later = vi.fn();
+  vi.stubGlobal("navigator", {
+    get platform() { now = 3000; return "TestOS"; },
+    get vendor() { return later(); }, get maxTouchPoints() { return later(); }, get languages() { return later(); },
+  });
+  vi.stubGlobal("screen", { get width() { return later(); } });
+  vi.stubGlobal("document", { createElement: later });
+  const result = await collect({ ...consent, canvas: true }, signal);
+  expect(result.groups).toEqual([timeout, timeout, timeout, timeout, timeout]);
+  expect(later).not.toHaveBeenCalled();
+  expect(digest).not.toHaveBeenCalled();
+});
+
+it("keeps an earlier blocked result and stops between screen dimensions on overrun", async () => {
+  timedDigests();
+  let now = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => now);
+  vi.stubGlobal("navigator", { get platform() { throw new DOMException("", "SecurityError"); } });
+  const height = vi.fn(() => 800);
+  vi.stubGlobal("screen", { get width() { now = 3000; return 1200; }, get height() { return height(); } });
+  const result = await collectDetailed(consent, signal);
+  expect(result).toEqual({
+    observation: { version: 1, groups: [{ status: "blocked" }, timeout, timeout, timeout, skipped] },
+    phase: "reading_timeout",
+  });
+  expect(height).not.toHaveBeenCalled();
+});
+
+it("cancels a stalled visit immediately and never draws or submits when the digest finishes", async () => {
+  const late = stalledDigest();
+  timedDigests().mockImplementationOnce(late.run);
+  const draw = vi.fn();
+  const send = vi.fn();
+  vi.stubGlobal("document", { createElement: draw, cookie: "" });
+  vi.stubGlobal("fetch", send);
   const controller = new AbortController();
-  const pending = collect(consent, controller.signal);
+  const pending = visit(ticket, { ...consent, canvas: true }, controller.signal);
+  await late.started;
   controller.abort();
   await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  expect(vi.getTimerCount()).toBe(0);
+  late.finish();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(draw).not.toHaveBeenCalled();
+  expect(send).not.toHaveBeenCalled();
+});
+
+it.each(["timeout", "abort"])("does not read when the module arrives after %s", async stop => {
+  vi.useFakeTimers();
+  const release = delayModule();
+  const read = vi.fn();
+  vi.stubGlobal("navigator", { get platform() { return read(); } });
+  const controller = new AbortController();
+  const pending = collectDetailed(consent, controller.signal);
+  if (stop === "timeout") {
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await pending).toEqual({
+      observation: { version: 1, groups: [timeout, timeout, timeout, timeout, skipped] },
+      phase: "module_timeout",
+    });
+  } else {
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  }
+  release();
+  await import("../web/measure");
+  await vi.advanceTimersByTimeAsync(0);
+  expect(read).not.toHaveBeenCalled();
+});
+
+it("reports a module error locally without leaking the failure", async () => {
+  vi.doMock("../web/measure", () => { throw new Error("sensitive"); });
+  const error = { status: "error" };
+  expect(await collectDetailed(consent, signal)).toEqual({
+    observation: { version: 1, groups: [error, error, error, error, skipped] },
+    phase: "module_error",
+  });
+});
+
+it("uses one deadline for slow import and stalled readings even if all groups time out", async () => {
+  const late = stalledDigest();
+  timedDigests().mockImplementation(late.run);
+  const release = delayModule();
+  const pending = collectDetailed(consent, signal);
+  await vi.advanceTimersByTimeAsync(2500);
+  release();
+  await late.started;
+  await vi.advanceTimersByTimeAsync(500);
+  expect(await pending).toEqual({
+    observation: { version: 1, groups: [timeout, timeout, timeout, timeout, skipped] },
+    phase: "reading_timeout",
+  });
+});
+
+it("distinguishes completed but unsupported readings from an import failure", async () => {
+  vi.stubGlobal("crypto", {});
+  const unsupported = { status: "unsupported" };
+  expect(await collectDetailed(consent, signal)).toEqual({
+    observation: { version: 1, groups: [unsupported, unsupported, unsupported, unsupported, skipped] },
+    phase: "complete",
+  });
+});
+
+it("exposes only the eight normalized basic components for local comparison", async () => {
+  const { readings } = await import("../web/readings");
+  expect(Object.fromEntries(Object.entries(readings).map(([key, read]) => [key, read()]))).toEqual({
+    platform: "TestOS", vendor: "Example Vendor", resolution: [800, 1200], depth: 24,
+    touch: 0, processors: 8, languages: ["en-us", "ka"], timezone: "Asia/Tbilisi",
+  });
 });
 
 it("freshnessIsIndependent", async () => {
