@@ -119,6 +119,10 @@ async function servePair({ onCode, onReport }, consent, tls) {
             return respond(410);
           }
           await onCode(next);
+          if (closing || pair.closed) {
+            stop();
+            return respond(410);
+          }
         }
       } catch {
         stop();
@@ -150,6 +154,7 @@ async function servePair({ onCode, onReport }, consent, tls) {
     host = bind + ":" + address.port;
     url = (tls ? "https://" : "http://") + host;
     await onCode(first);
+    if (closing || pair.closed) throw Error("Pair expired during startup");
     return { url, stop };
   } catch (error) {
     stop();

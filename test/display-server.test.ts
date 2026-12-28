@@ -7,8 +7,79 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { expect, it, vi } from "vitest";
+import { startDiagnostics } from "../ops/diagnostics.mjs";
 import { startDisplayCheck } from "../ops/display-check.mjs";
 import { loadDisplayTLS } from "../ops/display-https.mjs";
+
+function delayedDelivery() {
+  let entered!: () => void, release!: () => void;
+  const started = new Promise<void>(resolve => { entered = resolve; });
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  return { started, release, deliver: () => { entered(); return gate; } };
+}
+
+const display = { resolution: "blocked", depth: "absent" };
+const components = { ...display, platform: "absent", vendor: "absent", touch: "absent",
+  processors: "absent", languages: "absent", timezone: "absent" };
+
+for (const [consent, start, values] of [
+  ["display-v3", startDisplayCheck, display], ["components-v2", startDiagnostics, components],
+] as const) {
+  it(`${consent} rejects startup if delivery of the first code outlasts the pair`, async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const delivery = delayedDelivery();
+    const listen = vi.spyOn(Server.prototype, "listen");
+    try {
+      const startup = start({ onCode: delivery.deliver, onReport: () => {} });
+      await delivery.started;
+      vi.setSystemTime(Date.now() + 1_800_000);
+      delivery.release();
+      await expect(startup.then(app => app.stop())).rejects.toThrow(/expired/i);
+      expect(listen.mock.instances[0]).toMatchObject({ listening: false });
+    } finally {
+      delivery.release();
+      listen.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  for (const end of ["stop", "expiry"]) {
+    it(`${consent} returns gone when ${end} occurs during second-code delivery`, async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const delivery = delayedDelivery();
+      let first = "", reported = false;
+      const app = await start({
+        onCode: code => {
+          if (first) return delivery.deliver();
+          first = code;
+        },
+        onReport: () => { reported = true; },
+      });
+      const post = (path: string, body: object) => fetch(app.url + path, {
+        method: "POST", headers: { Origin: app.url, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      try {
+        const grant = await post("/start", { code: first, consent });
+        const { permit } = await grant.json();
+        const pending = post("/finish", { permit, phase: "complete", values });
+        await delivery.started;
+        if (end === "stop") app.stop();
+        else vi.setSystemTime(Date.now() + 1_800_000);
+        delivery.release();
+        const response = await pending;
+        expect(response.status).toBe(410);
+        expect(await response.text()).toBe("");
+        expect(reported).toBe(false);
+        expect((await fetch(app.url).catch(() => null))?.ok ?? false).toBe(false);
+      } finally {
+        delivery.release();
+        app.stop();
+        vi.useRealTimers();
+      }
+    });
+  }
+}
 
 it("closes the listener if the first code cannot reach the operator during startup", async () => {
   // Capture the real listener, since startup fails before it can return a stop handle.
