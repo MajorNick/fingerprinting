@@ -93,10 +93,25 @@ class V4Launch(unittest.TestCase):
         self.refused("--template", "--audit")
         self.refused("--database", "/PRIVATE_RECORD")
         self.refused("--audit", "--database", "/PRIVATE_RECORD", data='{"visits": [],"visits":[]}')
-        self.refused("--audit", data='{"PRIVATE_RECORD":true}')
-        self.refused("--preflight", data="null")
-        self.refused("--audit", data="[" * 2000)
-        self.refused("--audit", data="{")
+        for contents in ('{"PRIVATE_RECORD":true}', "null", "[" * 2000, "{", " " * 131073):
+            self.refused("--audit", "--database", "/PRIVATE_RECORD", data=contents)
+
+    def test_summary_reports_unmeasured_and_keeps_missing_visits_for_every_pool(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder)/"PRIVATE_RECORD.sqlite"
+            wave = intake(path)
+            draft = json.loads(self.accepted("--template"))
+            for row in draft["visits"][-4:]:
+                wave["bindings"][row["visit"]] = None
+                row["outcome"] = "no_show"
+            wave["visits"][-4:] = draft["visits"][-4:]
+            for complete in (True, False):
+                wave["visits"][0]["continuity"] = complete
+                text = self.accepted("--audit", "--summary", "--database", str(path), data=json.dumps(wave))
+                self.assertIn("U · no show 4", text)
+                self.assertRegex(text, r"U\s+0/4\s+unmeasured")
+                if not complete:
+                    self.assertIn("No decisions were scored", text)
 
     def test_private_sqlite_wave_and_anchor_only_preflight(self):
         with TemporaryDirectory() as folder:

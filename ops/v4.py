@@ -160,17 +160,25 @@ def summary(data):
                      f"{row['ambiguous']:>11} {row['incomplete']:>12} {ceiling:>10}")
     if not data["pool_complete"]:
         lines.append("\nIncomplete enrollment. No decisions were scored.")
-    elif data["cases"] is None:
+    if data["cases"] is None:
         lines.append("\nEnrollment check only. Return and unseen visits remain unmeasured.")
     else:
         lines.extend(["", "Case   Valid   Correct   Wrong   Unknown   Unseen links"])
         for key, row in data["cases"].items():
+            counts = f"{key:<5} {row['valid']:>3}/{row['planned']}"
+            if not data["pool_complete"] or not row["valid"]:
+                lines.append(counts + "   unmeasured")
+                continue
             unseen = key == "U"
-            lines.append(f"{key:<5} {row['valid']:>3}/{row['planned']} "
+            lines.append(f"{counts} "
                          f"{'-' if unseen else row['correct']:>9} "
                          f"{'-' if unseen else row['wrong']:>7} {row['unknown']:>9} "
                          f"{row['false_links'] if unseen else '-':>14}")
         lines.append("N/P = normal/private start. S/C = same/changed address. U = unseen.")
+    lines.append("\nVisit coverage")
+    for key, counts in data["coverage"].items():
+        totals = ", ".join(f"{k.replace('_', ' ')} {n}" for k, n in sorted(counts.items()))
+        lines.append(f"{key} · {totals}")
     if data["issues"]:
         lines.append("\nProtocol findings")
         for key, reasons in data["issues"].items():
