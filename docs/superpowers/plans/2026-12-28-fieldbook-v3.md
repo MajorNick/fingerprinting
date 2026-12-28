@@ -62,8 +62,9 @@
 
 ### Task 4: Integrate and verify
 
-**Files** — Own `ops/v3_report.py`, `ops/v3_report.html`, `output/v3.html`, `tests/test_v3_report.py`, `test/v3-report.spec.ts`, `playwright.v3.config.ts`, `start-study`, `README.md`, `docs/study/v3.md` and the plan.
+**Files** — Own `ops/v3_report.py`, `ops/v3_report.html`, `output/v3.html`, `tests/test_v3_report.py`, `tests/test_v3_pool.py`, `test/v3-report.spec.ts`, `playwright.v3.config.ts`, `start-study`, `README.md`, `docs/study/v3.md` and the plan.
 
 - [x] Test the aggregate-only, self-contained report against the preceding interfaces. Verify first and repeat returns, platform and fresh-start controls, empty network cells and independent simulated lookalike cases.
-- [x] Build the report with an explicit provenance label for each section, strong mobile layout, keyboard controls and no remote resources. Document how to launch each tool and how to interpret both errors and abstentions.
+- [x] Build the report with an explicit provenance label for each section, strong mobile layout, keyboard controls and no remote resources. Document how to launch each tool and how to interpret both errors and abstentions. Show failed collections, missing decisions and excluded attempts in the mixed tuning example.
+- [x] Exercise the last candidate at 100, 1,000, 10,000 and 100,000 fabricated enrollments. Check for ties in both reduced methods when this candidate differs from the first only in display. Use `python3 -m unittest tests.test_v3_pool` to reproduce this functional check. No synthetic pool can qualify a study checkpoint.
 - [ ] Check the existing launch paths and display shortcut. Run all Python, TypeScript, browser and worker tests, rebuild the report and inspect narrow and wide layouts. Resolve independent task reviews and a final integrated review. Commit the verified work on the study branch.

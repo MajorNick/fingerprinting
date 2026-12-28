@@ -5,6 +5,11 @@ compares screen dimensions and color depth separately. It cannot establish
 identity, browser mode, device continuity or a change of IP address. It makes
 no recognition decision and sends nothing to the ordinary study intake.
 
+Keep the phone on the same controlled network for both display visits.
+Switching to cellular can make the local address unreachable. Run the
+[network check](v3-network.md#review-a-future-supervised-sequence) separately
+on a study origin that both connections can reach.
+
 ## Choose where to run it
 
 From the project root with Node 24+ and the locked dependencies installed,

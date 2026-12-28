@@ -32,7 +32,9 @@ then selects Safari using the recorded operating system and browser.
 ## Review a future supervised sequence
 
 Use the [field protocol](../research/field-protocol.md) with consenting
-participants on the study origin. Obtain consent for every visit. Verify the
+participants on the same study origin reachable from both connections.
+The [local display check](v3-display.md) has no edge comparison. Keep that
+listener private. Obtain consent for every study visit. Verify the
 same physical unit, browser installation and profile independently. Start on
 connection A. Assign both return conditions and their order in advance,
 reversing the order for half of each start group. Keep browser protections
