@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Fieldbook V4 · Safari returns</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f5ee;color:#17372f;font:16px/1.55 system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:32px clamp(16px,4vw,48px)}
+header,footer{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 28px}
+header{border-bottom:1px solid #bfcac2;padding-bottom:16px;font-size:.9rem}
+header b,h1,h2{font-family:Georgia,serif;font-weight:normal}
+header b{font-size:1.4rem;font-weight:bold}
+h1{font-size:clamp(2.25rem,5vw,4.1rem);line-height:1.05;margin:28px 0 16px;letter-spacing:-.035em}
+h1 i,.ok{color:#136451}
+.lead{font-size:1.1rem;max-width:67ch;margin-bottom:24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,394px),1fr));gap:22px}
+section{align-self:start;border-top:3px solid #175647}
+h2{font-size:1.8rem;margin:14px 0 8px;line-height:1.2}
+p{margin:0 0 8px}
+article{background:#fffefa;padding:16px 18px;margin-top:12px;border-radius:12px;border:1px solid #d9dfd7;break-inside:avoid}
+h3{font-size:1rem;margin:0}
+article p,footer{color:#455c53;font-size:.88rem}
+.line{border-top:1px solid #e4e9e5;padding:7px 0;display:grid;grid-template-columns:4.3em 4.1em auto;gap:2px;font-size:.9rem}
+time{font-variant-numeric:tabular-nums}
+.flag{color:#92410d}
+.ok,.flag{font-weight:650}
+p.flag{margin:10px 0 0}
+aside{margin:18px 0;background:#e1ede5;border-radius:12px;padding:18px 20px;break-inside:avoid}
+aside p{margin-top:10px}
+summary{cursor:pointer;font-weight:650;padding:4px 0}
+summary:focus-visible{outline:2px solid #156654;outline-offset:3px}
+@media(max-width:460px){.line{grid-template-columns:auto 1fr}.line span{grid-column:1/-1}time{text-align:right}}
+@media print{body{font-size:13px;background:white}main{padding:4px}h1{font-size:30px;margin:12px 0}.grid{grid-template-columns:1fr 1fr;gap:14px}article,aside{padding:9px 12px}.line{display:flex;gap:12px;padding:3px 0}h3,.line,article p{font-size:12px}summary{display:none}details>p{display:block}.lead{font-size:14px;margin-bottom:12px}}
+</style>
+</head>
+<body>
+<main>
+<header><b>Fieldbook · V4</b><span>BrowserStack Live &nbsp; / &nbsp; 28 December 2026</span></header>
+<h1>What changed in <i>Safari?</i></h1>
+<p class="lead">We checked which readings stayed the same across Safari visits on one iPhone per booking. A repeat checks consistency. Identifying a phone among similar devices remains untested.</p>
+<div class="grid"><section><h2>Planned bookings</h2><p><b>2/4</b> bookings completed. <b>1/2</b> first returns agreed on all four groups.</p><article><h3>A · iPhone 16 · iOS 18.6</h3><p>Normal start → fresh private</p><div class="line"><b>First</b><time datetime="PT334S">334 s</time><span class="flag">Display changed</span></div><div class="line"><b>Repeat</b><time datetime="PT402S">402 s</time><span class="flag">Display changed</span></div></article><article><h3>B · iPhone 16 · iOS 18.6</h3><p>Private start → fresh private</p><div class="line"><b>First</b><time datetime="PT336S">336 s</time><span class="ok">All four agreed</span></div><div class="line"><b>Repeat</b><time datetime="PT399S">399 s</time><span class="ok">All four agreed</span></div></article><article><h3>C · iPhone 17 · iOS 26.4</h3><p>Planned · Normal start → fresh private</p><p class="flag">Private browsing unavailable. No visits submitted.</p></article><article><h3>D · iPhone 17 Pro · iOS 26.1</h3><p>Planned · Private start → fresh private</p><p class="flag">Private browsing unavailable. No visits submitted.</p></article></section><section><h2>Additional bookings</h2><p><b>2/2</b> bookings completed. <b>1/2</b> first returns agreed on all four groups.</p><article><h3>E · iPhone 16 Pro · iOS 18.6</h3><p>Normal start → fresh private</p><div class="line"><b>First</b><time datetime="PT714S">714 s</time><span class="flag">Display changed</span></div><div class="line"><b>Repeat</b><time datetime="PT782S">782 s</time><span class="flag">Display changed</span></div></article><article><h3>F · iPhone 16 Pro · iOS 18.6</h3><p>Private start → fresh private</p><div class="line"><b>First</b><time datetime="PT332S">332 s</time><span class="ok">All four agreed</span></div><div class="line"><b>Repeat</b><time datetime="PT399S">399 s</time><span class="ok">All four agreed</span></div></article></section></div>
+<aside>
+<strong>Public IP across all observed returns</strong>
+<p>8 unchanged, 0 changed, 0 unverified. The operator left the network settings unchanged. No cellular handoff was verified.</p>
+<details open>
+<summary>How to read the results</summary>
+<p>The four groups are environment, display, hardware and region. Each listed time runs from the original accepted visit. Every accepted visit had a fresh session marker. Safari’s private tabs were closed before each private visit.</p>
+<p>Even complete agreement cannot show whether another phone would look identical. These checks have no search pool or unseen phones. Recognition accuracy and false links remain unmeasured.</p>
+</details>
+</aside>
+<footer><span>Real-device release checks · Separate from the 12-phone challenge</span><b>Recognition off</b></footer>
+</main>
+</body>
+</html>

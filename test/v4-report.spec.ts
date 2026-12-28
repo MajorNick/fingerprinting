@@ -4,6 +4,29 @@ import { pathToFileURL } from "node:url"
 
 test.use({ offline: true, serviceWorkers: "block" })
 
+test("real Safari release checks keep blocked bookings separate from measured returns", async ({ page }) => {
+  const external: string[] = []
+  page.on("request", request => { if (!request.url().startsWith("file:")) external.push(request.url()) })
+  await page.goto(pathToFileURL("output/v4-safari.html").href)
+  const planned = page.locator("section").filter({ hasText: "Planned bookings" })
+  const extra = page.locator("section").filter({ hasText: "Additional bookings" })
+  await expect(planned.locator("article")).toHaveCount(4)
+  await expect(planned.locator("article").filter({ hasText: "Private browsing unavailable" })).toHaveCount(2)
+  await expect(planned.locator("time")).toHaveCount(4)
+  await expect(extra.locator("article")).toHaveCount(2)
+  await expect(page.locator("footer")).toContainText("Recognition off")
+  for (const width of [320, 393, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 740 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  }
+  await page.locator("summary").focus()
+  await page.keyboard.press("Space")
+  await expect(page.locator("details")).not.toHaveAttribute("open")
+  await page.keyboard.press("Enter")
+  await expect(page.locator("details")).toContainText("false links remain unmeasured")
+  expect(external).toEqual([])
+})
+
 test("V4 distinguishes collisions, unknowns and false links offline", async ({ page }) => {
   const requests: string[] = []
   page.on("request", r => { if (!r.url().startsWith("file:")) requests.push(r.url()) })

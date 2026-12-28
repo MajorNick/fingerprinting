@@ -1,0 +1,19 @@
+case,set,device,ios,step,mode,outcome,prior_closed,elapsed_s,marker,address,operator,environment,display,hardware,region,drawing,display_parts
+A,planned,iPhone 16,18.6,start,normal,accepted,na,,fresh,,,available,available,available,available,skipped,absent
+A,planned,iPhone 16,18.6,r1,private,accepted,yes,334,fresh,same,same,same,diff,same,same,skipped,absent
+A,planned,iPhone 16,18.6,r2,private,accepted,yes,402,fresh,same,same,same,diff,same,same,skipped,absent
+B,planned,iPhone 16,18.6,start,private,accepted,yes,,fresh,,,available,available,available,available,skipped,absent
+B,planned,iPhone 16,18.6,r1,private,accepted,yes,336,fresh,same,same,same,same,same,same,skipped,absent
+B,planned,iPhone 16,18.6,r2,private,accepted,yes,399,fresh,same,same,same,same,same,same,skipped,absent
+C,planned,iPhone 17,26.4,start,normal,blocked,,,,,,,,,,,
+C,planned,iPhone 17,26.4,r1,private,blocked,,,,,,,,,,,
+C,planned,iPhone 17,26.4,r2,private,blocked,,,,,,,,,,,
+D,planned,iPhone 17 Pro,26.1,start,private,blocked,,,,,,,,,,,
+D,planned,iPhone 17 Pro,26.1,r1,private,blocked,,,,,,,,,,,
+D,planned,iPhone 17 Pro,26.1,r2,private,blocked,,,,,,,,,,,
+E,additional,iPhone 16 Pro,18.6,start,normal,accepted,na,,fresh,,,available,available,available,available,skipped,absent
+E,additional,iPhone 16 Pro,18.6,r1,private,accepted,yes,714,fresh,same,same,same,diff,same,same,skipped,absent
+E,additional,iPhone 16 Pro,18.6,r2,private,accepted,yes,782,fresh,same,same,same,diff,same,same,skipped,absent
+F,additional,iPhone 16 Pro,18.6,start,private,accepted,yes,,fresh,,,available,available,available,available,skipped,absent
+F,additional,iPhone 16 Pro,18.6,r1,private,accepted,yes,332,fresh,same,same,same,same,same,same,skipped,absent
+F,additional,iPhone 16 Pro,18.6,r2,private,accepted,yes,399,fresh,same,same,same,same,same,same,skipped,absent

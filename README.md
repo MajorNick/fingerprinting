@@ -4,7 +4,11 @@
 
 **V4 Safari challenge** · [Open the offline rehearsal](output/v4.html) · [Operator guide](docs/study/v4.md) · [28-visit schedule](docs/study/v4-schedule.csv) · [Printable sheet](output/pdf/v4-run-sheet.pdf)
 
-Run `./start-study --v4` for a synthetic rehearsal. V4 checks whether eight enrollments can be distinguished before evaluating private returns and four unseen phones. The hosted collector is unchanged.
+Run `./start-study --v4` for a synthetic rehearsal. V4 checks whether eight enrollments can be distinguished before evaluating private returns and four unseen phones. Enrollment and scoring stay offline.
+
+**V4 deployed** · [Open the Safari visit](https://fieldbook-q7.nika-tchighladze.workers.dev/v4) · [Real-device results](output/v4-safari.html) · [Findings](docs/study/v4-safari/results.md) · [Release verification](docs/study/v4-safari/release.md) · [Test protocol](docs/study/v4-safari/protocol.md)
+
+On a supervised test phone, open `/v4` and use a new 32-character code from the [local operator page](ops/lab-codes/index.html) for each visit. The V4 page skips drawing and the optional display breakdown. The original lab at `/` retains the V3 options.
 
 **V3 deployed** · [Open the device lab](https://fieldbook-q7.nika-tchighladze.workers.dev/) · [Explore real Safari returns](output/v3-safari.html) · [Results](docs/study/v3-safari/results.md) · [Release checks](docs/study/v3-safari/release.md) · [Supervised Safari procedure](docs/study/v3-safari/protocol.md) · [Operator file](ops/lab-codes/v3.html)
 
