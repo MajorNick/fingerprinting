@@ -210,7 +210,7 @@ footer{border-top:1px solid var(--edge);padding-top:16px;margin-top:28px}
     <div class="scroll" tabindex="0" aria-label="Results in each condition">
       <table><thead><tr><th>Condition</th><th>Planned</th><th>Attempted</th><th>Valid</th><th>Scored</th><th>Correct</th><th>Wrong</th><th>Unknown</th><th>Errors*</th></tr></thead><tbody id="cases"></tbody></table>
     </div>
-    <p class="small">A valid collection failure counts as unknown. For an unseen phone, any link is wrong. A dash means no measured result or a quantity that does not apply.</p>
+    <p class="small">Valid visits include verified collection failures. When the pool is complete, each failure counts as unknown and stays out of the Scored column. For an unseen phone, any link is wrong. A dash means no measured result or a quantity that does not apply.</p>
     <p class="small">* The conservative comparison counts unresolved attempts as errors. For returning phones it also counts every wrong or unknown result. Nonattempts stay outside that fraction.</p>
   </div>
   <details open id="details"><summary>Why the result was unknown</summary><div class="scroll" tabindex="0" aria-label="Unknown outcomes"><table>
@@ -340,7 +340,8 @@ function outcomes() {
     if (!data.coverage[key]) continue
     const line = document.createElement("p")
     const entries = Object.entries({...data.coverage[key],...data.issues[key]})
-    line.textContent = (labels[key] || "Enrollment")+" — "+entries.map(([name,n])=>n+" "+name.replaceAll("_"," ")).join(" · ")
+    const counts = entries.map(([name,n])=>n+" "+(name === "valid" ? "collected" : name.replaceAll("_"," ")))
+    line.textContent = (labels[key] || "Enrollment")+" — "+counts.join(" · ")
     findings.append(line)
   }
 }

@@ -8,16 +8,33 @@ from ops import v4, v4_report
 
 
 class V4Report(unittest.TestCase):
+    def audit_payload(self, page):
+        payload = re.search(r'<script id="audit" type="application/json">(.+?)</script>', page)
+        self.assertIsNotNone(payload)
+        self.assertNotRegex(payload[1], r'\bT[1-4][ABC]|receipt|digest|ticket|profile|unit_id')
+        return json.loads(payload[1])
+
     def test_report_reproduces_and_exposes_only_fixed_counts(self):
         report = v4.example()
         page = v4_report.html(report)
-        payload = re.search(r'<script id="audit" type="application/json">(.+?)</script>', page)
-        self.assertIsNotNone(payload)
-        self.assertEqual(json.loads(payload[1]), report)
-        self.assertNotRegex(payload[1], r'\bT[1-4][ABC]|receipt|digest|ticket|profile|unit_id')
+        self.assertEqual(self.audit_payload(page), report)
         self.assertNotRegex(page, r'\b[0-9a-f]{16,}\b|https?://|localStorage|sessionStorage')
         self.assertIn("connect-src 'none'", page)
         self.assertEqual(page, Path("output/v4.html").read_text())
+
+    def test_verified_collection_failure_is_valid_but_unscored(self):
+        panel, readings = v4._example()
+        failed = next(row for row in panel["visits"] if row["visit"] == "T3A-1")
+        failed["outcome"] = "collection_failed"
+        del readings[failed["visit"]]
+        page = v4_report.html(v4._report(panel, readings, "operator", False))
+        data = self.audit_payload(page)
+        self.assertEqual(data["coverage"]["N-S"], {"valid": 3, "collection_failed": 1})
+        case = data["cases"]["N-S"]
+        self.assertEqual((case["valid"], case["scoreable"], case["unknown"]), (4, 3, 4))
+        self.assertEqual(case["reasons"], {"tie": 3, "collection_failed": 1})
+        self.assertEqual((case["conservative_errors"], case["conservative_total"]), (4, 4))
+        self.assertIn("Valid visits include verified collection failures", page)
 
     def test_reject_injected_fields_and_inconsistent_counts(self):
         for edit in (

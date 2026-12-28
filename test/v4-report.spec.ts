@@ -58,19 +58,39 @@ test("printing includes all blank visits and restores the coordinator's filters"
   await expect(page.locator("#visits")).toContainText("T2C-0")
 })
 
-test("operator report keeps incomplete and unmeasured cases distinct from zero errors", async ({page}) => {
-  // Exercise the renderer with invented, independently adjudicated observations.
-  const report = (state: string) => execFileSync("python3", ["-c", `
+// Exercise the renderer with invented, independently adjudicated observations.
+const report = (state: "preflight" | "incomplete" | "complete" | "failed") => execFileSync("python3", ["-c", `
 import sys
 from ops import v4, v4_report
 panel, readings = v4._example()
 state = sys.argv[1]
 if state == "incomplete":
     panel["visits"][0]["continuity"] = None
-for row in panel["visits"][-4:]:
-    row["newness"] = None
+if state == "failed":
+    failed = next(row for row in panel["visits"] if row["visit"] == "T3A-1")
+    failed["outcome"] = "collection_failed"
+    del readings[failed["visit"]]
+else:
+    for row in panel["visits"][-4:]:
+        row["newness"] = None
 print(v4_report.html(v4._report(panel, readings, "operator", state == "preflight")))
 `, state], {encoding:"utf8"})
+
+test("a verified collection failure stays in the valid denominator as an unscored unknown", async ({page}) => {
+  await page.setContent(report("failed"))
+  await page.locator("#show-outcomes").click()
+  const condition = "Normal · same IP"
+  const results = page.locator("#cases tr").filter({hasText: condition})
+  await expect(results.locator("td")).toHaveText([condition, "4", "4", "4", "3", "0", "0", "4", "4 / 4"])
+  const reasons = page.locator("#reasons tr").filter({hasText: condition})
+  await expect(reasons.locator("td")).toHaveText([condition, "3", "0", "0", "1"])
+  await expect(page.locator("#correct")).toHaveText("4 / 16")
+  const coverage = page.locator("#findings p").filter({hasText: condition})
+  await expect(coverage).toContainText("1 collection failed")
+  await expect(coverage).toContainText("3 collected")
+})
+
+test("operator report keeps incomplete and unmeasured cases distinct from zero errors", async ({page}) => {
   await page.setContent(report("preflight"))
   await expect(page.locator("#source")).toHaveText("Enrollment check")
   await page.locator("#show-outcomes").click()
