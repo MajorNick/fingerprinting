@@ -20,7 +20,8 @@ def _ratios(same, different):
     a, b = sum(same), sum(different)
     if not a or not b:
         return None
-    return tuple((x + 1) * (b + 3) / ((y + 1) * (a + 3))
+    states = len(same)
+    return tuple((x + 1) * (b + states) / ((y + 1) * (a + states))
                  for x, y in zip(same, different, strict=True))
 
 
@@ -29,19 +30,31 @@ def _logs(ratios):
 
 
 def smooth(same, different):
-    """Log ratios in uncommon agreement, common agreement, disagreement order."""
+    """Log ratios in state order, with one pseudocount per supplied state."""
     return _logs(_ratios(same, different))
 
 
-def _state(query, reference, counts, available):
+def _state(query, reference, counts, available, states):
     if query is None or reference is None:
         return None
+    if states == 2:
+        return int(query != reference)
     if query != reference:
         return 2
     return int(100 * counts.get(query, 0) >= available)
 
 
 def fit(pairs: list[FitPair], references: tuple[Reference, ...]) -> Weights:
+    """Fit uncommon agreement, common agreement and disagreement as in V1."""
+    return _fit(pairs, references, states=3)
+
+
+def fit_binary(pairs: list[FitPair], references: tuple[Reference, ...]) -> Weights:
+    """Fit agreement and disagreement, irrespective of the value's frequency."""
+    return _fit(pairs, references, states=2)
+
+
+def _fit(pairs, references, *, states):
     """Fit on all assigned returns and anchors, including empty references."""
     ids = reference_ids(references)
     if type(pairs) is not list or not pairs or any(type(p) is not FitPair for p in pairs):
@@ -63,8 +76,8 @@ def fit(pairs: list[FitPair], references: tuple[Reference, ...]) -> Weights:
                                 if ref.observation.groups[i].token is not None)
                         for i in range(len(GROUP_NAMES)))
     totals = [sum(row.values()) for row in frequencies]
-    same = [[0, 0, 0] for _ in frequencies]
-    different = [[0, 0, 0] for _ in frequencies]
+    same = [[0] * states for _ in frequencies]
+    different = [[0] * states for _ in frequencies]
     rng = random.Random(SEED)
     k = min(20, len(pool) - 1)
     for pair in sorted(pairs, key=lambda p: p.id):
@@ -74,19 +87,21 @@ def fit(pairs: list[FitPair], references: tuple[Reference, ...]) -> Weights:
         for index in [genuine, *(j + (j >= genuine) for j in draws)]:
             table = same if index == genuine else different
             for i, group in enumerate(pool[index].observation.groups):
-                state = _state(pair.query.groups[i].token, group.token, frequencies[i], totals[i])
+                state = _state(pair.query.groups[i].token, group.token,
+                               frequencies[i], totals[i], states)
                 if state is not None:
                     table[i][state] += 1
     # k is constant over the frozen pool. Scale once to avoid summation drift.
     ratios = tuple(_ratios(a, [Fraction(v, k) for v in b]) if k else None
                    for a, b in zip(same, different))
-    return Weights(wave.name, frequencies, tuple(map(_logs, ratios)), SEED, wave.fit_stamp, ratios)
+    return Weights(wave.name, frequencies, tuple(map(_logs, ratios)), SEED, wave.fit_stamp,
+                   ratios, states=states)
 
 
 def _parts(query, reference, model, table):
     for i, values in enumerate(table):
         state = _state(query.groups[i].token, reference.groups[i].token,
-                       model.frequencies[i], model.available[i])
+                       model.frequencies[i], model.available[i], model.states)
         yield None if values is None or state is None else values[state]
 
 

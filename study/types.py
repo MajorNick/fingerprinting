@@ -162,15 +162,17 @@ class Weights:
 
     wave: str
     frequencies: tuple[Mapping[str, int], ...] = field(repr=False)
-    values: tuple[tuple[float, float, float] | None, ...]
+    values: tuple[tuple[float, ...] | None, ...]
     seed: int
     fit_stamp: str = field(repr=False)
-    ratios: tuple[tuple[Fraction, Fraction, Fraction] | None, ...] | None = None
+    ratios: tuple[tuple[Fraction, ...] | None, ...] | None = None
+    states: int = 3
     available: tuple[int, ...] = field(init=False)
 
     def __post_init__(self):
         _validate_id(self.wave)
-        if (type(self.seed) is not int or type(self.fit_stamp) is not str
+        if (type(self.states) is not int or self.states not in (2, 3)
+                or type(self.seed) is not int or type(self.fit_stamp) is not str
                 or not re.fullmatch("[0-9a-f]{64}", self.fit_stamp)
                 or type(self.values) is not tuple or len(self.values) != len(GROUP_NAMES)
                 or type(self.frequencies) is not tuple or len(self.frequencies) != len(GROUP_NAMES)):
@@ -183,7 +185,7 @@ class Weights:
                 if type(count) is not int or count <= 0:
                     raise ValueError("Invalid fitted frequency")
             if values is not None and (
-                not row or type(values) is not tuple or len(values) != 3
+                not row or type(values) is not tuple or len(values) != self.states
                 or any(type(x) not in (float, int) or not math.isfinite(x) for x in values)
             ):
                 raise ValueError("Invalid state weights")
@@ -193,7 +195,7 @@ class Weights:
             for ratios, values in zip(self.ratios, self.values):
                 if ratios is None and values is None:
                     continue
-                if (type(ratios) is not tuple or len(ratios) != 3
+                if (type(ratios) is not tuple or len(ratios) != self.states
                         or any(type(x) is not Fraction or x <= 0 for x in ratios)
                         or tuple(map(math.log, ratios)) != values):
                     raise ValueError("Invalid fitted ratios")
@@ -257,6 +259,9 @@ class Policy:
                 "ratios": model.ratios, "fit_stamp": model.fit_stamp, "seed": model.seed,
             },
         }
+        # Preserve V1 locks. The two-state choice matters even for all-empty rows.
+        if model is not None and model.states == 2:
+            payload["model"]["states"] = 2
         encoded = json.dumps(payload, separators=(",", ":"), sort_keys=True, default=str).encode()
         return hashlib.sha256(encoded).hexdigest()
 

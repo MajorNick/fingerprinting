@@ -9,9 +9,10 @@ from tempfile import TemporaryDirectory
 
 from study.manifest import CHECKPOINTS, Manifest, Slot
 from study.replay import replay
+from study.select import screen
 from study.types import (Decision, FitPair, Group, Observation, Policy, Reference,
                          StudyWave, Weights)
-from study.weighted import contributions, fit, rule, smooth, weighted
+from study.weighted import contributions, fit, fit_binary, rule, smooth, weighted
 
 
 def observation(*values):
@@ -115,6 +116,113 @@ def fit_inputs(examples, returns, split="fit", extra_split=None):
 def fitted(*args, reverse=False, **kwargs):
     pairs, references = fit_inputs(*args, **kwargs)
     return fit(pairs[::-1], references[::-1]) if reverse else fit(pairs, references)
+
+
+class BinaryFitTests(unittest.TestCase):
+    def setUp(self):
+        self.a, self.b = (observation(*[i] * 5) for i in (1, 2))
+
+    def test_two_state_ratios_exclude_missing_pairs_before_add_one(self):
+        anchors = [observation(1, 1, 2, 1, "skipped"),
+                   observation(1, "blocked", 1, "blocked", 1),
+                   observation(2, 1, 1, "absent", 2)]
+        model = fit_binary(*fit_inputs(anchors, [self.a]))
+        # Genuine agreement probabilities are 2/3, 2/3 and 1/3. Distractors
+        # contribute half apiece. Their observed totals are 1, 1/2 and 1.
+        self.assertEqual(model.ratios, (
+            (Fraction(4, 3), Fraction(2, 3)),
+            (Fraction(10, 9), Fraction(5, 6)),
+            (Fraction(1, 2), Fraction(2)),
+            None, None,
+        ))
+        p = Policy("fixture", True, model)
+        ref = Reference("target", self.a)
+        query = observation(1, "timeout", 2, 1, 1)
+        self.assertEqual(contributions(query, ref, p), {
+            "environment": math.log(4 / 3), "display": None, "hardware": math.log(2),
+            "region": None, "canvas": None,
+        })
+        self.assertEqual(weighted(query, (ref,), p), Decision(None, "insufficient"))
+
+    def test_agreement_ignores_frequency_and_values_absent_from_fitting(self):
+        unseen = observation(*[3] * 5)
+        for n in (100, 101):
+            # The singleton crosses the V1 common threshold between these pools.
+            inputs = fit_inputs([self.a] + [self.b] * (n - 1), [self.a])
+            p = Policy("fixture", False, fit_binary(*inputs))
+            for kind, query in (("singleton", self.a), ("common", self.b), ("new", unseen)):
+                ref = Reference("target", query)
+                with self.subTest(size=n, kind=kind):
+                    self.assertEqual(contributions(query, ref, p)["display"], math.log(2))
+                    self.assertEqual(weighted(query, (ref,), p),
+                                     Decision("target", "unique", 2.77258872224))
+
+    def test_lock_distinguishes_models_even_when_every_group_is_unfitted(self):
+        inputs = fit_inputs([self.a], [self.a])
+        legacy = Policy("fixture", False, fit(*inputs))
+        binary = Policy("fixture", False, fit_binary(*inputs))
+        self.assertEqual(legacy.checksum,
+                         "a689df76b3e671b4064139a2648e2a7e89a5bfb2e1260d6db0e4680566ae87bd")
+        self.assertEqual(binary.weights.ratios, (None,) * 5)
+        self.assertNotEqual(binary.checksum, legacy.checksum)
+        with self.assertRaises(ValueError):
+            rule(binary, checksum=legacy.checksum)
+
+    def test_model_rejects_invalid_state_counts_and_inconsistent_rows(self):
+        pairs, refs = fit_inputs([self.a, self.b], [self.a, self.b])
+        model = fit_binary(pairs, refs)
+        self.assertEqual(len(model.values[0]), 2)
+        legacy = fit(pairs, refs)
+        for changes in ({"states": 3}, {"states": 2.0}, {"states": 4},
+                        {"values": legacy.values, "ratios": None}, {"ratios": legacy.ratios}):
+            with self.subTest(field=next(iter(changes))), self.assertRaises(ValueError):
+                replace(model, **changes)
+        with self.assertRaises(ValueError):
+            replace(legacy, states=2)
+
+    def test_deterministic_replay_respects_ties_and_margin(self):
+        pairs, refs = fit_inputs([self.a, self.b], [self.a, self.b])
+        legacy = Policy("fixture", False, fit(pairs, refs))
+        self.assertEqual(legacy.checksum,
+                         "271a0068cc58185cadb5e6051841a8869d14bd5268267b8f5ee73b5692f0eab1")
+        p = Policy("fixture", False, fit_binary(pairs, refs))
+        reverse = Policy("fixture", False, fit_binary(pairs[::-1], refs[::-1]))
+        self.assertNotEqual(p.checksum, legacy.checksum)
+        self.assertEqual(reverse.checksum, p.checksum)
+        # The products are 3**4 and 3**-4. Scores round before subtraction.
+        self.assertEqual(replay([self.a], refs, rule(reverse, checksum=p.checksum)),
+                         [Decision("a0", "unique", 4.394449154672, 8.788898309344)])
+        self.assertEqual(weighted(self.a, refs, replace(p, gap=9)).reason, "margin")
+        twin = Reference("twin", self.a)
+        self.assertEqual(weighted(self.a, (*refs, twin), p).reason, "tie")
+
+    def test_fit_rejects_mixed_waves_and_non_fit_assignments(self):
+        pairs, refs = fit_inputs([self.a, self.b], [self.a, self.b])
+        other = replace(pairs[1], wave=replace(pairs[1].wave, name="other"))
+        with self.assertRaises(ValueError):
+            fit_binary([pairs[0], other], refs)
+        with self.assertRaises(ValueError):
+            fit_binary(*fit_inputs([self.a, self.b], [self.a], extra_split="blind"))
+        with self.assertRaises(ValueError):
+            Policy("other", False, fit_binary(pairs, refs))
+
+    def test_tuning_screens_two_state_weights_on_unseen_values(self):
+        from tests.test_select import changed, fixture
+
+        run = fixture(weighted=True)
+        refs = (Reference("a", observation(*[10] * 5)), Reference("b", observation(*[11] * 5)))
+        pairs = [FitPair(run.wave, r.ref_id + "q", r.observation) for r in refs]
+        model = fit_binary(pairs, refs)
+        # Only the weighted alternatives can evaluate these three-group returns.
+        queries = {
+            f"r{i}-{network}": observation(i, i, i, "blocked", "skipped")
+            for i in range(2) for network in ("same", "changed")
+        }
+        partial = replace(changed(run, **queries), weights=model)
+        result = screen([partial])
+        self.assertEqual(result.policy, Policy("fixture", False, model, 3, 6.5))
+        with self.assertRaises(ValueError):
+            screen([replace(partial, weights=replace(model, wave="other"))])
 
 
 def boundary_policy():
