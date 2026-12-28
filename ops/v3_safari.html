@@ -37,7 +37,7 @@ button[aria-pressed=false]:hover{background:#fff}
 select{background:#fffefa;border:1px solid #c7d2c9;margin-left:6px}
 label{font-size:13px;color:var(--muted);font-weight:550}
 :focus-visible{outline:3px solid #ae6124;outline-offset:3px}
-.filters{display:flex;align-items:center;gap:15px}
+.filters{display:flex;align-items:center;gap:15px;flex-wrap:wrap}
 input[type=checkbox]{vertical-align:-3px;width:16px;height:16px;margin:0 5px 0 0;accent-color:var(--teal)}
 .panel{border:1px solid var(--line);background:#fffffd;border-radius:19px;overflow:hidden;box-shadow:0 2px 5px #18392d04}
 .line{gap:16px;flex-wrap:wrap;padding:24px 26px 12px}
@@ -71,6 +71,8 @@ td.detail{font-size:13px;color:#4a635a}
 .scale+div{display:grid;grid-auto-columns:1fr;gap:4px;grid-auto-flow:column;margin-top:7px}
 .block{height:10px;border-radius:3px;background:#dee4df}
 .block.full{background:var(--teal)}
+.block.unavailable{border:1px solid #c5d2ca;background:repeating-linear-gradient(-55deg,#fafbf8 0 3px,#e2e8de 3px 5px)}
+.explain{color:var(--muted);font-size:13px;margin-top:12px}
 .note{font-size:13px;color:var(--muted);margin-top:19px}
 .panel.dark{background:#153f35;color:#f7faf5;border-color:#153f35}
 .dark .eyebrow,.dark .note{color:#bbd9cd}
@@ -128,10 +130,10 @@ tr{padding:14px;gap:4px}td[data-short]:before{font-size:10px}footer{flex-wrap:wr
 <div class="mast">
   <div><p class="eyebrow">Supervised check · Real iPhones</p>
     <h1>What changed in <em>private&nbsp;Safari?</em></h1>
-    <p class="intro">Each booking starts with one visit. Two fresh private visits on the same phone are compared separately with that start.</p></div>
-  <div class="summary" aria-label="Entire run">
+    <p class="intro">Each booking calls for a start and two fresh private returns on the same phone. Missing visits stay in the planned totals.</p></div>
+  <div class="summary" aria-label="Selected study totals">
     <div class="stat"><b id="bookings"></b>Bookings</div><div class="stat"><b id="accepted"></b>Visits received</div>
-    <div class="stat"><b id="available"></b>Readings</div>
+    <div class="stat"><b id="available"></b>Planned readings</div>
   </div>
 </div>
 <noscript>Open this local file with JavaScript enabled to view the comparison flags.</noscript>
@@ -141,6 +143,7 @@ tr{padding:14px;gap:4px}td[data-short]:before{font-size:10px}footer{flex-wrap:wr
     <button type="button" aria-pressed="false" id="r2">Repeat check</button>
   </div>
   <div class="filters">
+    <label id="wave-picker" hidden>Study <select id="wave" aria-label="Study"><option value="planned">Original six</option><option value="exploratory">iOS 17 follow-up</option></select></label>
     <label>Start <select id="mode"><option value="all">Both modes</option><option value="normal">Normal</option><option value="private">Private</option></select></label>
     <label><input type="checkbox" id="fresh">Fresh starts only</label>
   </div>
@@ -168,6 +171,7 @@ tr{padding:14px;gap:4px}td[data-short]:before{font-size:10px}footer{flex-wrap:wr
 </section>
 <details><summary>How to read this check</summary>
   <p>Display combines the reported screen dimensions and color depth. The dimensions and depth columns show which component changed. Their comparison key is unique to a single booking. No raw display settings are shown.</p>
+  <p>A verified sequence has continuous device allocation, native browser and closure evidence, and a return in the scheduled time window. A missing visit stays in the planned total. No address or reading can be compared for that visit.</p>
   <p>A fresh marker means the temporary test cookie was absent and a new value could be read. The operator checked native tab closure separately. The filter applies to the starting visit only.</p>
   <p>The first return is the main observation. The second is a repeat on the same booking. A later allocation may reuse a physical phone. This run cannot measure open-set identification accuracy, persistence across an IP change or false links to unfamiliar browsers.</p>
 </details>
@@ -177,7 +181,8 @@ tr{padding:14px;gap:4px}td[data-short]:before{font-size:10px}footer{flex-wrap:wr
 <script>
 "use strict";
 const el = id => document.getElementById(id);
-const data = JSON.parse(el("observations").textContent);
+const studies = JSON.parse(el("observations").textContent);
+el("wave-picker").hidden=!studies.exploratory;
 const groups = ["environment","hardware","region","drawing","display","resolution","depth"];
 const short = ["Env.","H/W","Region","Draw","Display","Size","Depth"];
 const names = ["Environment","Hardware","Region","Drawing","Display","Screen dimensions","Color depth"];
@@ -191,19 +196,24 @@ function add(parent, tag, value, style) {
   parent.appendChild(node);
   return node;
 }
-text("bookings", data.bookings);
-text("accepted", data.accepted+" / "+data.visits);
-text("available", data.available+" / "+(data.visits*groups.length));
 function draw() {
+  const extra = el("wave").value === "exploratory";
+  const data = extra ? studies.exploratory : studies;
+  text("bookings", data.bookings);
+  text("accepted", data.accepted+" / "+data.visits);
+  text("available", data.available+" / "+(data.visits*groups.length));
   const selected = data.cases.filter(c => (el("mode").value==="all" || c.start.mode===el("mode").value)
     && (!el("fresh").checked || c.start.marker==="fresh"));
   const n = selected.length;
   const count = fn => selected.filter(c=>fn(c[step],c)).length;
+  const received = count(r=>r.accepted==="yes");
+  const scheduled = count((r,c)=>r.timing==="in_window" && c.continuous==="yes" &&
+    r.native==="yes" && r.prior_closed==="yes" && c.start.native==="yes" && c.start.prior_closed!=="unverified");
   const paired = v=>v==="same"||v==="diff";
   const first = step==="r1";
   for (const key of ["r1","r2"]) el(key).setAttribute("aria-pressed",String(step===key));
   text("evidence",first?"First private return":"Second private return");
-  text("caption",n+" of "+data.bookings+" bookings. "+(first?"Each row compares the first return with its own start.":"This is a repeat comparison with the original start, using the same bookings."));
+  text("caption",(extra?"Separate iOS 17 follow-up. ":"")+n+" of "+data.bookings+" bookings. "+(first?"Each row compares the first return with its own start.":"This is a repeat comparison with the original start, using the same bookings."));
   el("rows").replaceChildren();
   el("empty").hidden=!!n;
   for (const c of selected) {
@@ -212,7 +222,7 @@ function draw() {
     add(label,"small",c.case+" · "+c.os);
     const mode=add(tr,"td",null);
     add(mode,"span",c.start.mode==="private"?"Private":"Normal","tag "+c.start.mode);
-    if(c.start.marker!=="fresh") add(mode,"small","Marker "+(c.start.marker||"unknown"));
+    if(c.start.marker!=="fresh") add(mode,"small",c.start.accepted==="no"?"Missing start":"Marker "+c.start.marker);
     groups.forEach((k,i)=>{
       const v=r[k],td=add(tr,"td",null,i>4?"component":"");
       td.dataset.short=short[i];
@@ -222,13 +232,13 @@ function draw() {
       flag.setAttribute("aria-label",flag.title);
     });
     const gap=add(tr,"td",r.elapsed_s?r.elapsed_s+" s":"Missing","detail");
-    if(r.timing!=="in_window")add(gap,"small",r.timing.replaceAll("_"," "));
-    const ip=add(tr,"td","IP "+(words[r.address]||"unknown").toLowerCase(),"detail");
+    if(r.elapsed_s&&r.timing!=="in_window")add(gap,"small",r.timing.replaceAll("_"," "));
+    const ip=add(tr,"td",r.address?"IP "+words[r.address].toLowerCase():"No return","detail");
     if(c.continuous!=="yes")add(ip,"small","Continuity unverified");
   }
   el("coverage").replaceChildren();
   for (const [label,total] of [
-    ["in window",count(r=>r.timing==="in_window")],["fresh start markers",count((r,c)=>c.start.marker==="fresh")],
+    ["returns received",received],["verified sequences",scheduled],["fresh start markers",count((r,c)=>c.start.marker==="fresh")],
     ["fresh return markers",count(r=>r.marker==="fresh")],["complete comparisons",count(r=>groups.every(k=>paired(r[k])))]
   ]) add(el("coverage"),"span",n?total+" / "+n+" "+label:"");
   el("bars").replaceChildren();
@@ -237,30 +247,35 @@ function draw() {
     ["Without drawing or display",groups.slice(0,3)]
   ]) {
     const total=count(r=>keys.every(k=>r[k]==="same"));
+    const withEvidence=count(r=>keys.every(k=>paired(r[k])));
     const line=add(el("bars"),"div",null,"scale");
     add(line,"span",label);
     add(line,"b",n?total+" / "+n:"Unmeasured");
     const blocks=add(el("bars"),"div",null);
     blocks.setAttribute("aria-hidden","true");
-    for(let i=0;i<n;i++) add(blocks,"span",null,"block"+(i<total?" full":""));
+    for(let i=0;i<n;i++) add(blocks,"span",null,"block"+(i<total?" full":i>=withEvidence?" unavailable":""));
   }
+  if(n) add(el("bars"),"p","Each bar includes all "+n+" planned returns in this selection. Stripes mark missing evidence.","explain");
   const changed=count(r=>r.display==="diff");
   const size=count(r=>r.display==="diff"&&r.resolution==="diff"&&r.depth==="same");
   const depth=count(r=>r.display==="diff"&&r.depth==="diff"&&r.resolution==="same");
   const both=count(r=>r.display==="diff"&&r.depth==="diff"&&r.resolution==="diff");
   const missing=count(r=>!paired(r.display));
   const edge=count(r=>r.address==="diff");
-  const unknown=count(r=>r.address!=="diff"&&r.address!=="same");
-  const finding = !n?"No observations for this selection.":!changed?
-    "No display difference was observed in "+(n-missing)+" paired checks.":
-    changed===size?"Display differed on "+changed+" of "+n+" returns. Only screen dimensions changed in "+(changed===1?"that comparison.":"each of those comparisons.") :
-    "Display differed on "+changed+" of "+n+" returns. Dimensions alone changed in "+size+", depth alone in "+depth+" and both in "+both+". "+(changed-size-depth-both)+" could not be attributed.";
-  text("finding",finding+(missing?" Display was unavailable on "+missing+" returns.":""));
-  text("network",!n?"IP changes unmeasured.":edge+" of "+n+" returns had a different public IP. "+
-    (unknown?unknown+" unverified. ":"")+(edge?"":"Changed-IP agreement remains unmeasured."));
+  const unknown=count(r=>r.address==="unverified");
+  const compared=n-missing;
+  const finding = !compared?"No paired display evidence for this selection.":!changed?
+    "The display agreed in all "+compared+" paired checks.":
+    changed===size?"Display differed on "+changed+" of "+compared+" paired checks. Only screen dimensions changed in "+(changed===1?"that comparison.":"each of those comparisons.") :
+    "Display differed on "+changed+" of "+compared+" paired checks. Dimensions alone changed in "+size+", depth alone in "+depth+" and both in "+both+". "+(changed-size-depth-both)+" could not be attributed.";
+  text("finding",finding+(missing?" Missing display comparisons · "+missing+".":""));
+  const observed=received-unknown;
+  text("network",!n?"IP changes unmeasured.":(observed?edge+" of "+observed+" observed returns had a different public IP. ":"")+
+    (unknown?unknown+" unverified. ":"")+(n>received?"No return for "+(n-received)+" planned "+(n-received===1?"visit. ":"visits. "):"")+
+    (edge?"":"Changed-IP agreement remains unmeasured."));
 }
 for (const k of ["r1","r2"]) el(k).addEventListener("click",()=>{step=k;draw()});
-for (const k of ["mode","fresh"]) el(k).addEventListener("change",draw);
+for (const k of ["mode","fresh","wave"]) el(k).addEventListener("change",draw);
 draw();
 </script>
 </body>

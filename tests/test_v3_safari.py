@@ -83,6 +83,47 @@ class SafariRollout(unittest.TestCase):
         self.assertEqual(data["r1"]["complete"], 5)
         self.assertEqual(data["available"], 124)
 
+    def test_device_management_cannot_create_a_comparison_or_a_network_observation(self):
+        for i in (7,8):
+            self.visits[i][3:] = ["unverified", "unverified", "no", "", "missing",
+                                  "", "", "", *(["missing"] * 7)]
+        data = self.run_report()
+        self.assertEqual(data["accepted"], 16)
+        self.assertEqual(data["available"], 112)
+        for step in ("r1", "r2"):
+            group = data[step]
+            self.assertEqual(group["n"], 6)
+            self.assertEqual(group["accepted"], 5)
+            self.assertEqual(group["missing"], 1)
+            self.assertEqual(group["complete"], 5)
+            self.assertEqual(group["address"], {"same":5, "diff":0, "unverified":0})
+            self.assertEqual(group["five"], 5)
+            self.assertEqual(group["three"], 5)
+            self.assertEqual(group["scheduled"], 5)
+        self.visits[7][9] = "unverified"
+        with self.assertRaises(InvalidLog):
+            self.run_report()
+
+    def test_exploratory_visits_never_expand_the_six_case_denominator(self):
+        folder = self.folder / "exploratory"
+        folder.mkdir()
+        shutil.copy(lab.FOLDER / "exploratory" / "schedule.csv", folder)
+        sessions = [["E0"+str(i), "iPhone 15", "iOS 17", "Safari", "yes", "yes", "yes", ""] for i in [1,2]]
+        for name, keys, values in [
+            ("sessions", "case device os browser ended cleared continuous note".split(), sessions),
+            ("visits", lab.FIELDS, [[r[0].replace("S","E"), *r[1:]] for r in self.visits[:6]])
+        ]:
+            with (folder / (name+".csv")).open("w", newline="") as out:
+                csv.writer(out).writerows([keys, *values])
+        self.run_report()
+        html = lab.render(self.folder)
+        study=json.loads(html.split('id="observations">', 1)[1].split("</script>", 1)[0])
+        self.assertEqual(study["r1"]["n"], 6)
+        self.assertEqual(study["exploratory"]["r1"]["n"], 2)
+        self.assertEqual(study["exploratory"]["by_mode"]["private"]["r2"]["n"], 1)
+        with self.assertRaises(InvalidLog):
+            lab.report(folder)
+
     def test_fail_closed_on_corrupt_headers_order_private_context_or_impossible_display(self):
         for index, column, replacement in [(2, 6, "299"), (2, 6, "300"), (1, 6, "201"), (3, 4, "na"),
                                            (0, 11, "same"), (1, 12, "diff"), (1, 17, "diff"),

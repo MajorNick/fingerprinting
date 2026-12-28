@@ -9,6 +9,7 @@ from .cloud_review import GROUPS, RELATIONS, STATUSES, STEPS, check, timing, val
 
 FOLDER = Path("docs/study/v3-safari")
 SCHEDULE = "9855a307a838f07e6f41f3543f053c22f86c9e018ec3a72f0f47c69e9e9b11ec"
+EXPLORATORY = "30834a1d790683bce1fad29dde7f8e796651dc6690762e0978698365d305ad9a"
 READINGS = (*GROUPS, "resolution", "depth")
 FIELDS = ["case", "step", "mode", "native", "prior_closed", "accepted", "elapsed_s", "timing",
           "marker", "address", "operator", *READINGS]
@@ -63,6 +64,8 @@ def _counts(pairs, sessions):
 
     return dict(
         n=len(pairs),
+        accepted=sum(r["accepted"] == "yes" for _, r in pairs),
+        missing=sum(r["accepted"] == "no" for _, r in pairs),
         scheduled=sum(sessions[r["case"]]["continuous"] == "yes" and r["timing"] == "in_window"
                       and a["native"] == r["native"] == r["prior_closed"] == "yes"
                       and a["prior_closed"] != "unverified" for a, r in pairs),
@@ -87,9 +90,12 @@ def _read(path, fields):
             yield row, where
 
 
-def report(folder=FOLDER):
+def report(folder=FOLDER, *, exploratory=False):
+    if exploratory:
+        folder = folder / "exploratory"
     path = folder / "schedule.csv"
-    check(hashlib.sha256(path.read_bytes()).hexdigest() == SCHEDULE, "schedule", "changed after planning")
+    expected = EXPLORATORY if exploratory else SCHEDULE
+    check(hashlib.sha256(path.read_bytes()).hexdigest() == expected, "schedule", "changed after planning")
     with path.open(encoding="utf8", newline="") as source:
         plan = {r["case"]: dict(r, platform="iOS Safari") for r in csv.DictReader(source)}
 
@@ -130,9 +136,16 @@ def report(folder=FOLDER):
                 fresh_starts_only=panels(fresh=True), cases=cases, **panels())
 
 
+def studies(folder=FOLDER):
+    main = report(folder)
+    if (folder / "exploratory").exists():
+        main["exploratory"] = report(folder, exploratory=True)
+    return main
+
+
 def render(folder=FOLDER):
     template = Path(__file__).with_suffix(".html").read_text(encoding="utf8")
-    data = json.dumps(report(folder), separators=(",", ":")).replace("<", "\\u003c")
+    data = json.dumps(studies(folder), separators=(",", ":")).replace("<", "\\u003c")
     return template.replace("__OBSERVATIONS__", data)
 
 
@@ -140,6 +153,6 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--html"]:
         sys.stdout.write(render())
     elif not sys.argv[1:]:
-        print(json.dumps(report(), indent=2))
+        print(json.dumps(studies(), indent=2))
     else:
         raise SystemExit("Usage: python3 -m ops.v3_safari [--html]")
