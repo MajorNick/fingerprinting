@@ -3,10 +3,12 @@
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { createServer as createSecureServer } from "node:https";
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { DiagnosticPair, lifetime } from "./diagnostic-pair.mjs";
+import { loadDisplayTLS } from "./display-https.mjs";
 
 const policy = {
   "Cache-Control": "no-store",
@@ -17,8 +19,9 @@ const policy = {
     "connect-src 'self'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
 };
 
-async function assets() {
-  const root = new URL("../web/diagnostics/", import.meta.url);
+/** @param {"components-v2" | "display-v3"} consent */
+async function assets(consent) {
+  const root = new URL(consent === "display-v3" ? "../web/display/" : "../web/diagnostics/", import.meta.url);
   const built = await build({
     entryPoints: [fileURLToPath(new URL("main.ts", root))],
     bundle: true, write: false, format: "esm", splitting: true, outdir: "memory",
@@ -35,16 +38,30 @@ async function assets() {
 
 /** @typedef {Extract<ReturnType<DiagnosticPair["accept"]>, {status: "complete"}>} Comparison */
 
-/**
- * @param {{onCode: (code: string) => void, onReport: (result: Comparison) => void}} callbacks
- */
-export async function startDiagnostics({ onCode, onReport }) {
-  const files = await assets();
-  const pair = new DiagnosticPair();
+/** @typedef {{onCode: (code: string) => void, onReport: (result: Comparison) => void}} Callbacks */
+
+/** @param {Callbacks} callbacks */
+export function startDiagnostics(callbacks) {
+  return servePair(callbacks, "components-v2");
+}
+
+/** @param {Callbacks & {https?: import("./display-https.mjs").DisplayTLS}} callbacks */
+export async function startDisplayCheck({ https, ...callbacks }) {
+  return servePair(callbacks, "display-v3", https === undefined ? undefined : await loadDisplayTLS(https));
+}
+
+/** @param {Callbacks} callbacks @param {"components-v2" | "display-v3"} consent
+ * @param {Awaited<ReturnType<typeof loadDisplayTLS>>} [tls] */
+async function servePair({ onCode, onReport }, consent, tls) {
+  const files = await assets(consent);
+  const pair = new DiagnosticPair(Date.now, consent);
   /** @type {Set<import("node:http").ServerResponse>} */
   const watchers = new Set();
-  let url = "";
-  const server = createServer({ requestTimeout: 5000, headersTimeout: 5000 }, async (req, res) => {
+  const bind = tls?.bind ?? "127.0.0.1";
+  const limits = { requestTimeout: 5000, headersTimeout: 5000 };
+  const server = tls ? createSecureServer({ ...limits, cert: tls.cert, key: tls.key }) : createServer(limits);
+  let host = "", url = "";
+  server.on("request", async (req, res) => {
     /** @param {number} status @param {unknown} [body] */
     function respond(status, body) {
       res.writeHead(status, { ...policy, "Content-Type": "application/json" });
@@ -52,7 +69,7 @@ export async function startDiagnostics({ onCode, onReport }) {
     }
     try {
       const path = req.url ?? "";
-      if (!url || req.headers.host !== url.slice(7)) return respond(403);
+      if (!url || req.headers.host !== host) return respond(403);
       if (req.method === "GET") {
         const asset = files.get(path);
         if (!asset) return respond(404);
@@ -109,11 +126,12 @@ export async function startDiagnostics({ onCode, onReport }) {
     }
   });
 
-  server.listen(0, "127.0.0.1");
+  server.listen(0, bind);
   await once(server, "listening");
   const address = server.address();
-  if (!address || typeof address === "string" || !pair.code) throw Error("Loopback unavailable");
-  url = "http://127.0.0.1:" + address.port;
+  if (!address || typeof address === "string" || !pair.code) throw Error("Local listener unavailable");
+  host = bind + ":" + address.port;
+  url = (tls ? "https://" : "http://") + host;
   const timer = setTimeout(stop, lifetime);
   let closing = false;
   function stop() {

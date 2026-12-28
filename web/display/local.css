@@ -1,0 +1,29 @@
+#withdraw { width: 100%; margin-top: 20px; }
+footer { text-align: center; }
+main { row-gap: 20px; }
+.notes { margin: 0; }
+@media (min-width: 901px), (min-width: 560px) and (max-height: 520px) {
+  .card { grid-column: 2; grid-row: 1 / span 2; }
+}
+@media (max-width: 520px) {
+  .eyebrow { display: none; }
+  h1 { margin: 0 0 12px; }
+  main { row-gap: 16px; }
+}
+@media (min-width: 560px) and (max-width: 900px) and (max-height: 520px) {
+  body { width: 95%; max-width: none; }
+  .masthead { padding-block: 10px; }
+  .eyebrow { display: none; }
+  main { grid-template-columns: minmax(0, 45fr) minmax(0, 55fr); padding-block: 16px; gap: 18px; }
+  h1 { margin: 0 0 12px; font-size: clamp(2rem, 5.5vw, 2.75rem); }
+  .lead { font-size: 1rem; }
+  .card { padding: 16px; }
+  h2 { margin-bottom: 10px; font-size: 1.8rem; }
+  .actions { margin-top: 16px; }
+}
+@media (max-width: 370px), (min-width: 560px) and (max-width: 900px) and (max-height: 520px) {
+  .actions { flex-direction: row; align-items: center; }
+  .actions button { padding-inline: 8px; font-size: .875rem; }
+  .card p { font-size: .9rem; }
+  .card .hint { font-size: .8125rem; }
+}

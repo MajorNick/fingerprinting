@@ -13,9 +13,9 @@ function fieldsMatch(data, names) {
     Object.keys(data).length === names.length && names.every(key => Object.hasOwn(data, key));
 }
 
-/** @param {string} phase @param {Record<string, string>} values */
-function valid(phase, values) {
-  if (!fieldsMatch(values, fields)) return false;
+/** @param {string[]} names @param {string} phase @param {Record<string, string>} values */
+function valid(names, phase, values) {
+  if (!fieldsMatch(values, names)) return false;
   const rows = Object.values(values);
   if (!rows.every(x => typeof x === "string" && (tag.test(x) || missing.has(x)))) return false;
   if (phase === "module_error") return rows.every(x => x === "error");
@@ -37,15 +37,21 @@ function compare(a, b) {
 export class DiagnosticPair {
   #now;
   #expires;
+  #consent;
+  #fields;
   #code = random();
   #salt = random();
   #permit = "";
   /** @type {{permit: string, phase: string, values: Record<string, string>} | undefined} */
   #first;
 
-  constructor(now = Date.now) {
+  /** @param {() => number} [now] @param {"components-v2" | "display-v3"} [consent] */
+  constructor(now = Date.now, consent = "components-v2") {
+    if (consent !== "components-v2" && consent !== "display-v3") throw Error("Unknown consent scope");
     this.#now = now;
     this.#expires = now() + lifetime;
+    this.#consent = consent;
+    this.#fields = consent === "display-v3" ? ["resolution", "depth"] : fields;
   }
 
   get closed() {
@@ -61,7 +67,7 @@ export class DiagnosticPair {
   begin(request) {
     const code = this.code;
     if (!code || !fieldsMatch(request, ["code", "consent"]) ||
-        request.consent !== "components-v2" || request.code !== code) return null;
+        request.consent !== this.#consent || request.code !== code) return null;
     this.#code = "";
     this.#permit = random();
     return { permit: this.#permit, salt: this.#salt, expiresAt: this.#expires };
@@ -77,7 +83,7 @@ export class DiagnosticPair {
   /** @param {any} request */
   accept(request) {
     if (this.closed || !this.#permit || !fieldsMatch(request, ["permit", "phase", "values"]) ||
-        request.permit !== this.#permit || !valid(request.phase, request.values)) return null;
+        request.permit !== this.#permit || !valid(this.#fields, request.phase, request.values)) return null;
     const { permit, phase, values } = request;
     this.#permit = "";
     if (!this.#first) {
@@ -86,7 +92,7 @@ export class DiagnosticPair {
       return /** @type {const} */ ({ status: "waiting" });
     }
     const first = this.#first;
-    const comparisons = Object.fromEntries(fields.map(key => [key, compare(first.values[key], values[key])]));
+    const comparisons = Object.fromEntries(this.#fields.map(key => [key, compare(first.values[key], values[key])]));
     this.close();
     return { status: /** @type {const} */ ("complete"), phases: [first.phase, phase], comparisons };
   }
