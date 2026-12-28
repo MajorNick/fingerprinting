@@ -28,6 +28,10 @@ test("offline filters keep the control fixed and leave unsupported address cells
   await page.getByLabel("Second return").check();
   await expect(summary).toContainText("5 / 5");
   await expect(page.getByRole("row", { name: /Desktop Firefox/ })).toContainText("1 / 1");
+  await page.getByLabel("Observed address").selectOption({ label: "Same IP address" });
+  await expect(summary).toContainText("26 / 35");
+  await page.getByLabel("First return").check();
+  await expect(summary).toContainText("26 / 37");
   expect(requests).toEqual([]);
 });
 

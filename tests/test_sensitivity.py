@@ -21,6 +21,8 @@ class PilotEvidence(unittest.TestCase):
 
     def test_observed_address_change_is_separate_from_the_scheduled_one(self):
         report = sensitivity.results()
+        self.assertEqual(report["r1"]["same"]["0123"]["total"], [37, 26, 2, 0, 0])
+        self.assertEqual(report["r2"]["same"]["0123"]["total"], [35, 26, 0, 0, 0])
         changed = report["r1"]["diff"]["0123"]
         self.assertEqual(changed["total"], [3, 3, 0, 0, 0])
         self.assertEqual(changed["platforms"]["iOS Safari"]["normal"][0], 0)
