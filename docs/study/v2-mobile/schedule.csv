@@ -1,0 +1,9 @@
+case,device,os,browser,start,r1,r2
+M01,iPhone 16,iOS 18,Safari,normal,private,private
+M02,Pixel 9,Android 15,Chrome,private,private,private
+M03,iPhone 14 Pro,iOS 16,Safari,private,private,private
+M04,Galaxy S24,Android 16,Chrome,normal,private,private
+M05,iPhone 16,iOS 18,Safari,private,private,private
+M06,Pixel 9,Android 15,Chrome,normal,private,private
+M07,iPhone 14 Pro,iOS 16,Safari,normal,private,private
+M08,Galaxy S24,Android 16,Chrome,private,private,private
