@@ -44,15 +44,22 @@ class V4Report(unittest.TestCase):
             lambda d: d["cases"]["U"].update(false_links=-1),
             lambda d: d["cases"]["N-S"]["reasons"].update(other="PRIVATE_RECORD"),
             lambda d: d["enrollment"]["all"].update(ceiling=1.0),
+            lambda d: d["enrollment"]["all"].update(unique="PRIVATE_RECORD"),
             lambda d: d["enrollment"]["normal"].update(unique=True),
             lambda d: d["coverage"]["anchor"].update(user=1),
+            lambda d: d["coverage"].update(PRIVATE_RECORD={"valid": 4}),
+            lambda d: d["issues"].update(anchor={"PRIVATE_RECORD": 1}),
+            lambda d: d["issues"].update(PRIVATE_RECORD={"before_pool": 1}),
             lambda d: d["cases"]["P-C"].update(correct=3),
             lambda d: d["cases"]["P-C"].update(conservative_total=1),
         ):
             data = v4.example()
             edit(data)
-            with self.subTest(edit=edit), self.assertRaises(ValueError):
-                v4_report.html(data)
+            for render in (v4.summary, v4_report.html):
+                with self.subTest(edit=edit, renderer=render.__name__):
+                    with self.assertRaises(ValueError) as error:
+                        render(data)
+                    self.assertNotIn("PRIVATE_RECORD", str(error.exception))
 
     def test_preflight_incomplete_and_unmeasured_cases_render(self):
         for missing in [False, True]:

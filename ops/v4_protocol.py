@@ -5,8 +5,10 @@ and each profile (24 distinct aliases). Keep their meaning offline. `matched`
 confirms the trio's planned model, OS, language, time zone and common Wi-Fi.
 The blank template supplies position IDs only. Fill every outcome and alias.
 
-For an attempt, `second` is an integer offset in [0, 172800) from first
-acceptance, or null when unknown. Use `unverified` for missing marker,
+For an attempt, `second` is a normalized integer offset in [0, 172800)
+from the earliest known event, or null when unknown. The CLI shifts signed
+operator offsets and receipt times together before adjudication. Without a
+selected acceptance it passes null times. Use `unverified` for missing marker,
 connection and return edge proof. Only returns have an edge relation. All
 other edge fields must be null. Checks use true, false or null for missing
 evidence. Require consent, same device/profile continuity and native Safari
@@ -44,6 +46,14 @@ _CHECKS = ("consent", "continuity", "native", "closed", "newness")
 _EVIDENCE = ("second", "marker", "edge", "connection", *_CHECKS)
 _ABSENT = ("no_show", "declined", "withdrawn")
 _OUTCOMES = ("observed", "collection_failed", "unverified", "deviation", *_ABSENT)
+ISSUES = frozenset({
+    "before_pool", "outside_window", "out_of_order", "order_unverified",
+    "missing_anchor", "continuity_unverified", "timing_unverified",
+    "marker_present", "marker_unverified", "operator_deviation", "operator_unverified",
+    "connection_mismatch", "connection_unverified", "edge_mismatch", "edge_unverified",
+    *(f"{check}_{state}" for check in ("matched", "consent", "native", "closed", "newness")
+      for state in ("failed", "unverified")),
+})
 
 
 def schedule() -> list[dict]:

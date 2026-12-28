@@ -9,6 +9,8 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 
+from ops import v4, v4_protocol
+
 
 def invoke(*options, data="", launcher=False):
     cmd = ["./start-study", "--v4"] if launcher else [sys.executable, "-m", "ops.v4"]
@@ -19,10 +21,23 @@ def compact_rows(text):
     return [" ".join(line.split()) for line in text.splitlines()]
 
 
+def witnessed_failures():
+    wave = v4.template()
+    wave.update(v4_protocol.example())
+    for row in wave["visits"]:
+        row["outcome"] = "collection_failed"
+    return wave
+
+
+def enrollment_only(wave):
+    wave["visits"][8:] = v4.template()["visits"][8:]
+    for row in wave["visits"][8:]:
+        wave["bindings"][row["visit"]] = None
+
+
 def intake(path):
     """Controlled fixture with eight unique starts. No browser or network."""
-    from ops.v4_protocol import example
-    panel = example()
+    panel = v4_protocol.example()
     panel.update(format="fieldbook-v4", bindings={})
     with sqlite3.connect(path) as db:
         db.executescript(Path("worker/migrations/0001.sql").read_text())
@@ -89,7 +104,6 @@ class V4Launch(unittest.TestCase):
         self.assertNotRegex(text, r"[0-9a-f]{16}|T[1-4][ABC]|receipt")
 
     def test_summary_rejects_unsafe_or_inconsistent_unknown_reasons(self):
-        from ops import v4
         for reasons in ({"PRIVATE_RECORD": 3}, {"tie": "PRIVATE_RECORD"}, {"tie": 2},
                         {"tie": True, "missing": 2}, {"tie": 4, "missing": -1}):
             report = v4.example()
@@ -100,7 +114,6 @@ class V4Launch(unittest.TestCase):
                 self.assertNotIn("PRIVATE_RECORD", str(error.exception))
 
     def test_summary_rejects_inconsistent_coverage(self):
-        from ops import v4
         report = v4.example()
         report["coverage"]["N-S"]["valid"] = 3
         with self.assertRaises(ValueError):
@@ -186,10 +199,7 @@ class V4Launch(unittest.TestCase):
             self.assertEqual(report["cases"]["U"]["false_links"], 1)
             # A preflight must not silently inspect existing queries.
             self.refused("--preflight", *options, data=raw)
-            blank = json.loads(self.accepted("--template"))
-            wave["visits"][8:] = blank["visits"][8:]
-            for v in wave["visits"][8:]:
-                wave["bindings"][v["visit"]] = None
+            enrollment_only(wave)
             pre = json.loads(self.accepted("--preflight", *options, data=json.dumps(wave)))
             self.assertEqual(pre["enrollment"], report["enrollment"])
             self.assertIsNone(pre["cases"])
@@ -200,6 +210,105 @@ class V4Launch(unittest.TestCase):
             self.refused("--audit", *options, data=json.dumps(wave))
             self.refused("--audit", *options, data='{"format":"fieldbook-v4",'+raw[1:])
             self.refused("--audit", *options, data=raw.replace('"edge": null','"edge": "same"',1))
+
+    def test_preflight_without_selected_acceptance_has_no_verified_starts(self):
+        wave = witnessed_failures()
+        enrollment_only(wave)
+        report = json.loads(self.accepted("--preflight", "--database", "/PRIVATE_RECORD",
+                                          data=json.dumps(wave)))
+        self.assertFalse(report["pool_complete"])
+        self.assertEqual(report["enrollment"]["all"]["verified"], 0)
+        self.assertEqual(report["coverage"]["anchor"], {"unverified": 8})
+        self.assertEqual(report["issues"]["anchor"], {"timing_unverified": 8})
+        self.assertIsNone(report["cases"])
+
+    def test_audit_without_selected_acceptance_keeps_attempts_unmeasured(self):
+        wave = witnessed_failures()
+        options = ("--audit", "--database", "/PRIVATE_RECORD")
+        report = json.loads(self.accepted(*options, data=json.dumps(wave)))
+        self.assertFalse(report["pool_complete"])
+        self.assertIsNone(report["cases"]["U"]["false_links"])
+        for row in report["cases"].values():
+            self.assertEqual((row["attempted"], row["valid"]), (4, 0))
+        for i, status in enumerate(("no_show", "declined", "withdrawn"), -4):
+            wave["visits"][i] = dict(v4.template()["visits"][i], outcome=status)
+        wave["visits"][-1]["marker"] = "present"
+        report = json.loads(self.accepted(*options, data=json.dumps(wave)))
+        self.assertEqual(report["coverage"]["U"],
+                         {"no_show": 1, "declined": 1, "withdrawn": 1, "deviation": 1})
+        self.assertEqual(report["issues"]["U"], {"marker_present": 1})
+
+    def test_no_clock_cannot_hide_bad_seconds_or_evidence_on_absences(self):
+        wave = witnessed_failures()
+        options = ("--audit", "--database", "/PRIVATE_RECORD")
+        for second in (True, 1.0, "PRIVATE_RECORD", 172800, -172800):
+            wave["visits"][0]["second"] = second
+            with self.subTest(second=second):
+                self.refused(*options, data=json.dumps(wave))
+        wave["visits"][0] = dict(v4.template()["visits"][0], outcome="no_show", second=0)
+        self.refused(*options, data=json.dumps(wave))
+
+    def test_accepted_records_with_all_groups_missing_still_establish_time(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder)/"PRIVATE_RECORD.sqlite"
+            wave = intake(path)
+            groups = [{"status": "timeout"}] * 4 + [{"status": "skipped"}]
+            with sqlite3.connect(path) as db:
+                db.execute("UPDATE evidence SET observation=?", (json.dumps(dict(version=1, groups=groups)),))
+            db.close()
+            for action in ("--audit", "--preflight"):
+                if action == "--preflight":
+                    enrollment_only(wave)
+                report = json.loads(self.accepted(action, "--database", str(path), data=json.dumps(wave)))
+                self.assertTrue(report["pool_complete"])
+                self.assertEqual(report["coverage"]["anchor"], {"collection_failed": 8})
+                if action == "--audit":
+                    self.assertEqual(report["cases"]["U"]["reasons"], {"collection_failed": 4})
+
+    def test_failed_first_start_before_acceptance_uses_combined_wave_span(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder)/"PRIVATE_RECORD.sqlite"
+            wave = intake(path)
+            enrollment_only(wave)
+            wave["bindings"]["T1A-0"] = None
+            wave["visits"][0].update(outcome="collection_failed", marker="fresh")
+            options = ("--preflight", "--database", str(path))
+            # First receipt is at 10s, last enrollment at 70s. Their offsets are 0 and 60.
+            for second in (-10, -172739):
+                wave["visits"][0]["second"] = second
+                with self.subTest(second=second):
+                    report = json.loads(self.accepted(*options, data=json.dumps(wave)))
+                    self.assertEqual(report["coverage"]["anchor"], {"valid": 7, "collection_failed": 1})
+                    self.assertEqual(report["enrollment"]["all"]["incomplete"], 1)
+            for second in (-172740, True):
+                wave["visits"][0]["second"] = second
+                with self.subTest(second=second):
+                    self.refused(*options, data=json.dumps(wave))
+
+    def test_rebased_offsets_preserve_chronology_after_earliest_receipt_withdrawn(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder)/"PRIVATE_RECORD.sqlite"
+            wave = intake(path)
+            wave["bindings"]["T1B-0"] = wave["bindings"]["T1C-0"] = None
+            start, unseen = wave["visits"][1], wave["visits"][-4]
+            start.update(outcome="collection_failed", marker="fresh", second=10)
+            unseen.update(outcome="collection_failed", marker="fresh", second=70)
+            options = ("--audit", "--database", str(path))
+            before = json.loads(self.accepted(*options, data=json.dumps(wave)))
+            self.assertEqual(before["issues"]["U"], {"before_pool": 1})
+            for row, blank in zip(wave["visits"], v4.template()["visits"], strict=True):
+                if row["visit"].startswith("T1A"):
+                    wave["bindings"][row["visit"]] = None
+                    row.update(blank, outcome="withdrawn")
+            # The earliest remaining receipt is T2A at 20s. The unseen attempt
+            # still ties the last measured start, then moves one second past it.
+            start["second"], unseen["second"] = -10, 50
+            after = json.loads(self.accepted(*options, data=json.dumps(wave)))
+            self.assertEqual(after["issues"]["U"], {"before_pool": 1})
+            self.assertEqual(after["coverage"]["anchor"], {"valid": 6, "collection_failed": 1, "withdrawn": 1})
+            unseen["second"] = 51
+            after = json.loads(self.accepted(*options, data=json.dumps(wave)))
+            self.assertEqual(after["coverage"]["U"], {"valid": 3, "collection_failed": 1})
 
     def test_withdrawal_failure_and_disputed_network(self):
         with TemporaryDirectory() as folder:

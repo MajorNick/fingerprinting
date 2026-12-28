@@ -10,18 +10,10 @@ import sys
 
 from . import require
 from .commands import Parser
-from .records import unique_fields
+from .records import INTAKE_LIMIT, unique_fields
 
 FORMAT = "fieldbook-v4"
 MAX_BYTES = 128 * 1024
-ISSUES = frozenset({
-    "before_pool", "outside_window", "out_of_order", "order_unverified",
-    "missing_anchor", "continuity_unverified", "timing_unverified",
-    "marker_present", "marker_unverified", "operator_deviation", "operator_unverified",
-    "connection_mismatch", "connection_unverified", "edge_mismatch", "edge_unverified",
-    *(f"{check}_{state}" for check in ("matched", "consent", "native", "closed", "newness")
-      for state in ("failed", "unverified")),
-})
 
 
 def template():
@@ -36,6 +28,25 @@ def _schedule():
     writer = csv.DictWriter(sys.stdout, fieldnames=list(plan[0]), lineterminator="\n")
     writer.writeheader()
     writer.writerows(plan)
+
+
+def _normalize_seconds(visits, has_origin):
+    """Shift witnessed and accepted times together, retaining strict wave bounds."""
+    timed = [row for row in visits if row["second"] is not None]
+    seconds = [0]  # Bound the supplied offsets even when no receipt establishes zero.
+    for row in timed:
+        require(type(row["second"]) is int)
+        seconds.append(row["second"])
+    first = min(seconds)
+    require(max(seconds) - first < INTAKE_LIMIT)
+    for row in timed:
+        if has_origin:
+            row["second"] -= first
+        else:
+            # Without a receipt even a witnessed offset cannot verify timing.
+            # Never erase evidence that would invalidate a nonattempt.
+            require(row["outcome"] in ("collection_failed", "deviation", "unverified"))
+            row["second"] = None
 
 
 def _operator(data, database, preflight):
@@ -79,6 +90,7 @@ def _operator(data, database, preflight):
             row["outcome"] = "collection_failed"
         else:
             evidence[key] = groups
+    _normalize_seconds(raw.values(), bool(measurements))
     return dict(inventory=data["inventory"], visits=list(raw.values())), evidence
 
 
@@ -122,7 +134,7 @@ def _observations(rows, evidence):
 
 
 def _report(panel, evidence, source, preflight):
-    from .v4_protocol import adjudicate
+    from .v4_protocol import ISSUES, adjudicate
     from study import v4
     rows = adjudicate(panel)
     if preflight:
@@ -149,16 +161,10 @@ def example():
 
 
 def summary(data):
-    unknowns = {"tie": "tie", "no_match": "no match", "missing": "missing group",
-                "collection_failed": "collection failed"}
-    visits = {"valid": "collected", "collection_failed": "collection failed",
-              "deviation": "deviation", "unverified": "unverified", "withdrawn": "withdrawn",
-              "expired": "expired", "no_show": "no show", "declined": "declined"}
+    from .v4_report import ABSTENTIONS, STATES, validate
+    validate(data)
 
-    def breakdown(counts, labels, total):
-        require(isinstance(counts, dict) and counts.keys() <= labels.keys())
-        require(all(type(n) is int and n >= 0 for n in counts.values()))
-        require(sum(counts.values()) == total)
+    def breakdown(counts, labels):
         return ", ".join(f"{labels[k]} {n}" for k, n in sorted(counts.items()) if n)
 
     enrollment = "{:<10}  {:>8}  {:>6}  {:>9}  {:>10}  {:>10}".format
@@ -183,7 +189,7 @@ def summary(data):
         reasons = []
         for key, row in data["cases"].items():
             observed = "unmeasured"
-            why = breakdown(row["reasons"], unknowns, row["unknown"] or 0)
+            why = breakdown(row["reasons"], ABSTENTIONS)
             if data["pool_complete"] and row["valid"]:
                 if key == "U":
                     observed = outcomes("-", "-", row["unknown"], row["false_links"])
@@ -204,7 +210,7 @@ def summary(data):
             lines.extend(["", "Unknown reasons", *reasons])
     lines.append("\nVisit coverage")
     for key, counts in data["coverage"].items():
-        lines.append(f"{key} · {breakdown(counts, visits, 8 if key == 'anchor' else 4)}")
+        lines.append(f"{key} · {breakdown(counts, STATES)}")
     if data["issues"]:
         lines.append("\nProtocol findings")
         for key, reasons in data["issues"].items():

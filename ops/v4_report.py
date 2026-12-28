@@ -4,12 +4,13 @@ from pathlib import Path
 
 from study.metrics import CASES
 from . import require
-from .v4 import ISSUES
-from .v4_protocol import schedule
+from .v4_protocol import ISSUES, schedule
 
-STATES = {"valid", "collection_failed", "deviation", "unverified", "withdrawn",
-          "expired", "no_show", "declined"}
-ABSTENTIONS = {"tie", "no_match", "missing", "collection_failed"}
+STATES = {"valid": "collected", "collection_failed": "collection failed",
+          "deviation": "deviation", "unverified": "unverified", "withdrawn": "withdrawn",
+          "expired": "expired", "no_show": "no show", "declined": "declined"}
+ABSTENTIONS = {"tie": "tie", "no_match": "no match", "missing": "missing group",
+               "collection_failed": "collection failed"}
 POOLS = ("all", "normal", "private")
 SIZES = ("planned", "verified", "unique", "ambiguous", "incomplete")
 OUTCOMES = ("correct", "wrong", "unknown", "false_links", "conservative_errors",
@@ -86,11 +87,16 @@ def _validate(data):
             _case(key, data["cases"][key], coverage[key], data["pool_complete"])
 
 
-def html(data):
+def validate(data):
+    """Reject malformed aggregate data before either renderer formats it."""
     try:
         _validate(data)
     except (ValueError, TypeError, AttributeError, KeyError):
         raise ValueError("Invalid aggregate challenge report") from None
+
+
+def html(data):
+    validate(data)
     page = Path(__file__).with_suffix(".html").read_text(encoding="utf-8")
     for name, payload in (("audit", data), ("schedule", schedule())):
         encoded = json.dumps(payload, allow_nan=False, separators=(",", ":"),
