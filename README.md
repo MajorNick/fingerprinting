@@ -2,7 +2,7 @@
 
 ## Start here
 
-**V3 deployed** · [Open the device lab](https://fieldbook-q7.nika-tchighladze.workers.dev/) · [Release checks](docs/study/v3-safari/release.md) · [Supervised Safari procedure](docs/study/v3-safari/protocol.md) · [Operator file](ops/lab-codes/v3.html)
+**V3 deployed** · [Open the device lab](https://fieldbook-q7.nika-tchighladze.workers.dev/) · [Explore real Safari returns](output/v3-safari.html) · [Results](docs/study/v3-safari/results.md) · [Release checks](docs/study/v3-safari/release.md) · [Supervised Safari procedure](docs/study/v3-safari/protocol.md) · [Operator file](ops/lab-codes/v3.html)
 
 For supervised phones, choose **Compare display parts** and use the 64-character one-use code from the operator on each visit. This compares reported dimensions and color depth separately within one booking. The optional drawing has a separate choice. Keep recognition off.
 

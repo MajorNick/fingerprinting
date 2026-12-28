@@ -1,0 +1,7 @@
+case,step,mode,native,prior_closed,accepted,elapsed_s,timing,marker,address,operator,environment,display,hardware,region,drawing,resolution,depth
+E01,start,normal,yes,na,yes,,start,fresh,,,available,available,available,available,available,available,available
+E01,r1,private,yes,yes,yes,304,in_window,fresh,same,same,same,diff,same,same,diff,diff,same
+E01,r2,private,yes,yes,yes,420,in_window,fresh,same,same,same,diff,same,same,diff,diff,same
+E02,start,private,yes,yes,yes,,start,fresh,,,available,available,available,available,available,available,available
+E02,r1,private,yes,yes,yes,305,in_window,fresh,same,same,same,same,same,same,diff,same,same
+E02,r2,private,yes,yes,yes,421,in_window,fresh,same,same,same,same,same,same,diff,same,same

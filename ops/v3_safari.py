@@ -90,6 +90,27 @@ def _read(path, fields):
             yield row, where
 
 
+def _managed(folder, visits):
+    path = folder / "availability.csv"
+    if not path.exists():
+        return []
+    cases = set()
+    for row, where in _read(path, "case device os stage private action ended cleared".split()):
+        key = row["case"]
+        check(key in visits and row["private"] == "managed_restriction", where, "unrecognized restriction")
+        check(row["ended"] == row["cleared"] == "yes", where, "unclosed preflight")
+        start, r1, r2 = visits[key]
+        check(r1["accepted"] == r2["accepted"] == "no", where, "private return despite restriction")
+        phase = (row["stage"], row["action"])
+        if start["accepted"] == "yes":
+            check(phase == ("after_normal_start", "stop_and_keep_missing_returns") and start["mode"] == "normal",
+                  where, "unexpected measured start")
+        else:
+            check(phase == ("before_start", "no_codes_issued"), where, "unexpected missing start")
+        cases.add(key)
+    return sorted(cases)
+
+
 def report(folder=FOLDER, *, exploratory=False):
     if exploratory:
         folder = folder / "exploratory"
@@ -133,7 +154,7 @@ def report(folder=FOLDER, *, exploratory=False):
                 available=sum(r[k] in ("available", "same", "diff", "unpaired") for k in READINGS for r in seen),
                 fresh_starts=sum(seq[0]["marker"] == "fresh" for seq in visits.values()),
                 by_mode={mode: panels(mode) for mode in ("normal", "private")},
-                fresh_starts_only=panels(fresh=True), cases=cases, **panels())
+                fresh_starts_only=panels(fresh=True), cases=cases, managed=_managed(folder, visits), **panels())
 
 
 def studies(folder=FOLDER):

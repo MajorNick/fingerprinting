@@ -1,0 +1,3 @@
+case,device,os,browser,ended,cleared,continuous,note
+E01,iPhone 15,iOS 17.5,Safari,yes,yes,yes,Live reported 17.5. Both observed private groups were empty before navigation. Screen dimensions and drawing changed.
+E02,iPhone 15,iOS 17.5,Safari,yes,yes,yes,Live reported 17.5. Safari showed the private browsing introduction before the start. Protections left unchanged. All three private groups verified empty before use.

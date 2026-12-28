@@ -10,6 +10,32 @@ from ops.cloud_review import InvalidLog
 from ops import v3_safari as lab
 
 
+class PublishedSafariEvidence(unittest.TestCase):
+    def test_published_report_rebuilds_from_the_two_independent_schedules(self):
+        html = Path("output/v3-safari.html").read_text(encoding="utf8")
+        self.assertEqual(html, lab.render())
+        data = json.loads(html.split('id="observations">', 1)[1].split("</script>", 1)[0])
+        self.assertEqual(data["managed"], ["S03", "S06"])
+        self.assertEqual((data["bookings"], data["visits"], data["accepted"], data["available"]), (6,18,13,91))
+        for step in ("r1", "r2"):
+            observed = data[step]
+            self.assertEqual((observed["scheduled"], observed["complete"], observed["missing"]), (4,4,2))
+            self.assertEqual((observed["three"], observed["four"], observed["five"]), (4,3,2))
+            self.assertEqual((observed["dimensions_only"], observed["depth_only"], observed["both"]), (1,0,0))
+            self.assertEqual(observed["address"], {"same":4, "diff":0, "unverified":0})
+        self.assertEqual(data["exploratory"]["bookings"], 2)
+        self.assertEqual([c["case"] for c in data["exploratory"]["cases"]], ["E01","E02"])
+        for panel in (data, data["exploratory"]):
+            for case in panel["cases"]:
+                for step in ("start","r1","r2"):
+                    row=case[step]
+                    if row["accepted"] == "yes":
+                        self.assertNotEqual(row["native"],"unverified")
+                        if step != "start":
+                            self.assertEqual(row["timing"],"in_window")
+                            self.assertEqual(row["prior_closed"],"yes")
+
+
 class SafariRollout(unittest.TestCase):
     def setUp(self):
         data = tempfile.TemporaryDirectory()
@@ -146,6 +172,19 @@ class SafariRollout(unittest.TestCase):
         self.assertEqual(result["r2"]["address"]["same"], 5)
         self.assertEqual(result["by_mode"]["private"]["r2"]["missing"], 1)
         self.assertEqual(result["fresh_starts_only"]["r1"]["n"], 5)
+
+    def test_manager_notice_requires_observed_restriction_and_matching_missing_visits(self):
+        path = self.folder / "availability.csv"
+        path.write_text("case,device,os,stage,private,action,ended,cleared\n"
+                        "S06,iPhone 17,iOS 26,before_start,managed_restriction,no_codes_issued,yes,yes\n")
+        with self.assertRaises(InvalidLog):
+            self.run_report()
+        for row in self.visits[-3:]:
+            row[3:] = ["unverified","unverified","no","","missing","","","",*(["missing"]*7)]
+        self.assertEqual(self.run_report()["managed"], ["S06"])
+        path.write_text(path.read_text().replace(",yes,yes", ",yes,no"))
+        with self.assertRaises(InvalidLog):
+            self.run_report()
 
     def test_fail_closed_on_corrupt_headers_order_private_context_or_impossible_display(self):
         for index, column, replacement in [(2, 6, "299"), (2, 6, "300"), (1, 6, "201"), (3, 4, "na"),
