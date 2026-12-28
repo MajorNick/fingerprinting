@@ -1,6 +1,6 @@
 # Run a supervised device check
 
-[Open Fieldbook](https://fieldbook-q7.nika-tchighladze.workers.dev/) · [Read the device log](device-results.md) · [Field protocol](../research/field-protocol.md)
+[Open Fieldbook](https://fieldbook-q7.nika-tchighladze.workers.dev/) · [60-slot pilot findings](cloud-pilot/results.md) · [Earlier device log](device-results.md) · [Field protocol](../research/field-protocol.md)
 
 Use controlled test devices only. Keep the operator on a separate trusted computer. The lab compares two specific authorized submissions. It has no enrollment search, user accounts or automated fraud decision. Fieldbook's local rehearsal and the hosted lab have separate data and keys.
 

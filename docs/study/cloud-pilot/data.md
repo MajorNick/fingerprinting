@@ -1,5 +1,9 @@
 # How to read the BrowserStack pilot files
 
+[Read the findings](results.md) · [Open the two-page brief](../../../output/pdf/cloud-pilot-decision.pdf) · [Review all 60 bookings](../../../output/fieldbook/lab/cloud-pilot.html)
+
+The completed run covers 60 closed slots and 140 visits. The report and screenshots in the source archive work offline. From a Git checkout, regenerate the report using the commands below. The two iOS 16 captures named `B07-notice3.png` and `B07-notice4.png` show the post-pilot correction in normal and private mode. The visual check added no visit rows.
+
 The [schedule](schedule.csv) was fixed before the new lab sessions. It mirrors the [original roster](../../research/pilot-roster.csv), with the prefix B and the role `standalone` for the 20 private-only workflow checks. Never import these observations as verified field labels.
 
 ## One row per accepted visit
@@ -46,7 +50,7 @@ python3 -m unittest tests.test_cloud_schedule
 Once those checks pass, validate the logs, print counts and rebuild the [offline report](../../../output/fieldbook/lab/cloud-pilot.html). No live session or credentials are required.
 
 ```sh
-python3 -m ops.cloud_review && python3 -m ops.cloud_report
+python3 -m ops.cloud_review --complete && python3 -m ops.cloud_report
 ```
 
 For machine-readable counts add `--json` to the reviewer. With `--complete` it exits 1 if any scheduled session lacks an end and cleanup record. Invalid input exits 2. A recorded interruption with an explanation still counts as an ended session. Check both the fully logged cases and missing visits before interpreting the results. A review of the saved rows cannot independently confirm hardware identity or database deletion.

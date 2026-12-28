@@ -2,11 +2,15 @@
 
 ## Start here
 
+**BrowserStack pilot complete** · [Two-page decision brief](output/pdf/cloud-pilot-decision.pdf) · [Findings and next steps](docs/study/cloud-pilot/results.md) · [Explore all 60 bookings](output/fieldbook/lab/cloud-pilot.html) · [Rebuild the report](docs/study/cloud-pilot/data.md#reproduce-the-offline-report)
+
+**Keep recognition offline.** The pilot recorded 140 supervised visits. Four groups agreed on 29/40 first private returns (72.5%). Including the drawing reduced that to 21/40 (52.5%). Eight returns had an edge address different from the start, all on Windows. The bookings cannot establish identification accuracy or the false-link rate. The [next step](docs/study/cloud-pilot/results.md#what-to-improve-next) is independent labeling on physical devices with controlled network changes.
+
 **Hosted device lab** · [Open Fieldbook](https://fieldbook-q7.nika-tchighladze.workers.dev/) · [Run a supervised test](docs/study/device-lab.md) · [BrowserStack observations](docs/study/device-results.md)
 
 The public page is for supervised test devices. A fresh one-use code and consent are required before measurements start. Open the [local code tool](ops/lab-codes/index.html) as a file on the operator computer. Only the operator uses the Cloudflare console. Delete tickets after testing, within 48 hours. No participant recruitment or identity decisions run on this site.
 
-**First device results.** Across 40 accepted visits, we made [12 timed comparisons](docs/study/device-results.md#timed-observations). Four basic groups stayed equal in 8 of 12 returns. Including the drawing reduced that to 6 of 12. In a [separate check](docs/study/device-results.md#separate-comparison-of-similar-phones), a Galaxy S24 and S26 agreed on all five groups even between private windows on different phones. The exact rule would return **unknown** with both enrolled. Recognition accuracy and the false-link rate remain unmeasured. All sessions ended and the active D1 tables were empty after cleanup.
+**Earlier checks, separate from the pilot.** Across 40 accepted visits, we made [12 timed comparisons](docs/study/device-results.md#timed-observations). Four basic groups stayed equal in 8 of 12 returns. Including the drawing reduced that to 6 of 12. In a [separate check](docs/study/device-results.md#separate-comparison-of-similar-phones), a Galaxy S24 and S26 agreed on all five groups even between private windows on different phones. The exact rule would return **unknown** with both enrolled.
 
 **On this machine**, run `./start-study` from the project folder. Open the printed **Operator** link and use the **Participant** link in a separate clean test profile on the same computer. Keep both links private. Try the [two short walkthroughs](docs/study/pilot.md) or follow the [local rehearsal guide](docs/study/local-rehearsal.md).
 
