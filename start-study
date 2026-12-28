@@ -3,6 +3,12 @@
 set -eu
 cd "$(dirname "$0")"
 
+if [ "${1:-}" = "--v4" ]; then
+    shift
+    if [ "$#" = 0 ]; then set -- --summary; fi
+    exec python3 -m ops.v4 "$@"
+fi
+
 has_node() {
     node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 24 ? 0 : 1)' 2>/dev/null
 }
@@ -28,7 +34,7 @@ if [ "${1:-}" = "--display" ]; then
     exec node ops/display-check.mjs "$@"
 fi
 if [ "$#" -ne 0 ]; then
-    echo 'Usage: ./start-study [--diagnostics | --display [--bind IP --cert CERT --key KEY]]' >&2
+    echo 'Usage: ./start-study [--diagnostics | --display [--bind IP --cert CERT --key KEY] | --v4 [--help]]' >&2
     exit 2
 fi
 
