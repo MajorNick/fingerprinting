@@ -4,6 +4,12 @@
 
 Use controlled test devices only. Keep the operator on a separate trusted computer. The lab compares two specific authorized submissions. It has no enrollment search, user accounts or automated fraud decision. Fieldbook's local rehearsal and the hosted lab have separate data and keys.
 
+## Choose the right code
+
+Use the [V3 three-visit procedure](v3-safari/protocol.md) for the hosted display comparison. Open [the V3 operator file](../../ops/lab-codes/v3.html) from disk. Choose **Compare display parts** and use the corresponding 64-character one-use code. Only the three visits in that booking share the display comparison key. Keep the operator tab open until cleanup.
+
+The single-visit procedure below uses a 32-character code. Leave **Compare display parts** unchecked for this path. The drawing is a separate choice in both paths. Codes from the local two-visit tool work only with its own listener.
+
 ## Run one visit
 
 1. Open [the operator page](../../ops/lab-codes/index.html) from disk in a trusted browser using `file://`. In a second tab, use Cloudflare's D1 **Console** for **fieldbook-q7-intake**. Do not paste account details into Fieldbook. Disable clipboard sharing and history for this test.

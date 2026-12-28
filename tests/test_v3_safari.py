@@ -1,5 +1,6 @@
 """Check the hosted V3 evidence with fabricated sessions, before using any Live rows."""
 import csv
+import json
 from pathlib import Path
 import shutil
 import tempfile
@@ -19,7 +20,7 @@ class SafariRollout(unittest.TestCase):
         with (self.folder / "schedule.csv").open() as source:
             for row in csv.DictReader(source):
                 case = row["case"]
-                self.sessions.append([case, row["device"], row["os"], "Safari", "yes", "yes", ""])
+                self.sessions.append([case, row["device"], row["os"], "Safari", "yes", "yes", "yes", ""])
                 close = "na" if row["start"] == "normal" else "yes"
                 self.visits.append([case, "start", row["start"], "yes", close, "yes", "", "start",
                                     "fresh", "", "", *(["available"] * 7)])
@@ -30,7 +31,7 @@ class SafariRollout(unittest.TestCase):
     def run_report(self):
         for file, fields, rows in [
             ("visits", lab.FIELDS, self.visits),
-            ("sessions", "case device os browser ended cleared note".split(), self.sessions)
+            ("sessions", "case device os browser ended cleared continuous note".split(), self.sessions)
         ]:
             with (self.folder / (file + ".csv")).open("w", newline="") as out:
                 csv.writer(out).writerows([fields, *rows])
@@ -51,7 +52,27 @@ class SafariRollout(unittest.TestCase):
         self.assertEqual(data["r1"]["five"], 5)
         self.assertEqual(data["by_mode"]["normal"]["r1"]["n"], 3)
         self.assertEqual(data["by_mode"]["private"]["r1"]["five"], 3)
-        self.assertEqual(data["fresh_only"]["r1"]["n"], 5)
+        self.assertEqual(data["fresh_starts_only"]["r1"]["n"], 5)
+
+    def test_missing_part_does_not_cover_impossible_display_match(self):
+        for flags in (["timeout", "diff"], ["diff", "timeout"]):
+            self.visits[1][16:18] = flags
+            with self.assertRaises(InvalidLog):
+                self.run_report()
+
+    def test_unverified_continuity_excludes_only_the_scheduled_count(self):
+        self.sessions[3][6] = "unverified"
+        data = self.run_report()
+        self.assertEqual(data["r1"]["scheduled"], 5)
+        self.assertEqual(data["r2"]["scheduled"], 5)
+        self.assertEqual(data["r1"]["n"], 6)
+
+    def test_all_three_tickets_expire_together(self):
+        self.visits[2][6] = "899"
+        self.assertEqual(self.run_report()["r2"]["scheduled"], 6)
+        self.visits[2][6] = "900"
+        with self.assertRaises(InvalidLog):
+            self.run_report()
 
     def test_unavailable_or_early_is_never_silently_dropped(self):
         self.visits[1][6:8] = "299", "early"
@@ -81,3 +102,14 @@ class SafariRollout(unittest.TestCase):
         self.visits.pop()
         with self.assertRaises(InvalidLog):
             self.run_report()
+
+    def test_report_contains_only_validated_public_categories_and_no_session_notes(self):
+        self.sessions[0][-1] = "Private operator note </script>"
+        data = self.run_report()
+        self.assertEqual(len(data["cases"]), 6)
+        self.assertEqual(data["cases"][0]["r2"]["elapsed_s"], "410")
+        text = lab.render(self.folder)
+        self.assertNotIn("Private operator note", text)
+        embedded = text.split('id="observations">', 1)[1].split("</script>", 1)[0]
+        self.assertEqual(json.loads(embedded), data)
+        self.assertNotIn("https://", text)
