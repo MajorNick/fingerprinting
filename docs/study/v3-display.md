@@ -47,12 +47,15 @@ unchanged. Use loopback if a trusted setup is unavailable.
    Open the same plain link in another fresh context. Another tab in the
    same session can share state. Follow the browser’s normal closure
    procedure if needed. Repeat consent and use the new code once. Finish
-   both visits within **30 minutes of launch**.
+   both visits within **30 minutes of launch**. The operator’s computer
+   sets the deadline. The phone uses elapsed time to stop reading settings.
 4. On a decline, lost page, cancellation or interruption, press **Ctrl+C**
    in the terminal to discard any pending pair. Leaving the page stops
    local work. Closing a completed first page still allows the second visit.
    If the first page is open, **Withdraw pair** stops the pending comparison.
-   If withdrawal is unconfirmed, stop the listener yourself.
+   **Pair ended** appears when the service confirms closure. If closure or
+   withdrawal is unconfirmed, the tester can still try **Withdraw pair**.
+   Stop the listener yourself and check that it has exited.
 
 ## Read the result
 

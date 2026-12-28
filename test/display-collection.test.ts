@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { collectDisplay } from "../web/display/collect";
 
 const salt = "d".repeat(32);
-const grant = { expiresAt: Number.MAX_SAFE_INTEGER, confirm: async () => {} };
+const grant = { deadline: Number.MAX_SAFE_INTEGER, confirm: async () => {} };
 const collect = (key = salt) => collectDisplay(key, new AbortController().signal, grant);
 
 afterEach(() => {
@@ -45,21 +45,33 @@ it("reads nothing after an invalid key, pre-abort or rejected authorization chec
   expect(read).not.toHaveBeenCalled();
 });
 
+it("uses elapsed time when a phone clock changes during a still-authorized read", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.stubGlobal("screen", { width: 720, height: 1280, colorDepth: 24 });
+  const result = await collectDisplay(salt, new AbortController().signal, {
+    deadline: performance.now() + 2000,
+    confirm: async () => { vi.setSystemTime(Date.now() + 95 * 60_000); },
+  });
+  expect(result.phase).toBe("complete");
+  expect(result.values.depth).toMatch(/^[a-f0-9]{64}$/);
+});
+
 for (const stop of ["abort", "expiry"]) {
   it(`checks for ${stop} between synchronized resolution getters`, async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    const expiresAt = Date.now() + 1000;
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
     const controller = new AbortController();
     const read = vi.fn();
     vi.stubGlobal("screen", {
       get width() {
-        if (stop === "expiry") vi.setSystemTime(expiresAt);
+        if (stop === "expiry") now = 1000;
         else controller.abort();
         return 480;
       },
       get height() { return read(); }, get colorDepth() { return read(); },
     });
-    await expect(collectDisplay(salt, controller.signal, { ...grant, expiresAt })).rejects.toThrow();
+    await expect(collectDisplay(salt, controller.signal, { ...grant, deadline: 1000 })).rejects.toThrow();
+    expect(stop === "expiry" ? now === 1000 : controller.signal.aborted).toBe(true);
     expect(read).not.toHaveBeenCalled();
   });
 }

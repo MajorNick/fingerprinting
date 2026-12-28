@@ -19,24 +19,42 @@ let pending: AbortController | undefined;
 let watch: AbortController | undefined;
 let permit = "";
 
-function clear() {
+function stopVisit() {
   pending?.abort();
   pending = undefined;
+  agreed = false;
+  code.value = status.textContent = "";
+}
+
+function clear() {
+  stopVisit();
   watch?.abort();
   watch = undefined;
-  agreed = false;
-  code.value = status.textContent = permit = "";
+  permit = "";
   withdraw.hidden = true;
 }
 
-function show(title: string, details: string, error = false) {
-  clear();
+function present(title: string, details: string, error: boolean) {
   choice.hidden = entry.hidden = true;
   result.hidden = false;
   heading.textContent = title;
   message.textContent = details;
   if (error) result.setAttribute("role", "alert");
+  else result.removeAttribute("role");
   heading.focus();
+}
+
+function show(title: string, details: string, error = false) {
+  clear();
+  present(title, details, error);
+}
+
+function unconfirmed(title: string, details: string) {
+  // Stop collection, but keep the withdrawal permit and any outstanding watch.
+  stopVisit();
+  cancelButton.disabled = false;
+  withdraw.hidden = !permit;
+  present(title, details, true);
 }
 
 function start() {
@@ -57,17 +75,19 @@ function post(path: "/start" | "/active" | "/watch" | "/finish" | "/withdraw", b
 }
 
 function interrupted() {
-  show("Check interrupted", "Ask the operator to stop the pair before trying again.", true);
+  unconfirmed("Check interrupted", "Ask the operator to stop the pair before trying again.");
 }
 
-function watchPair(expiresAt: number) {
+function watchPair(deadline: number) {
   const { signal } = watch = new AbortController();
-  const ended = () => show("Pair ended", "This pair is closed. You can close this page.");
-  const timer = setTimeout(ended, expiresAt - Date.now());
+  const timer = setTimeout(() => {
+    if (!signal.aborted) unconfirmed("Closure unconfirmed", "Ask the operator to confirm closure or stop the check.");
+  }, Math.max(0, deadline - performance.now()));
   signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
   void post("/watch", { permit }, signal).catch(() => null).then(response => {
     if (signal.aborted) return;
-    if (response?.status === 204) ended();
+    clearTimeout(timer);
+    if (response?.status === 204) show("Pair ended", "This pair is closed. You can close this page.");
     else interrupted();
   });
 }
@@ -88,6 +108,8 @@ entry.onsubmit = async event => {
   code.disabled = run.disabled = true;
   status.textContent = "Verifying your code…";
   try {
+    // Count the entire round trip against the server's remaining time, never the phone's wall clock.
+    const requestedAt = performance.now();
     const request = post("/start", { code: code.value, consent }, signal);
     code.value = "";
     const response = await request;
@@ -100,12 +122,13 @@ entry.onsubmit = async event => {
     const grant = await response.json();
     signal.throwIfAborted();
     if (typeof grant.permit !== "string" || !token.test(grant.permit) || typeof grant.salt !== "string" ||
-        !Number.isSafeInteger(grant.expiresAt) || grant.expiresAt <= Date.now()) throw Error();
+        !Number.isSafeInteger(grant.remainingMs) || grant.remainingMs <= 0 || grant.remainingMs > 1_800_000) throw Error();
     permit = grant.permit;
-    watchPair(grant.expiresAt);
+    const deadline = requestedAt + grant.remainingMs;
+    watchPair(deadline);
     status.textContent = "Checking display settings…";
     const data = await collectDisplay(grant.salt, signal, {
-      expiresAt: grant.expiresAt,
+      deadline,
       confirm: async () => {
         if ((await post("/active", { permit }, signal)).status !== 204) throw Error();
       },
@@ -120,7 +143,7 @@ entry.onsubmit = async event => {
       show("Check received", "Use a fresh browser context for your next visit. Your operator has the new code.");
       permit = grant.permit;
       withdraw.hidden = false;
-      watchPair(grant.expiresAt);
+      watchPair(deadline);
     } else if (outcome === "complete") {
       show("Check received", "Your operator has the comparison. You can close this page.");
     } else throw Error();
@@ -143,7 +166,10 @@ async function stop(cancel: boolean) {
   const response = await post("/withdraw", { permit: ticket }, signal).catch(() => null);
   if (signal.aborted) return;
   if (response?.status === 204) show(cancel ? "Check cancelled" : "Pair withdrawn", "The operator’s computer cleared this pair.");
-  else show("Withdrawal unconfirmed", "Ask the operator to stop the check.", true);
+  else {
+    permit = ticket;
+    unconfirmed("Withdrawal unconfirmed", "Try withdrawing again or ask the operator to stop the check.");
+  }
 }
 
 withdraw.onclick = () => stop(false);

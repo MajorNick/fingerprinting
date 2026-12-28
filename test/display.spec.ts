@@ -8,7 +8,7 @@ import { startDisplayCheck } from "../ops/display-check.mjs";
 import { startDiagnostics } from "../ops/diagnostics.mjs";
 import { observeReads } from "./observe-reads";
 
-type App = { url: string; codes: string[]; reports: object[] };
+type App = { url: string; codes: string[]; reports: object[]; stop: () => void };
 const test = base.extend<{ app: App }>({
   app: async ({}, use) => {
     const codes: string[] = [], reports: object[] = [];
@@ -16,7 +16,7 @@ const test = base.extend<{ app: App }>({
       onCode: code => codes.push(code), onReport: report => reports.push(report),
     });
     try {
-      await use({ url, codes, reports });
+      await use({ url, codes, reports, stop });
     } finally {
       stop();
     }
@@ -207,6 +207,9 @@ test("a repeated Cancel cannot abort a pending withdrawal or pretend it was conf
     await expect(cancel).toBeDisabled();
     release();
     await expect(page.getByRole("alert")).toContainText("Withdrawal unconfirmed");
+    await page.unroute("**/withdraw");
+    await page.getByRole("button", { name: "Withdraw pair" }).click();
+    await expect(page.getByRole("heading", { name: "Pair withdrawn" })).toBeVisible();
     expect(await page.evaluate(() => Reflect.get(window, "reads"))).toEqual([]);
     expect(app.reports).toEqual([]);
   } finally {
@@ -228,6 +231,7 @@ for (const stop of ["cancel", "page exit", "withdrawal", "expiry"]) {
         await submit(first, app.codes[0]);
         await expect(first.getByRole("button", { name: "Withdraw pair" })).toBeVisible();
       }
+      if (stop === "expiry") await page.clock.install({ time: Date.now() - 95 * 60_000 });
       await instrument(page);
       const finishes: string[] = [];
       page.on("request", req => { if (req.url().endsWith("/finish")) finishes.push(req.url()); });
@@ -247,7 +251,7 @@ for (const stop of ["cancel", "page exit", "withdrawal", "expiry"]) {
         await expect(first.getByRole("heading", { name: "Pair withdrawn" })).toBeVisible();
         await expect(page.getByRole("heading", { name: "Pair ended" })).toBeVisible();
       } else if (stop === "expiry") {
-        await page.clock.setFixedTime(Date.now() + 1_800_000);
+        await page.clock.fastForward(1_800_000);
       } else if (stop === "page exit") {
         await page.evaluate(() => {
           window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
@@ -272,16 +276,73 @@ for (const stop of ["cancel", "page exit", "withdrawal", "expiry"]) {
   });
 }
 
-for (const end of ["expiry", "completion"]) {
-  test(`the first tab clears withdrawal access on ${end}`, async ({ page, browser, app }) => {
-    if (end === "expiry") await page.clock.install();
+for (const offset of [2, 95, -95]) {
+  test(`a ${offset} minute phone clock offset preserves a real withdrawal at minute 28`, async ({ page, app }) => {
+    await page.clock.install({ time: Date.now() + offset * 60_000 });
     await instrument(page);
     await page.goto(app.url);
     await submit(page, app.codes[0]);
     const withdraw = page.getByRole("button", { name: "Withdraw pair" });
     await expect(withdraw).toBeVisible();
-    if (end === "expiry") await page.clock.fastForward(1_800_000);
-    else {
+    await page.clock.fastForward(28 * 60_000 + 800);
+    await expect(page.getByRole("heading", { name: "Check received" })).toBeVisible();
+    await withdraw.click();
+    await expect(page.getByRole("heading", { name: "Pair withdrawn" })).toBeVisible();
+    expect(app.reports).toEqual([]);
+  });
+}
+
+test("a delayed grant consumes the pair budget before any reader can run", async ({ page, app }) => {
+  await page.clock.install({ time: Date.now() - 95 * 60_000 });
+  await instrument(page);
+  const paths: string[] = [];
+  page.on("request", req => { paths.push(new URL(req.url()).pathname); });
+  await page.route("**/start", async route => {
+    const response = await route.fetch();
+    await page.clock.fastForward(2000);
+    await route.fulfill({ response, json: { ...await response.json(), remainingMs: 1000 } });
+  });
+  await page.goto(app.url);
+  await submit(page, app.codes[0]);
+  await expect(page.getByRole("alert")).toContainText(/operator/i);
+  expect(await page.evaluate(() => Reflect.get(window, "reads"))).toEqual([]);
+  expect(paths).not.toContain("/readings.js");
+  expect(paths).not.toContain("/finish");
+  await page.getByRole("button", { name: "Withdraw pair" }).click();
+  await expect(page.getByRole("heading", { name: "Pair withdrawn" })).toBeVisible();
+});
+
+test("a lost waiting watch keeps withdrawal available until the server acknowledges it", async ({ page, app }) => {
+  await instrument(page);
+  let active = true;
+  await page.route("**/watch", route => {
+    if (!active) return route.abort();
+    active = false;
+    return route.continue();
+  });
+  await page.goto(app.url);
+  await submit(page, app.codes[0]);
+  await expect(page.getByRole("alert")).toContainText(/operator/i);
+  await page.getByRole("button", { name: "Withdraw pair" }).click();
+  await expect(page.getByRole("heading", { name: "Pair withdrawn" })).toBeVisible();
+});
+
+for (const end of ["delayed confirmation", "completion"]) {
+  test(`the first tab clears withdrawal access only after ${end}`, async ({ page, browser, app }) => {
+    if (end === "delayed confirmation") await page.clock.install({ time: Date.now() - 95 * 60_000 });
+    await instrument(page);
+    await page.goto(app.url);
+    await submit(page, app.codes[0]);
+    const withdraw = page.getByRole("button", { name: "Withdraw pair" });
+    await expect(withdraw).toBeVisible();
+    if (end === "delayed confirmation") {
+      // Only the phone has reached its read cutoff. The real server's watch remains pending.
+      await page.clock.fastForward(1_800_000);
+      await expect(page.getByRole("alert")).toContainText(/operator/i);
+      await expect(withdraw).toBeEnabled();
+      await expect(page.getByRole("heading", { name: "Pair ended" })).toHaveCount(0);
+      app.stop();
+    } else {
       const other = await browser.newPage();
       try {
         await instrument(other);
@@ -294,6 +355,6 @@ for (const end of ["expiry", "completion"]) {
     }
     await expect(page.getByRole("heading", { name: "Pair ended" })).toBeVisible();
     await expect(withdraw).toBeHidden();
-    expect(app.reports).toHaveLength(end === "expiry" ? 0 : 1);
+    expect(app.reports).toHaveLength(end === "completion" ? 1 : 0);
   });
 }

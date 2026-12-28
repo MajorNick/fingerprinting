@@ -25,6 +25,30 @@ const components = { ...display, platform: "absent", vendor: "absent", touch: "a
 for (const [consent, start, values] of [
   ["display-v3", startDisplayCheck, display], ["components-v2", startDiagnostics, components],
 ] as const) {
+  it(`${consent} shares one deadline across visits and sends relative time only for display`, async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const launched = Date.now();
+    const codes: string[] = [];
+    const app = await start({ onCode: code => codes.push(code), onReport: () => {} });
+    const post = (path: string, body: object) => fetch(app.url + path, {
+      method: "POST", headers: { Origin: app.url, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    try {
+      for (const remaining of [1_700_000, 400]) {
+        vi.setSystemTime(launched + 1_800_000 - remaining);
+        const grant = await (await post("/start", { code: codes.at(-1), consent })).json();
+        const { permit, salt, ...timing } = grant;
+        expect(timing).toEqual(consent === "display-v3"
+          ? { remainingMs: remaining } : { expiresAt: launched + 1_800_000 });
+        expect((await post("/finish", { permit, phase: "complete", values })).status).toBe(200);
+      }
+    } finally {
+      app.stop();
+      vi.useRealTimers();
+    }
+  });
+
   it(`${consent} rejects startup if delivery of the first code outlasts the pair`, async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const delivery = delayedDelivery();

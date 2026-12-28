@@ -89,7 +89,16 @@ async function servePair({ onCode, onReport }, consent, tls) {
       if (JSON.stringify(data) !== text) return respond(400);
       if (path === "/start") {
         const access = pair.begin(data);
-        return access ? respond(200, access) : respond(403);
+        if (!access) return respond(403);
+        if (consent !== "display-v3") return respond(200, access);
+        // Phones need the remaining duration, independent of the operator's clock setting.
+        const { permit, salt, expiresAt } = access;
+        const remainingMs = Math.min(lifetime, expiresAt - Date.now());
+        if (remainingMs <= 0) {
+          stop();
+          return respond(410);
+        }
+        return respond(200, { permit, salt, remainingMs });
       }
       if (path === "/active") return respond(pair.allows(data) ? 204 : 403);
       if (path === "/watch") {

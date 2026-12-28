@@ -4,10 +4,10 @@ export const consent = "display-v3";
 type Values = { resolution: string; depth: string };
 
 export async function collectDisplay(
-  salt: string, signal: AbortSignal, grant: { expiresAt: number; confirm: () => Promise<void> },
+  salt: string, signal: AbortSignal, grant: { deadline: number; confirm: () => Promise<void> },
 ) {
   if (!/^[a-f0-9]{32}$/.test(salt)) throw Error("Invalid pair key");
-  const current = () => Date.now() < grant.expiresAt;
+  const current = () => performance.now() < grant.deadline;
   if (!current()) throw Error("Expired pair");
   const { phase, observation: values } = await withinDeadline(
     signal, () => import("../readings"),
