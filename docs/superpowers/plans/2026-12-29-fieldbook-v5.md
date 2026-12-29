@@ -1,5 +1,7 @@
 # Fieldbook V5 Implementation Plan
 
+**Completed locally on 29 December 2026.** [Verification record](../../study/v5-verification.md) · [Offline dashboard](../../../output/v5.html)
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Deliver a local, verifiable study workflow and interactive evidence report while preserving the V4 exact control.
@@ -34,11 +36,11 @@
 
 **Interfaces:** `schedule(study: str) -> list[dict]` expands `challenge` or `pilot` into public positions. `baseline() -> str` checks the comparison files against the reviewed hashes. `template(study: str, action: str) -> dict` supplies empty forms.
 
-- [ ] Write `test_fixed_gallery_and_orders` and `test_frozen_baseline` with `assertEqual((slots, starts, visits), (12, 8, 28))` and `(60, 40, 140)`. Verify the actual orders, Firefox balance, unknown study refusal, altered source refusal and V4 example byte equality.
-- [ ] Run `python3 -m unittest tests.test_v5_protocol` and observe the missing interface.
-- [ ] Expand the two existing schedules, pin the baseline artifacts, and create blank forms with no default permission.
-- [ ] Rerun the same command and require all cases to pass.
-- [ ] Commit just these paths with `git commit -m "Pin the V4 control and define V5 study packets"`.
+- [x] Write `test_fixed_gallery_and_orders` and `test_frozen_baseline` with `assertEqual((slots, starts, visits), (12, 8, 28))` and `(60, 40, 140)`. Verify the actual orders, Firefox balance, unknown study refusal, altered source refusal and V4 example byte equality.
+- [x] Run `python3 -m unittest tests.test_v5_protocol` and observe the missing interface.
+- [x] Expand the two existing schedules, pin the baseline artifacts, and create blank forms with no default permission.
+- [x] Rerun the same command and require all cases to pass.
+- [x] Commit just these paths with `git commit -m "Pin the V4 control and define V5 study packets"`.
 
 ### Task 2 · Blind comparison, uncertainty and decisions
 
@@ -46,11 +48,11 @@
 
 **Interfaces:** `enrollment(rows: list[dict]) -> dict`, `evaluate(rows: list[dict]) -> dict` for adjudicated positions, `bounds(n: int, events: int, family: int) -> dict` and `assess(cases: dict, complete: bool) -> dict` for fixed aggregate decisions. Expose no handles or network evidence to the rule.
 
-- [ ] Write `test_ties_across_arms`, `test_unknown_wrong_and_unseen`, `test_missing_prediction_is_fatal`, `test_unscored_unseen_and_unset_limit_block`, `test_strict_limits`. Exercise 4/8 singletons, 2/28 equal pairs, 1 wrong P-C, 1/4 linked U, 0/4,605 missing predictions, 34/500 wrong, a 66/100 subgroup, all abstention reasons, ordering and failed enrollment. Require `upper(4602,0,5) >= .001 > upper(4603,0,5)`.
-- [ ] Run `python3 -m unittest tests.test_v5_metrics` and confirm the missing module or contract.
-- [ ] Implement frozen full-pool exact scoring with opaque randomized handles, immutable predictions, exhaustive independent comparison, distinct denominators, conservative losses, platform and OS slices. Add exact binomial intervals and fixed-quota safeguards. Block all qualification.
-- [ ] Rerun metrics tests. Compare the synthetic case totals directly with V4.
-- [ ] Commit the evaluator and tests as `Separate recognition outcomes and gate incomplete evidence`.
+- [x] Write `test_ties_across_arms`, `test_unknown_wrong_and_unseen`, `test_missing_prediction_is_fatal`, `test_unscored_unseen_and_unset_limit_block`, `test_strict_limits`. Exercise 4/8 singletons, 2/28 equal pairs, 1 wrong P-C, 1/4 linked U, 0/4,605 missing predictions, 34/500 wrong, a 66/100 subgroup, all abstention reasons, ordering and failed enrollment. Require `upper(4602,0,5) >= .001 > upper(4603,0,5)`.
+- [x] Run `python3 -m unittest tests.test_v5_metrics` and confirm the missing module or contract.
+- [x] Implement frozen full-pool exact scoring with opaque randomized handles, immutable predictions, exhaustive independent comparison, distinct denominators, conservative losses, platform and OS slices. Add exact binomial intervals and fixed-quota safeguards. Block all qualification.
+- [x] Rerun metrics tests. Compare the synthetic case totals directly with V4.
+- [x] Commit the evaluator and tests as `Separate recognition outcomes and gate incomplete evidence`.
 
 ### Task 3 · Scoped intake and adjudication
 
@@ -58,11 +60,11 @@
 
 **Interfaces:** `snapshot(path: Path, issues: dict, now: int) -> dict` reads the dedicated copy by assigned issue. `adjudicate(state: dict, packet: dict, records: dict, now: int) -> list[dict]` validates independent visit evidence and returns evaluator rows.
 
-- [ ] Write `test_full_scope_reconciliation`, `test_missing_u_cannot_be_absent_or_failed` and `test_clock_and_mode_boundaries` against the real migration. Expect refusal for surplus, changed, stale, future, optional, unsupported or unconsented records. Check 299, 300, 1,800 and 1,801 seconds, preflight cut, continuity, native closure, marker and independent transport versus edge.
-- [ ] Run `python3 -m unittest tests.test_v5_intake` and verify failures.
-- [ ] Check the exact schema, receipt joins, age, disposition, original group availability and absolute time. Never accept unrelated records or normalize away a change.
-- [ ] Rerun the tests and require all to pass.
-- [ ] Commit `Reconcile scoped intake and independent visit evidence`.
+- [x] Write `test_full_scope_reconciliation`, `test_missing_u_cannot_be_absent_or_failed` and `test_clock_and_mode_boundaries` against the real migration. Expect refusal for surplus, changed, stale, future, optional, unsupported or unconsented records. Check 299, 300, 1,800 and 1,801 seconds, preflight cut, continuity, native closure, marker and independent transport versus edge.
+- [x] Run `python3 -m unittest tests.test_v5_intake` and verify failures.
+- [x] Check the exact schema, receipt joins, age, disposition, original group availability and absolute time. Never accept unrelated records or normalize away a change.
+- [x] Rerun the tests and require all to pass.
+- [x] Commit `Reconcile scoped intake and independent visit evidence`.
 
 ### Task 4 · Durable registration, preflight and cleanup
 
@@ -70,11 +72,11 @@
 
 **Interfaces:** `operate(action: str, packet: dict) -> dict` uses private paths in `FIELDBOOK_V5_HOME` and `FIELDBOOK_V5_WITNESS`, a separate witnessed request and generation guard. Input and output are typed objects. Return only aggregate information.
 
-- [ ] Write `test_reassignment_refused`, `test_independent_receipt_required`, `test_retire_and_withdraw_survive_restore` and `test_both_plans_end_to_end`. Expect no scoring without preflight, on stale guard, changed aliases, issue swaps, shifted epochs, replay, duplicate visits, clock reversal or competing writers. Verify deletion including after broken input and a partial write, no active participant digest after withdrawal and refusal after expiry.
-- [ ] Run `python3 -m unittest tests.test_v5_wave` to see the missing behavior.
-- [ ] Implement owner-only records, deterministic encoding, one writer, independent roster and issue checks, register, issue, preflight, close, verify, pause, resume, withdraw and retire. Persist a deletion barrier first. Fail closed on interrupted publication. Verify all anchor content before scoring once.
-- [ ] Rerun the wave tests and both real-migration synthetic workflows.
-- [ ] Commit `Lock witnessed assignments and invalidate withdrawn waves`.
+- [x] Write `test_reassignment_refused`, `test_independent_receipt_required`, `test_retire_and_withdraw_survive_restore` and `test_both_plans_end_to_end`. Expect no scoring without preflight, on stale guard, changed aliases, issue swaps, shifted epochs, replay, duplicate visits, clock reversal or competing writers. Verify deletion including after broken input and a partial write, no active participant digest after withdrawal and refusal after expiry.
+- [x] Run `python3 -m unittest tests.test_v5_wave` to see the missing behavior.
+- [x] Implement owner-only records, deterministic encoding, one writer, independent roster and issue checks, register, issue, preflight, close, verify, pause, resume, withdraw and retire. Persist a deletion barrier first. Fail closed on interrupted publication. Verify all anchor content before scoring once.
+- [x] Rerun the wave tests and both real-migration synthetic workflows.
+- [x] Commit `Lock witnessed assignments and invalidate withdrawn waves`.
 
 ### Task 5 · Operator commands and experiment packets
 
@@ -82,11 +84,11 @@
 
 **Interfaces:** `python3 -m ops.v5 ACTION [--study challenge|pilot]` accepts private requests through stdin. `rehearse(study: str) -> dict` is explicitly synthetic. Public outputs include `schedule` and `template` plus the following report command.
 
-- [ ] Write `test_safe_cli_failure`, `test_printable_schedules` and `test_no_private_output`. Assert exact dimensions, no secrets in output, status 2 on malformed or duplicate input, and no promotion for either dry run.
-- [ ] Run `python3 -m unittest tests.test_v5_cli` and verify failure.
-- [ ] Implement the CLI, synthetic walk-through and printable packets with separate witness, consent, custody, stop, withdrawal and cleanup steps.
-- [ ] Rerun CLI checks with no credential or network dependency.
-- [ ] Commit `Prepare local study commands and supervised experiment packets`.
+- [x] Write `test_safe_cli_failure`, `test_printable_schedules` and `test_no_private_output`. Assert exact dimensions, no secrets in output, status 2 on malformed or duplicate input, and no promotion for either dry run.
+- [x] Run `python3 -m unittest tests.test_v5_cli` and verify failure.
+- [x] Implement the CLI, synthetic walk-through and printable packets with separate witness, consent, custody, stop, withdrawal and cleanup steps.
+- [x] Rerun CLI checks with no credential or network dependency.
+- [x] Commit `Prepare local study commands and supervised experiment packets`.
 
 ### Task 6 · Aggregate dashboard and verification
 
@@ -94,10 +96,10 @@
 
 **Interfaces:** `evidence() -> dict` reads approved historical aggregates. `html() -> str` renders fixed data and the public planning view. `python3 -m ops.v5 report` writes a standalone document to standard output.
 
-- [ ] Test `test_dashboard_sources_reconcile` and `test_reject_unsafe_or_impossible_totals`, asserting 0/80 field cells, 29/40 V1 repeats, separate V3 and V4 additions, 2/6 unique private pairs, missing denominators, and refusal of free text or inconsistent ceilings. Test filtering, simulated intervals, reset, print, keyboard, offline operation and narrow screens in both engines.
-- [ ] Run `python3 -m unittest tests.test_v5_report` and the new browser checks, observe missing report behavior.
-- [ ] Build the offline report and generator. Check the public inputs, embed only safe aggregates and provide an isolated hypothetical calculator.
-- [ ] Run the new report tests, regenerate twice and compare bytes. Inspect desktop and mobile rendering.
-- [ ] Commit `Publish an offline evidence dashboard with uncertainty and gaps`.
-- [ ] Run a fresh independent code review. Reproduce and fix each confirmed issue test-first. Verify the full Python, TypeScript, Worker, Chromium and WebKit suites in a separate source copy and compare hashes of all original files.
-- [ ] Record verified results and outstanding limitations. Commit only verification and plan updates.
+- [x] Test `test_dashboard_sources_reconcile` and `test_reject_unsafe_or_impossible_totals`, asserting 0/80 field cells, 29/40 V1 repeats, separate V3 and V4 additions, 2/6 unique private pairs, missing denominators, and refusal of free text or inconsistent ceilings. Test filtering, simulated intervals, reset, print, keyboard, offline operation and narrow screens in both engines.
+- [x] Run `python3 -m unittest tests.test_v5_report` and the new browser checks, observe missing report behavior.
+- [x] Build the offline report and generator. Check the public inputs, embed only safe aggregates and provide an isolated hypothetical calculator.
+- [x] Run the new report tests, regenerate twice and compare bytes. Inspect desktop and mobile rendering.
+- [x] Commit `Publish an offline evidence dashboard with uncertainty and gaps`.
+- [x] Run a fresh independent code review. Reproduce and fix each confirmed issue test-first. Verify the full Python, TypeScript, Worker, Chromium and WebKit suites in a separate source copy and compare hashes of all original files.
+- [x] Record verified results and outstanding limitations. Commit only verification and plan updates.
