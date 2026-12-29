@@ -15,6 +15,8 @@ from .protocol import ACTIONS, CASES, ISSUE, VISIT, baseline, checksum, encode, 
 
 # SHA-256 of the reviewed lab module in docs/study/v4-safari/release.md.
 COLLECTOR = "7dd153efcaa7afe7b8343331efd7c0540ceb49bc133ed695f9ac984a5b07946f"
+# Local pilot rehearsal assets only. No field deployment has been cleared.
+REHEARSAL = "46a606ccfaf33b157593e2c6a50dce836c4b94affeae4084579fb5b0bafb7a4b"
 _TICKET = ("digest", "valid_from", "valid_until")
 _PAUSES = ("clock", "delivery", "custody", "evidence")
 _STOPS = ("custody_broken", "no_consent", "conflict", "altered", "unauthorized", "deletion_failed")
@@ -24,6 +26,7 @@ _REFUSALS = (OSError, ValueError, KeyError, TypeError, OverflowError, AttributeE
 def _policy(study):
     paths = ("ops/v5/protocol.py", "ops/v5/wave.py", "ops/v5/adjudicate.py", "ops/v5/intake.py",
              "ops/v5/storage.py", "ops/records.py", "worker/migrations/0001.sql",
+             "worker/edge.ts", "worker/index.ts", "worker/store.ts",
              "study/v5.py", "study/v5_stats.py", "study/qualification.py")
     sources = {p: hashlib.sha256((ROOT/p).read_bytes()).hexdigest() for p in paths}
     return checksum(dict(control=baseline(), sources=sources, plan=schedule(study), bounds=CASES,
@@ -58,11 +61,11 @@ def _attest(packet, *fields):
 
 def _ticket(state, row, now, *, releasing):
     first, last = row["valid_from"], row["valid_until"]
-    max_life = 900 if state["study"] == "challenge" else INTAKE_LIMIT
+    max_life = 900 if state["collector"] == COLLECTOR else INTAKE_LIMIT
     require(is_hex(row["digest"]) and type(first) is int and type(last) is int)
     require(0 < first < last <= state["expires"] and last-first <= max_life)
     require(now < last and (not releasing or first <= now))
-    if state["study"] == "challenge":
+    if state["collector"] == COLLECTOR:
         require(first >= state["started"])
 
 
@@ -71,7 +74,9 @@ def _register(packet, now):
     blank = template(study, "register")
     _matches(packet, blank)
     require(all(packet[k] is True for k in ("encrypted", "independent", "disjoint")))
-    require(packet["collector"] == COLLECTOR and is_hex(packet["key_scope"], 16))
+    is_lab = packet["collector"] == COLLECTOR
+    require(is_lab or (study == "pilot" and packet["collector"] == REHEARSAL))
+    require(is_hex(packet["key_scope"], 16))
     inventory = packet["inventory"]
     _matches(inventory, blank["inventory"])
     ids = {packet["key_scope"]}
@@ -85,7 +90,7 @@ def _register(packet, now):
         require(is_hex(row["household"], 16))
         households.add(row["household"])
     require(not households.intersection(ids))
-    cutoff = now + (INTAKE_LIMIT if study == "challenge" else 45*DAY)
+    cutoff = now + (INTAKE_LIMIT if is_lab else 45*DAY)
     if packet["expires"] is not None:
         require(type(packet["expires"]) is int and now < packet["expires"] <= cutoff)
         cutoff = packet["expires"]
@@ -95,7 +100,7 @@ def _register(packet, now):
     provisioned = state.pop("provisioned")
     require(type(provisioned) is dict)
     if provisioned:
-        require(study == "pilot")
+        require(study == "pilot" and not is_lab)
         plan = {p["visit"]: p for p in schedule(study)}
         _matches(provisioned, plan)
         for v, ticket in provisioned.items():

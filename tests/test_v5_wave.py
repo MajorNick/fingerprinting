@@ -47,7 +47,9 @@ class Wave(TestCase):
         for ticket in self.state["issues"].values():
             ticket["digest"] = "d"+ticket["digest"][1:]
         self.state["collector"] = self.final["collector"] = (
-            "7dd153efcaa7afe7b8343331efd7c0540ceb49bc133ed695f9ac984a5b07946f")
+            "7dd153efcaa7afe7b8343331efd7c0540ceb49bc133ed695f9ac984a5b07946f"
+            if name == "challenge" else
+            "46a606ccfaf33b157593e2c6a50dce836c4b94affeae4084579fb5b0bafb7a4b")
         self.registration = {k: self.state[k] for k in template(name, "register")}
         self.start, self.queries = {"issues": {}}, {"issues": {}}
         for p in schedule(name):
@@ -400,3 +402,13 @@ class Wave(TestCase):
         self.run_op("pause", {"reason": "custody_broken"}, 104)
         with self.assertRaises(StudyError):
             self.run_op("resume", CLEAR, 110)
+    def test_lab_consent_cannot_be_extended_by_a_larger_roster(self):
+        self.directories("pilot")
+        self.registration["collector"] = "7dd153efcaa7afe7b8343331efd7c0540ceb49bc133ed695f9ac984a5b07946f"
+        self.run_op("register", self.registration)
+        self.assertEqual(json.loads(self.statefile.read_text())["expires"], EPOCH+2*DAY)
+        long_ticket = deepcopy(self.start)
+        for row in long_ticket["issues"].values():
+            row.update(valid_until=EPOCH+DAY)
+        with self.assertRaises(StudyError):
+            self.run_op("issue", long_ticket, 1)
