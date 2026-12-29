@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Fieldbook V5 · Browser recognition study</title>
+<link rel="icon" href="data:,">
+<style>
+:root{
+  --paper:#f6f5ed;--card:#fffef9;--ink:#153d34;--accent:#12624f;--sub:#52665f;--rule:#d3dad0;
+  --tint:#e7eee5;--muted:#edf0e9;--brick:#953e2c;--rose:#f9e6dd;--gold:#e8b764;
+  --serif:Georgia,"Times New Roman",serif;--mono:ui-monospace,"DejaVu Sans Mono",monospace;
+  font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--paper);
+  font-variant-numeric:tabular-nums;scroll-padding-top:90px
+}
+*{box-sizing:border-box}body,h1,h2,h3,p,ul,figure{margin:0}body{min-height:100vh}
+.wrap{width:min(1160px,92%);margin:0 auto}
+button,select,input{color:inherit;font:inherit;min-height:42px}
+button,select,summary{cursor:pointer}button{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:none;border:0;font-weight:620}
+button,select,input,summary{border-radius:7px}
+button:hover,select:hover{background:var(--tint)}
+:focus-visible{outline:3px solid #b65c14;outline-offset:3px}
+[hidden]{display:none!important}svg{display:block;flex-shrink:0}
+.icon{width:18px;height:18px;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;fill:none;stroke-width:1.7}
+.mast{position:sticky;top:0;z-index:3;background:var(--card);border-bottom:1px solid var(--rule)}
+.bar,.brand,.tools,.headline,.scope, .split{display:flex;align-items:center;gap:12px}
+.bar{min-height:73px;justify-content:space-between}
+.brand{font:600 26px/1 var(--serif);letter-spacing:-1px;gap:9px}
+.version{font:650 11px var(--mono);letter-spacing:.04em;background:var(--tint);border:1px solid #c4d6c7;padding:5px 7px;border-radius:5px}
+.scope{margin-right:auto;gap:9px;margin-left:12px;padding-left:22px;border-left:1px solid var(--rule);font-size:13px;color:var(--sub)}
+#scope{color:var(--ink);font-weight:650}.tools{font-size:14px;gap:5px}
+.tools button{padding:8px 12px}.print{border:1px solid #bdcbc2}.offline{display:flex;align-items:center;gap:7px;color:var(--sub);margin-right:10px;font-size:13px}
+.hero{display:grid;grid-template-columns:1.25fr 1fr;align-items:center;gap:5%;padding:38px 0 34px}
+.headline{flex-wrap:wrap;gap:13px}
+.eyebrow, .badge, .label, thead th {font:650 11px/1.45 system-ui,sans-serif;letter-spacing:.105em;text-transform:uppercase}
+.eyebrow,.label{color:var(--sub)}
+.badge{display:inline-flex;align-items:center;gap:6px;color:var(--brick);background:var(--rose);padding:5px 10px;border-radius:5px;letter-spacing:.08em}
+.badge b{display:grid;place-items:center;border:1.5px solid currentColor;width:14px;height:14px;border-radius:50%;font-size:11px;line-height:1}
+h1,h2,h3{font-family:var(--serif);font-weight:normal;letter-spacing:-.035em;line-height:1.13;text-wrap:balance}
+h1{font-size:clamp(40px,4.45vw,63px);margin:13px 0 14px}h2{font-size:33px}h3{font-size:24px}
+.intro{max-width:520px;color:var(--sub);font-size:16px}
+.jump{font-size:14px;color:var(--accent);padding:0 4px;margin:10px 0 -8px -4px}
+.board{display:grid;grid-template-columns:1fr 1.45fr;align-items:center;gap:18px;background:#123f35;border-radius:16px;color:var(--card);padding:25px 27px 20px;box-shadow:0 2px 0 #0f332717}
+.board .eyebrow{color:#c2dcd2;letter-spacing:.09em}
+#coverage{display:block;font:normal 42px/1.3 var(--serif);letter-spacing:-1px;white-space:nowrap}
+.board small{color:#cfdfd7;font-size:12px;line-height:1.4;display:block}
+.matrix{display:grid;grid-template-columns:24px 1fr;align-items:center;gap:5px 7px;font:11px/1 var(--mono);color:#d5e6dd}
+.strip{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.squares{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}
+.squares i{aspect-ratio:1/1;border:1px solid #6a9586;background:#28564c;border-radius:2px}
+.squares i.picked{border:1.6px solid var(--gold);background:transparent}
+.strip strong{font-weight:400;text-align:center}
+.board figcaption{grid-column:1/-1;font-size:12px;display:flex;align-items:center;gap:7px;border-top:1px solid #42685e;padding-top:12px;color:#d8e9df}
+.marker{display:inline-block;border:1.5px solid var(--gold);width:10px;height:10px;border-radius:2px}
+.tabs{display:flex;gap:8px;align-items:center;border-bottom:1px solid #bccbc0}
+.tabs button{gap:8px;font-size:15px;white-space:nowrap;color:var(--sub);border-radius:6px 6px 0 0;position:relative;padding:11px 18px 15px;font-weight:590}
+.tabs button[aria-selected=true]{color:var(--accent);font-weight:740}
+.tabs button[aria-selected=true]:after{content:"";position:absolute;height:3px;background:var(--accent);bottom:-1px;border-radius:3px;left:7px;right:7px}
+.panel{padding:28px 0 18px}
+.box{background:var(--card);border:1px solid var(--rule);border-radius:15px;padding:25px 28px;margin-bottom:20px;box-shadow:0 2px 3px #21392205;min-width:0}
+.box>:last-child{margin-bottom:0}
+.split{justify-content:space-between;align-items:flex-end;flex-wrap:wrap;margin-bottom:18px;gap:14px}
+.heading{max-width:680px}.heading p,h3+p,h2+p{font-size:14px;color:var(--sub);margin-top:7px;max-width:790px}
+.filters{display:flex;align-items:flex-end;flex-wrap:wrap;gap:11px 13px}
+label{display:flex;flex-direction:column;align-items:stretch;font-weight:650;font-size:12px;gap:5px;color:var(--sub)}
+select,input{min-width:127px;max-width:100%;font-size:14px;line-height:1.25;padding:8px 11px;background:#fff;border:1px solid #b9c9bf;font-weight:550;color:var(--ink)}
+select{padding-right:24px}
+.subline{font-size:13px;margin:12px 0;color:var(--sub)}
+.note,.warning{padding:14px 16px;border-radius:8px;margin:17px 0;font-size:14px;line-height:1.6}
+.note{background:var(--tint)}.warning{background:#faf0d9;color:#674518}
+.tag{display:inline-flex;padding:3px 9px;border-radius:5px;background:var(--muted);color:var(--sub);font-weight:620;font-size:12px}
+.bad{color:var(--brick);font-weight:650}
+.scroll{margin:14px 0 6px;overflow:auto;border:1px solid var(--rule);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:14px;text-align:right}thead th{background:#eef2ea;color:#485e55;letter-spacing:.055em;vertical-align:middle}
+tbody th{font-weight:630}th,td{padding:12px 15px}tr+tr,thead+tbody{border-top:1px solid #dce2da}
+th:first-child,td:first-child{text-align:left}td{white-space:nowrap}
+tbody tr:hover{background:#f5f7f0}
+.case{display:inline-block;font:600 13px var(--mono);min-width:47px;color:var(--accent)}
+td small,th small{display:block;font-weight:450;color:var(--sub);font-size:12px}
+.sep{font-weight:400;color:#6f8279;padding:0 2px}
+.duo,.cards,.gaps,.measurements{display:grid;gap:18px;margin:0 0 20px}
+.duo{grid-template-columns:1fr 1fr}.cards,.gaps,.measurements{grid-template-columns:repeat(3,1fr)}
+.duo .box,.gaps .box,.cards .box{margin-bottom:0}.duo>*,.cards>*,.gaps>*{min-width:0}
+.measurements{gap:12px;margin-top:18px}.measurements>div{background:#eff3eb;padding:18px;border-radius:10px;min-width:0}
+.big{display:block;font:normal 31px/1.25 var(--serif);letter-spacing:-.02em;margin:4px 0}
+.measurements small{color:var(--sub);font-size:13px}
+.meter{display:inline-block;width:88px;background:#e5ece4;height:7px;vertical-align:middle;border-radius:2px;margin:0 12px 2px 0;overflow:hidden}
+.meter i{display:block;height:100%;background:#28816a}
+code,.num{font-family:var(--mono);font-size:.92em}
+.check{font:600 12px var(--mono);color:var(--accent);margin-bottom:18px;display:block}
+.gaps .box{padding:22px}.gaps h3{font-size:22px}.gaps p{font-size:14px}
+details{margin:20px 0 0}summary{font-size:14px;font-weight:650;padding:7px 0}
+details p,.small{font-size:14px;color:var(--sub);margin:8px 0}
+footer{border-top:1px solid var(--rule);padding:23px 0 36px;color:var(--sub);font-size:13px}
+footer p+p{margin-top:6px}strong{font-weight:680}
+#calculator{margin:20px 0 0}#calculator label{flex:auto}
+#calculator input,#calculator select{width:100%}#calculator input{max-width:195px}
+#calculator .short{min-width:100px}
+#planner .measurements>div:first-child{background:#143f36;color:white}
+#planner .measurements>div:first-child :is(small,.label){color:#d2e6db}
+#pilot-rule{margin-top:8px}
+@media(max-width:1050px){
+ .hero{grid-template-columns:1.08fr 1fr;gap:3%}.board{padding:19px;gap:13px}
+ .tabs{justify-content:space-between;gap:0}.tabs button{font-size:14px;padding:12px}
+ .board .eyebrow{font-size:10px}.matrix{gap:5px}.strip{gap:7px}.scope{padding-left:12px;margin-left:0}
+ .meter{width:53px}.duo{grid-template-columns:1fr}
+}
+@media(max-width:820px){
+ .hero{grid-template-columns:1fr;padding:25px 0;gap:23px}.intro{max-width:100%}
+ .board{grid-template-columns:1fr 1.45fr;gap:13px 20px;padding:20px 24px}
+ .matrix{max-width:265px;width:100%;justify-self:end}.board figcaption{padding-top:8px}
+ .gaps,.cards{grid-template-columns:1fr}.wrap{width:93%}.scope{font-size:12px}.scope>span:first-child,.offline{display:none}
+ .tabs button{padding:12px 10px;font-size:14px}.tabs button svg{display:none}.box{padding:19px}
+ .measurements{grid-template-columns:1fr}.filters label{flex:1;min-width:128px}
+ th,td{padding:10px 11px}.panel{padding-top:20px}
+}
+@media(max-width:600px){
+ .wrap{width:calc(100% - 28px)}.bar{flex-wrap:wrap;gap:0;padding:6px 0}
+ .brand{font-size:22px;gap:5px}.brand svg{width:29px;height:30px}.version{font-size:10px}
+ .scope{order:3;width:100%;border:0;padding:1px 0 4px;font-size:11px}
+ .scope>span:first-child{display:inline}.tools{gap:2px}.tools button{padding:5px 8px;min-height:38px;font-size:13px}
+ .tools .icon{width:15px}.board{padding:17px 15px;grid-template-columns:39% 1fr;gap:12px}.board small{font-size:11px}
+ .board .eyebrow{font-size:9px}#coverage{font-size:30px}.board figcaption{font-size:11px}
+ .squares{gap:2px}.squares i{border-radius:1px}.strip{gap:4px}.matrix{font-size:9px;grid-template-columns:20px 1fr;gap:5px}
+ .hero{gap:19px;padding:22px 0}.intro{font-size:15px}h1{font-size:37px;margin-top:10px}
+ .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:4px;border:1px solid var(--rule);border-radius:10px;background:#e9eee5}
+ .tabs button{padding:8px 3px;border-radius:6px;font-size:13px}.tabs button[aria-selected=true]{background:#fffef9;box-shadow:0 1px 3px #123f3524}
+ .tabs button[aria-selected=true]:after{display:none}.filters{width:100%;gap:9px}select,input{min-width:0;width:100%;font-size:16px}
+ .filters label{min-width:min(118px,100%)}.box{padding:16px;border-radius:12px;margin-bottom:14px}
+ .panel{padding-top:14px}h2{font-size:27px}h3{font-size:22px}.jump{margin-top:6px}
+ .measurements{margin:14px 0}.gaps{gap:12px}
+ .scroll:not(.compact){border:0;overflow:visible}
+ .scroll:not(.compact) :is(table,tbody,tr,th,td){display:block;width:100%}
+ .scroll:not(.compact) thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .scroll:not(.compact) tbody{border:0}.scroll:not(.compact) tr{border:1px solid var(--rule);border-radius:8px;margin:10px 0;padding:10px;background:#fff}
+ .scroll:not(.compact) tbody th{padding:3px 0 7px;text-align:left;border-bottom:1px solid var(--rule)}
+ .scroll:not(.compact) td{white-space:normal;display:flex;align-items:center;flex-wrap:wrap;gap:2px;justify-content:flex-end;padding:5px 0 0;font-size:13px}
+ .scroll:not(.compact) td:before{content:attr(data-title);font-weight:550;color:var(--sub);margin-right:auto;text-align:left;font-size:12px}
+ .scroll:not(.compact) td small{margin-left:5px}.scroll:not(.compact) td.empty{display:none}
+ .compact table{font-size:13px}.compact td,.compact th{padding:9px 5px}#calculator input{max-width:none}
+}
+@media(max-width:380px){.tools button svg{display:none}.eyebrow{font-size:10px}.headline{gap:9px}.brand{font-size:21px}.tabs button{font-size:12px}.meter{width:40px;margin-right:4px}}
+@media(prefers-contrast:more){:root{--ink:#071e18;--sub:#15251e;--rule:#506455}td,th,tr+tr{border-color:#77867e}}
+@media(forced-colors:active){.tabs button[aria-selected=true]{outline:2px solid Highlight}.squares i.picked{outline:2px solid Highlight}}
+@page{size:A4 portrait;margin:13mm}
+@media print{
+ :root{color:#111;background:white;font-size:10pt;--sub:#222;--ink:#111;--rule:#aaa}
+ .wrap{width:100%}.mast{position:static}.bar{min-height:0;padding:0 0 8px}.tools,.tabs,.jump,.board,summary{display:none}
+ .scope{display:flex}.hero{display:block;padding:13px 0}.intro{font-size:11pt;max-width:none}h1{font-size:25pt;margin:8px 0}h2{font-size:18pt}h3{font-size:14pt}
+ .panel{padding-top:3px}.box,.gaps .box{padding:10px 0;box-shadow:none;border:0;margin:3px 0}
+ .gaps{grid-template-columns:repeat(3,1fr);gap:10px}.gaps h3{font-size:13pt}.check{margin-bottom:5px}
+ .heading p,.small,.note,.warning,.subline,.gaps p,.measurements small,footer{font-size:9pt}
+ .scroll,.scroll:not(.compact){overflow:visible;border:0}.split{margin:5px 0}.meter{display:none}
+ .measurements{grid-template-columns:repeat(3,1fr)}#planner .measurements>div:first-child,#planner .measurements>div:first-child :is(small,.label){color:#111}
+ select,input,button{appearance:none!important;padding:0;border:0;min-height:auto;background:none;font-size:10pt}
+ .scroll:not(.compact) table,table{display:table;font-size:8pt}.scroll:not(.compact) tbody{display:table-row-group}
+ .scroll:not(.compact) :is(th,td),th,td{display:table-cell;padding:5px 4px;white-space:normal;font-size:8pt}
+ .scroll:not(.compact) tr,tr{display:table-row;break-inside:avoid}.scroll:not(.compact) thead{display:table-header-group;position:static;clip-path:none}
+ .scroll:not(.compact) td:before{content:none}th small,td small,thead th{font-size:7pt}
+ .note,.warning,footer,.gaps,.measurements,.heading,.split{break-inside:avoid}.big{font-size:17pt}
+}
+</style></head>
+<body>
+<header class="mast">
+  <div class="bar wrap">
+    <div class="brand">
+      <svg width="39" height="40" viewBox="0 0 42 42" fill="none" aria-hidden="true">
+        <g stroke="#163e35" stroke-width="1.6" stroke-linejoin="round">
+          <path d="M5 14 27 4l9 21-21 12Z" fill="#e7b35d"/>
+          <path d="M8 9 31 5l4 26-23 5Z" fill="#fffef9"/>
+          <path d="M14 5 37 8 33 36 10 33Z" fill="#126553"/>
+          <path d="M19 13 31 14.8M18.4 17.6 27.7 19" stroke="#fffef9" stroke-linecap="round"/>
+        </g>
+      </svg> Fieldbook <span class="version">V5</span>
+    </div>
+    <div class="scope"><span>Study review</span><span id="scope" aria-live="polite">Field · No verified estimates</span></div>
+    <div class="tools">
+      <span class="offline"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>Offline</span>
+      <button id="reset"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-6v6h6"/></svg>Reset</button>
+      <button id="print" class="print"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8V3h12v5M6 18H3V8h18v10h-3M6 14h12v7H6zm11-3h1"/></svg>Print</button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="hero">
+    <div>
+      <div class="headline"><span class="badge" id="verdict"><b aria-hidden="true">−</b> No-go</span><span class="eyebrow">Browser recognition study</span></div>
+      <h1>Recognition stays off</h1>
+      <p class="intro">No independently verified field results are available. The acceptable rate of wrong links on return visits is still undecided.</p>
+      <button class="jump" id="jump">Review evidence gaps <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15m-6-6 6 6 6-6"/></svg></button>
+    </div>
+    <figure class="board">
+      <div><div class="eyebrow">Field coverage</div><span id="coverage">0 / 80</span><small>Conditions measured</small></div>
+      <div id="matrix" class="matrix" aria-hidden="true"></div>
+      <figcaption><span class="marker"></span><span id="matrix-note">4 gallery sizes × 4 time gaps × 5 conditions</span></figcaption>
+    </figure>
+  </div>
+  <noscript>Enable local JavaScript to read the aggregate tables. No network connection is needed.</noscript>
+  <div class="tabs" role="tablist" aria-label="Evidence and planning">
+    <button role="tab" id="tab-field" aria-controls="field" aria-selected="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Field</button>
+    <button role="tab" id="tab-bookings" aria-controls="bookings" aria-selected="false" tabindex="-1"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="14" rx="2"/><path d="M8 21h8m-4-4v4M7 7h10"/></svg>Bookings</button>
+    <button role="tab" id="tab-pairs" aria-controls="pairs" aria-selected="false" tabindex="-1"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="16" rx="2"/><rect x="13" y="5" width="8" height="16" rx="2"/><path d="M7 16v.1m10 2v.1"/></svg>Safari pairs</button>
+    <button role="tab" id="tab-synthetic" aria-controls="synthetic" aria-selected="false" tabindex="-1"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8M10 3v7l-6 9q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8"/></svg>Synthetic</button>
+    <button role="tab" id="tab-external" aria-controls="external" aria-selected="false" tabindex="-1"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>External</button>
+    <button role="tab" id="tab-planner" aria-controls="planner" aria-selected="false" tabindex="-1"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M9 10h.4M15 10h.4M9 14h.4M15 14h.4M9 18h.4M15 18h.4"/></svg>Planner</button>
+  </div>
+  <section class="panel" id="field" role="tabpanel" aria-labelledby="tab-field" tabindex="0">
+    <div class="box">
+      <div class="split">
+        <div class="heading"><h2>Independent field evidence</h2><p>Each return must find its own start in the full gallery.</p></div>
+        <div class="filters">
+          <label>Gallery size<select id="gallery"></select></label>
+          <label>Time gap<select id="gap"></select></label>
+          <label>Address condition<select id="relation"><option value="all">All conditions</option><option value="same">Unchanged</option><option value="changed">Changed</option><option value="unseen">No prior address</option></select></label>
+        </div>
+      </div>
+      <div class="scroll">
+        <table aria-label="Independent field results"><thead><tr><th>Return condition</th><th>Edge address</th><th>Eligible</th><th>Correct</th><th>Wrong</th><th>Unknown</th><th>Unseen links</th><th>95% limit</th></tr></thead><tbody id="field-rows"></tbody></table>
+      </div>
+      <p id="field-scope" aria-live="polite" class="subline"></p>
+      <p class="note"><strong>All queries use fresh private sessions.</strong> A dash means no estimate is available or the measure does not apply. No eligible counts, confirmed outcomes or confidence limits exist at any size or time gap. A missing count cannot establish zero errors.</p>
+    </div>
+    <div class="cards">
+      <article class="box"><span class="eyebrow">Correct returns</span><span class="big">Above 90%</span><p class="small">Require the lower confidence bound to clear the target in each of the four return conditions. Wrong links and unknowns both count as misses.</p></article>
+      <article class="box"><span class="eyebrow">Previously unseen</span><span class="big">Below 0.1%</span><p class="small">Any link to an enrollment is a false link. The upper confidence bound must be below one in a thousand.</p></article>
+      <article class="box"><span class="eyebrow">Wrong returns</span><span class="big">Limit unset</span><p class="small">One link to another browser stops a pilot. Qualification stays blocked until a separate population limit is agreed in advance.</p></article>
+    </div>
+  </section>
+  <section class="panel" id="bookings" role="tabpanel" aria-labelledby="tab-bookings" tabindex="0" hidden>
+    <div class="box">
+      <div class="split"><div class="heading"><h2>Version comparisons</h2>
+      <p id="booking-note">Supervised booking checks measure four-group agreement with the same start. They cannot tell us how many other browsers would also match.</p></div></div>
+      <div class="filters">
+        <label>Version<select id="version"></select></label>
+        <label>Browser group<select id="platform"></select></label>
+        <label>Operating system<select id="os"></select></label>
+        <label>Start mode<select id="mode"><option value="all">Both modes</option><option value="normal">Normal</option><option value="private">Private</option></select></label>
+        <label>Observed address<select id="edge"><option value="all">All outcomes</option><option value="same">Unchanged</option><option value="changed">Changed</option><option value="missing">Unobserved</option></select></label>
+      </div>
+      <div class="scroll">
+        <table aria-label="Same-booking repetition"><thead><tr><th>Series</th><th>Visits in series</th><th>First return</th><th>Second return</th><th>Complete / observed</th><th>Missing returns</th></tr></thead>
+        <tbody id="booking-rows"></tbody></table>
+      </div>
+      <p class="subline">Visits in series always shows all accepted / scheduled visits, including starts. Other columns reflect the selected returns. Agreement uses observed returns, including incomplete readings. “Blocked” means no measurements were possible for the selected positions.</p>
+      <p class="warning"><b>Do not rank the versions.</b> The booking mix, operating systems, available readings and restrictions changed. Each second return reuses its start. V1 also includes 20 standalone visits without verified unseen labels. Confidence intervals are withheld for dependent observations.</p>
+      <details><summary>Browser and OS breakdown</summary>
+      <p>Recorded browser labels may omit a version. The OS comes from the actual session record, including substitutions. Counts combine both return orders within each displayed stratum.</p>
+      <div class="scroll"><table aria-label="Recorded browser and OS"><thead><tr><th>Series</th><th>Browser</th><th>OS</th><th>Recorded returns</th><th>Four equal</th><th>Five equal</th></tr></thead><tbody id="systems"></tbody></table></div>
+      <p>Five equal includes optional drawing. V4 omits it. V3 and V4 include unavailable private browsing on managed phones. A blocked slot stays visible until a filter explicitly excludes it.</p></details>
+    </div>
+    <div class="box"><h3>Network coverage</h3>
+      <p>Planned address condition against the observed public address, over both returns. The matrix shows the whole network distribution for the selected version, browser, OS and start mode, regardless of the observed-address filter.</p>
+      <div class="scroll"><table aria-label="Address plan versus observation"><thead><tr><th>Series</th><th>Plan</th><th>Same</th><th>Different</th><th>Unobserved</th><th>Witnessed switch</th></tr></thead><tbody id="network"></tbody></table></div>
+      <p class="note">V1 had eight spontaneous address changes in seven Windows bookings and no change in the operator tag. None of these series established a controlled Wi-Fi to cellular switch. Address agreement alone cannot verify a connection or device.</p>
+    </div>
+  </section>
+  <section class="panel" id="pairs" role="tabpanel" aria-labelledby="tab-pairs" tabindex="0" hidden>
+    <div class="box"><h2>Selected Safari pairs</h2>
+      <p>Retrospective comparisons against two references. Each selected pair contributes two related queries. All used the same observed address as their own start.</p>
+      <div class="scroll"><table aria-label="Selected pairs"><thead><tr><th>Start mode</th><th>Own repeat</th><th>Unique correct</th><th>Wrong</th><th>Unknown</th><th>Ties</th><th>No match</th></tr></thead><tbody id="pair-rows"></tbody></table></div>
+      <div class="duo">
+        <div><h3>Repeatable can still mean ambiguous</h3><p>Every private-start query repeated its own four readings. Four of six also matched the other reference. An exact rule must return unknown on those four ties.</p></div>
+        <div><h3>Identical starts</h3><p id="pair-collisions"></p></div>
+      </div>
+      <p class="warning"><strong>Limited to the selected pairs.</strong> These short returns took 38–78 seconds from normal starts and 45–53 seconds from private starts. Half use a future reference. Removing the correct reference would leave an equal alternative for 3/16 and 4/6, respectively. Neither scenario measures unseen-browser risk. No independent confidence intervals apply.</p>
+    </div>
+  </section>
+  <section class="panel" id="synthetic" role="tabpanel" aria-labelledby="tab-synthetic" tabindex="0" hidden>
+    <div class="box">
+      <div class="split"><div class="heading"><h2>Invented outcomes</h2><p>Offline checks of the frozen four-group rule. No devices were measured.</p></div>
+      <div class="filters"><label>Exercise<select id="exercise"><option value="challenge">12-unit challenge</option><option value="pilot">60-unit pilot</option></select></label>
+      <label>Result group<select id="stratum"></select></label></div></div>
+      <p class="warning" id="simulation-status" aria-live="polite"></p>
+      <div class="scroll"><table aria-label="Fabricated query outcomes"><thead><tr><th>Case</th><th>Eligible / plan</th><th>Correct</th><th>Wrong</th><th>Unknown</th><th>Unseen links</th><th>Ambiguous</th></tr></thead><tbody id="sim-rows"></tbody></table></div>
+      <p class="subline">Correct, wrong, unknown and unseen links use eligible queries. On U, unknown includes all no-link outcomes. Ambiguity uses complete comparisons. A different result group never changes the competing references.</p>
+      <details open><summary>Repeatability, misses and adverse checks</summary>
+        <div class="scroll"><table aria-label="Unknown reasons and harm"><thead><tr><th>Case</th><th>Repeat / eligible</th><th>Repeat / paired</th><th>Wrong / accepted</th><th>No match</th><th>Ties</th><th>Missing</th><th>Possible harm</th></tr></thead><tbody id="reasons"></tbody></table></div>
+        <p>Paired comparisons require complete readings on both sides. Missing covers absent evidence and technical failure. Possible harm treats unresolved attempts and missing comparisons as potential links in addition to observed wrong or false links. A dash marks an inapplicable or empty denominator.</p>
+      </details>
+    </div>
+    <div class="box" id="baseline">
+      <h3>V4 and V5 on identical inputs</h3>
+      <p>The same fabricated 20 queries against all eight starts. Counts in each return row are correct / wrong / unknown. The unseen row shows links / no links. The comparison always uses all result groups.</p>
+      <div class="scroll"><table aria-label="Control reconciliation"><thead><tr><th>Case</th><th>Frozen V4</th><th>V5 replay</th><th>Agreement</th></tr></thead><tbody id="control"></tbody></table></div>
+      <p class="small">V5 checks the labels and separates harms without changing the decision rule. In an actual V5 wave these starts would halt the experiment before return visits.</p>
+    </div>
+    <div class="box"><h3>Enrollment collisions</h3><p>Full fabricated gallery before any result filter. Equal pairs are a property of the starts. They never increase the count of independent trials.</p>
+      <div id="sim-collisions" class="measurements"></div>
+      <p id="sim-coverage" class="note"></p>
+      <p class="small">A singleton is the sole member with that complete set of readings. Distinct counts each set once. Duplicate members are every member in a set shared by at least two starts. Incomplete starts stay out of the collision calculation.</p>
+    </div>
+  </section>
+  <section class="panel" id="external" role="tabpanel" aria-labelledby="tab-external" tabindex="0" hidden>
+    <div class="box">
+      <div class="split"><div class="heading"><h2>Modeled Firefox collisions</h2><p>External context from the Mozilla Phase 3 public sample, first one million complete rows. This experiment uses a different measurement model from Fieldbook.</p></div>
+      <div class="filters"><label>Modeled population<select id="population"></select></label></div></div>
+      <div class="scroll"><table aria-label="External collision model"><thead><tr><th>Gallery</th><th>Blocks</th><th>Distinct</th><th>Singletons</th><th>Duplicate members</th><th>Hit singleton</th><th>Hit any</th></tr></thead><tbody id="external-rows"></tbody></table></div>
+      <p class="subline">Each block uses an enrollment half and an equally sized held-out half. Distinct, singleton and duplicate shares use enrolled rows. Hit shares use held-out rows. Only complete blocks appear. Larger sizes and operating system slices overlap.</p>
+      <p class="note"><strong>A modeled hit cannot label an unseen browser.</strong> The external rows lack the independent identity, private-session, network and timing evidence needed by Fieldbook. No false-link estimate or confidence interval transfers to the targets.</p>
+    </div>
+  </section>
+  <section class="panel" id="planner" role="tabpanel" aria-labelledby="tab-planner" tabindex="0" hidden>
+    <div class="box">
+      <h2>Hypothetical sample planner</h2>
+      <p>Change one outcome at a time. These inputs never change the evidence record, the study protocols or the no-go decision.</p>
+      <div id="calculator" class="filters">
+        <label>Endpoint<select id="endpoint"><option value="unseen">Unseen links</option><option value="return">Correct returns</option></select></label>
+        <label>Family size<select id="family"></select></label>
+        <label>Independent trials<input type="number" min="0" max="100000" step="1" id="trials" value="20"></label>
+        <label id="links-wrap">Unseen links<input type="number" min="0" step="1" value="0" id="links"></label>
+        <label id="wrong-wrap" hidden>Wrong returns<input type="number" min="0" step="1" value="0" id="wrong"></label>
+        <label id="unknown-wrap" hidden>Unknown returns<input type="number" min="0" step="1" value="0" id="unknown"></label>
+      </div>
+      <div aria-live="polite" aria-atomic="true">
+        <div class="measurements">
+          <div><span id="limit-title" class="label"></span><span class="big" id="limit"></span><small id="numerical"></small></div>
+          <div><span class="label">Point estimate</span><span class="big" id="estimate"></span><small id="counts"></small></div>
+          <div><span class="label">Two-sided 95% interval</span><span class="big" id="interval"></span><small>Exact, single endpoint</small></div>
+        </div>
+        <p class="note" id="pilot-rule"></p>
+        <p class="small" id="quota"></p>
+      </div>
+      <details open><summary>How to read the limits</summary>
+        <p>Assume independent trials with a common probability, a locked gallery and a fixed sample size. For a 95% family use a one-sided Clopper–Pearson bound at tail probability 0.05 divided by the number of prespecified bounds. Subtract both wrong and unknown from returns to get correct. The comparison uses unrounded limits. A numerical clearance is specific to one bound.</p>
+        <p>For independent trials with different risks, the conservative quota bound on mean error is at least (errors + 1) / trials, capped at one. Use the larger of that floor and the binomial upper bound. This does not account for clustering. Use one independent device or household per endpoint. Never count both returns, repeated sessions or enrollment pairs as independent subjects.</p>
+      </details>
+    </div>
+    <div class="box"><h3>Best-case sample sizes</h3>
+      <p>Minimum independent queries for a strict lower correct limit above 90% or upper unseen-link limit below 0.1%. These are planning floors before balancing, losses, power or replication.</p>
+      <div class="scroll"><table aria-label="Sample-size requirements"><thead><tr><th>Family</th><th>Bounds</th><th>Perfect returns per case</th><th>Unseen with zero links</th><th>Correct of 500</th></tr></thead><tbody id="planning"></tbody></table></div>
+      <p class="warning"><strong>Power matters.</strong> With five bounds and a true unseen-link rate of 0.02%, a balanced 4,605-query sample has about a 40% chance of observing zero links. A gallery of 100 balanced browsers can supply at most 50 independent returns per case. A limit on wrong returns still needs its own sample calculation.</p>
+    </div>
+  </section>
+  <section aria-labelledby="gap-heading" id="disclosure">
+    <div class="split"><div class="heading"><h2 tabindex="-1" id="gap-heading">What would change the decision?</h2>
+      <p>Three requirements remain open. The current decision covers every filter and example.</p></div></div>
+    <div class="gaps">
+      <article class="box"><span class="check">01 &nbsp; / &nbsp; PROTOCOL</span><h3>Set the harm limit</h3><p>Agree on a population ceiling for wrong links before examining new data. Lock the method, family, gallery sizes, time gaps, stopping rules and sample sizes.</p></article>
+      <article class="box"><span class="check">02 &nbsp; / &nbsp; SUPERVISION</span><h3>Verify the assignments</h3><p>Obtain separate approval and consent. Independently verify continuity, unseen devices, private closure and actual network changes. First test the 12-phone schedule for futility.</p></article>
+      <article class="box"><span class="check">03 &nbsp; / &nbsp; CONFIRMATION</span><h3>Replicate independently</h3><p>A clean 60-device pilot could justify a larger study. Use disjoint confirmation data, account for missing observations and verify every claimed browser group separately.</p></article>
+    </div>
+  </section>
+</main>
+<footer class="wrap">
+  <p><b>Fieldbook V5 · Offline evidence review.</b> The wrong-return limit is unset. No result qualifies a browser for identity decisions. Neither live collection nor deployment is authorized.</p>
+  <p>Sources include the frozen V1–V4 study logs, the December 28 evidence review, the Mozilla collision recount and invented V5 exercises. The retained measurements end in December 2026. The public report contains no private study inputs.</p>
+</footer>
+<script id="evidence" type="application/json">@EVIDENCE@</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const D = JSON.parse($("evidence").textContent);
+const fmt = n => n.toLocaleString("en-US");
+const ratio = (a,b) => b ? fmt(a)+" / "+fmt(b) : "—";
+const rate = (a,b,d=1) => b ? (100*a/b).toFixed(d)+"%" : "—";
+const percent = x => (100*x).toFixed(2)+"%";
+const stat = (a,b,d=1) => !b ? "—" : ratio(a,b)+"<small>"+rate(a,b,d)+"</small>";
+const total = (arr,k) => arr.reduce((s,x)=>s+x[k],0);
+const cases = ["N-S","N-C","P-S","P-C","U"];
+const label = ["Normal → private","Normal → private","Private → private","Private → private","First visit"];
+const caseName = i => '<span class="case">'+cases[i]+'</span>'+label[i];
+const cell = x => x==="—" ? '<td class="empty">—</td>' : "<td>"+x+"</td>";
+const tr = (head,...values) => '<tr><th scope="row">'+head+'</th>'+values.map(cell).join("")+"</tr>";
+function table(id, rows) {
+  const body = $(id), titles = Array.from(body.closest("table").tHead.rows[0].cells,c=>c.textContent);
+  body.innerHTML = rows.join("");
+  for(const r of body.rows) for(const td of r.cells) td.dataset.title=titles[td.cellIndex];
+}
+function options(id,entries,chosen) {
+  const select=$(id), current=chosen ?? select.value;
+  select.replaceChildren(...entries.map(e=>Array.isArray(e)?new Option(e[1],e[0]):new Option(e,e)));
+  if(Array.from(select.options).some(o=>o.value===current)) select.value=current;
+}
+function matches(id,val){return $(id).value==="all" || $(id).value===val}
+function unique(rows,field){return [...new Set(rows.map(x=>x[field]))].sort((a,b)=>a.localeCompare(b,"en",{numeric:true}))}
+function measure(title,value,note){
+  return '<div><span class="label">'+title+'</span><span class="big">'+value+'</span><small>'+note+"</small></div>";
+}
+const gapNames=["5–30 min","24 ± 4 hours","7 ± 1 day","30 ± 3 days"];
+const relations=["same","changed","same","changed","unseen"];
+function field(){
+  const g=$("gallery").selectedIndex,t=$("gap").selectedIndex,rows=[];
+  const strip=arr=>'<div class="strip">'+arr.join("")+'</div>';
+  let map="<span></span>"+strip(["100","1k","10k","100k"].map(n=>"<strong>"+n+"</strong>"));
+  for(let i=0;i<5;i++){
+    const chosen=matches("relation",relations[i]);
+    map+="<span>"+cases[i]+"</span>"+strip(D.field.galleries.map((_,j)=>
+      '<div class="squares">'+D.field.gaps.map((_,k)=>
+        '<i class="'+(chosen&&j===g&&k===t?"picked":"")+'"></i>').join("")+"</div>"));
+    if(chosen) rows.push(tr(caseName(i),["Same","Changed","Same","Changed","No prior"][i],
+      "—","—","—","—","—",'<span class="tag">Unmeasured</span>'));
+  }
+  $("matrix").innerHTML=map;
+  $("coverage").textContent=D.field.measured+" / "+D.field.total;
+  $("matrix-note").textContent="Field selection · "+fmt(D.field.galleries[g])+" starts · "+gapNames[t]+" · "+rows.length+" of 80 cells";
+  table("field-rows",rows);
+  $("field-scope").textContent=fmt(D.field.galleries[g])+" enrolled browsers · "+gapNames[t]+" · "+rows.length+" unmeasured "+(rows.length===1?"condition":"conditions")+" in this slice.";
+}
+
+function agreement(equal,n,scheduled){
+  if(!n) return scheduled?'<span class="tag">Blocked</span>':"—";
+  return '<span class="meter" aria-hidden="true"><i style="width:'+(equal*100/n)+'%"></i></span>'+
+         ratio(equal,n)+"<small>"+rate(equal,n)+"</small>";
+}
+function bookings(){
+  const series=D.supervised.filter(b=>matches("version",b.version));
+  const all=series.flatMap(b=>b.cells);
+  options("platform",[["all","All browsers"],...unique(all,"platform")]);
+  options("os",[["all","All systems"],...unique(all.filter(c=>matches("platform",c.platform)),"os")]);
+  const summary=[],network=[],systems=[];
+  for(const b of series){
+    const slice=b.cells.filter(c=>matches("platform",c.platform)&&matches("os",c.os)&&matches("mode",c.start));
+    const part=slice.filter(c=>matches("edge",c.edge));
+    const title=b.version+" <small>"+(b.set==="planned"?"Planned":"Additional")+"</small>";
+    const repeat=key=>{
+      const a=part.filter(c=>c.order===key);
+      return agreement(total(a,"equal"),total(a,"observed"),total(a,"planned"));
+    };
+    summary.push(tr(title,ratio(b.accepted,b.planned),repeat("r1"),repeat("r2"),
+      stat(total(part,"complete"),total(part,"observed")),
+      part.length ? fmt(total(part,"planned")-total(part,"observed")):"—"));
+    for(const plan of ["same","changed","unspecified"]){
+      const p=slice.filter(c=>c.plan===plan);
+      if(p.length) network.push(tr(title,({same:"Same",changed:"Different",unspecified:"No assignment"})[plan],
+        ...["same","changed","missing"].map(a=>fmt(total(p.filter(c=>c.edge===a),"planned"))),"Unverified"));
+    }
+    for(const os of unique(part,"os")){
+      const group=part.filter(x=>x.os===os);
+      for(const browser of unique(group,"browser")){
+        const c=group.filter(x=>x.browser===browser),n=total(c,"observed");
+        systems.push(tr(title,browser,os,ratio(n,total(c,"planned")),
+          n?ratio(total(c,"equal"),n):"Blocked",b.first_five===null?"—":ratio(total(c,"five"),n)));
+      }
+    }
+  }
+  table("booking-rows",summary);
+  table("network",network.length?network:[tr("No matching series","—","—","—","—","—")]);
+  table("systems",systems.length?systems:[tr("No matching series","—","—","—","—","—")]);
+  $("booking-note").textContent="Four-group agreement with the same booking’s start. Correct, wrong and unknown search outcomes cannot be recovered."+
+    (systems.length?"":" No matching measurements for this filter.");
+}
+function pairs(){
+  table("pair-rows",D.pairs.map(p=>tr(p.start==="private"?"Private":"Normal",
+    ...["repeat","correct","wrong","unknown","tie","no_match"].map(k=>stat(p[k],p.n)))));
+  $("pair-collisions").textContent=D.pairs.map(p=>ratio(p.identical,p.pairs)+" "+p.start+"-start pairs ("+
+    rate(p.identical,p.pairs)+")").join(" and ")+" shared the same four readings at enrollment. An ambiguous return matches both starts.";
+}
+function synthetic(){
+  const chosen=$("exercise").value,ex=D.synthetic[chosen],report=ex.metrics,all=report.enrollment.all;
+  const groups={all:report.cases};
+  for(const [platform,systems] of Object.entries(report.strata))
+    for(const [os,cells] of Object.entries(systems)) groups[platform+" / "+os]=cells;
+  options("stratum",[["all","All results"],...Object.keys(groups).slice(1)]);
+  const filtered=groups[$("stratum").value];
+  $("simulation-status").textContent=ex.preflight==="stop"
+    ? "Stop at preflight. Only four starts were unique. The outcomes below replay the V4 example after that stop solely to check the software. The example includes a wrong return and an unseen link."
+    : "Idealized pilot. Every comparison succeeds by construction. This exercise supplies no independent evidence and cannot authorize progression.";
+  const outcomes=[],reasons=[];
+  cases.forEach((key,i)=>{
+    const c=filtered[key],n=c.eligible,u=key==="U",r=c.reasons;
+    outcomes.push(tr(caseName(i),ratio(n,c.planned),u?"—":stat(c.correct,n),u?"—":stat(c.wrong,n),
+      stat(c.unknown,n),u?stat(c.false_links,n):"—",stat(c.ambiguous,c.compared)));
+    reasons.push(tr(key,u?"—":stat(c.repeats,n),u?"—":stat(c.repeats,c.paired),
+      u?"—":stat(c.wrong,c.correct+c.wrong),r.no_match||0,r.tie||0,
+      (r.missing||0)+(r.collection_failed||0),stat(c.possible_harm,c.attempted)));
+  });
+  table("sim-rows",outcomes);
+  table("reasons",reasons);
+  $("baseline").hidden=chosen!=="challenge";
+  if(chosen==="challenge")table("control",cases.map(k=>{
+    const scores=c=>k==="U"?[c.false_links,c.unknown].join(" / "):[c.correct,c.wrong,c.unknown].join(" / ");
+    const before=scores(D.control[k]),after=scores(report.cases[k]);
+    return tr(k,before,after,before===after?"Same":"Disagree");
+  }));
+  $("sim-collisions").innerHTML=[
+    ["Distinct sets",all.distinct,all.readable],["Singleton members",all.unique,all.readable],
+    ["Equal pairs",all.equal_pairs,all.pairs],["Duplicate members",all.ambiguous,all.readable],
+    ["Incomplete",all.incomplete,all.planned],["Singletons / planned",all.unique,all.planned]
+  ].map(([name,a,b])=>measure(name,ratio(a,b),rate(a,b))).join("");
+  const a=report.enrollment;
+  $("sim-coverage").textContent="Full gallery singleton ceilings · Normal "+ratio(a.normal.unique,a.normal.planned)+
+    " · Private "+ratio(a.private.unique,a.private.planned)+". Fabricated network coverage · "+
+    report.network.same.same+" unchanged and "+report.network.changed.diff+" changed. No inferential intervals apply to invented evidence.";
+}
+function external(){
+  const pop=$("population").value;
+  table("external-rows",D.external.filter(r=>r.population===pop).map(r=>tr(fmt(r.gallery),fmt(r.blocks),
+    stat(r.distinct,r.enrolled,2),stat(r.singleton,r.enrolled,2),stat(r.enrolled-r.singleton,r.enrolled,2),
+    stat(r.hit_single,r.heldout,4),stat(r.hit_any,r.heldout,4))));
+}
+/* Exact binomial inversion. Above k/n, the terms decrease backwards
+   from k. Sum on a relative scale to avoid underflow at zero. */
+function upper(n,k,family){
+  if(k===n) return 1;
+  const alpha=.05/family;
+  if(!k) return -Math.expm1(Math.log(alpha)/n);
+  let logChoose=0,correction=0;
+  for(let j=1;j<=Math.min(k,n-k);j++){
+    const z=Math.log((n-j+1)/j)-correction,t=logChoose+z;
+    correction=(t-logChoose)-z;logChoose=t;
+  }
+  let lo=k/n,hi=1;
+  for(let i=0;i<64;i++){
+    const p=(lo+hi)/2;
+    if(p===lo||p===hi)break;
+    const odds=(1-p)/p;
+    let terms=1,term=1;
+    for(let j=k;j>0;j--){
+      term=term*(j/(n-j+1))*odds;
+      if(terms+term===terms)break;
+      terms+=term;
+    }
+    const logTail=logChoose+k*Math.log(p)+(n-k)*Math.log1p(-p)+Math.log(terms);
+    if(logTail<Math.log(alpha))hi=p;else lo=p;
+  }
+  return (lo+hi)/2;
+}
+function integer(id){
+  const s=$(id).value;
+  return /^\d{1,6}$/.test(s)&&Number(s)<=100000?Number(s):NaN;
+}
+function planner(){
+  const u=$("endpoint").value==="unseen",m=Number($("family").value);
+  $("links-wrap").hidden=!u;$("wrong-wrap").hidden=u;$("unknown-wrap").hidden=u;
+  const n=integer("trials"),wrong=u?0:integer("wrong"),miss=u?integer("links"):wrong+integer("unknown");
+  $("limit-title").textContent=u?"Upper unseen-link bound":"Lower correct bound";
+  const invalid=!Number.isInteger(n)||!Number.isInteger(miss)||miss>n;
+  if(invalid||!n){
+    for(const id of ["estimate","limit","interval"]) $(id).textContent="—";
+    $("numerical").textContent=invalid?"Check the counts":"No independent trials";
+    $("counts").textContent=invalid?"Use whole numbers up to 100,000. Errors cannot exceed trials.":"No estimate";
+    $("quota").textContent="";
+    $("pilot-rule").textContent="No calculation. The pilot and field decisions stay unchanged.";
+    return;
+  }
+  const events=u?miss:n-miss;
+  const risk=upper(n,miss,m),limit=u?risk:1-risk;
+  const quotaRisk=Math.min(1,Math.max(risk,(miss+1)/n)),quotaLimit=u?quotaRisk:1-quotaRisk;
+  const clears=u?limit<.001:limit>.9;
+  const display=x=>u&&x>0&&x<.002?(x*100).toFixed(6)+"%":percent(x);
+  $("limit").textContent=display(limit);
+  $("estimate").textContent=display(events/n);
+  $("interval").textContent=display(1-upper(n,n-events,2))+" – "+display(upper(n,events,2));
+  $("numerical").textContent=(clears?"Clears this bound":"Falls short")+" · "+(u?"< 0.1%":"> 90%");
+  $("counts").textContent=ratio(events,n)+(u?" linked":" correct");
+  const stop=u?miss>0:wrong>0||10*events<=9*n;
+  $("pilot-rule").textContent=(stop?"Stop under the pilot rule. ":"No stop from these counts alone. ")+
+    (u?"Any observed unseen link would stop a pilot. ":"Every wrong link stops the pilot. An unknown return reduces accuracy. ")+
+    "This hypothetical endpoint cannot qualify recognition.";
+  $("quota").textContent="One-sided confidence "+(100-5/m).toFixed(4).replace(/\.?0+$/,"")+
+    "% per bound · "+m+" bound"+(m===1?"":"s")+" in the family. Conservative fixed-quota "+(u?"upper":"lower")+
+    " bound "+display(quotaLimit)+".";
+}
+
+const familyNames={
+  1:"One endpoint",5:"Four return cases and U",9:"Add four wrong-return bounds",
+  20:"Five endpoints at four gaps",25:"Five endpoints in five groups",
+  80:"Four sizes × four gaps × five endpoints",400:"Full grid in five groups"
+};
+const scopes={
+  field:"Field · No verified estimates",bookings:"Supervised · Agreement only",
+  pairs:"Selected pairs · Two references",synthetic:"Synthetic · Software checks",
+  external:"Firefox model · Context only",planner:"Hypothetical · Planning only"
+};
+const tabs=Array.from(document.querySelectorAll('[role="tab"]'));
+function activate(tab,focus=false){
+  for(const other of tabs){
+    const active=tab===other,section=other.getAttribute("aria-controls");
+    other.setAttribute("aria-selected",String(active));
+    other.tabIndex=active?0:-1;
+    $(section).hidden=!active;
+    if(active)$("scope").textContent=scopes[section];
+  }
+  if(focus)tab.focus();
+}
+tabs.forEach((tab,i)=>{
+  tab.addEventListener("click",()=>activate(tab));
+  tab.addEventListener("keydown",e=>{
+    const index={ArrowLeft:(i+tabs.length-1)%tabs.length,ArrowRight:(i+1)%tabs.length,Home:0,End:tabs.length-1}[e.key];
+    if(Number.isInteger(index)){e.preventDefault();activate(tabs[index],true)}
+  });
+});
+function reset(){
+  for(const el of document.querySelectorAll("select"))el.selectedIndex=0;
+  for(const el of document.querySelectorAll("input"))el.value=el.defaultValue;
+  for(const d of document.querySelectorAll("details"))d.open=d.closest("#bookings")===null;
+  options("gallery",D.field.galleries.map(n=>[String(n),fmt(n)]),"100");
+  options("gap",D.field.gaps.map((gap,i)=>[gap,gapNames[i]]),D.field.gaps[0]);
+  options("version",[["all","All versions"],...unique(D.supervised,"version")],"all");
+  options("population",["All","Android",["WINNT","Windows"],["Darwin","macOS"],"Linux"],"All");
+  options("family",Object.keys(D.planning),"5");
+  table("planning",Object.entries(D.planning).map(([n,p])=>tr(familyNames[n],n,p.returns,fmt(p.unseen),p.out_of_500)));
+  field();bookings();pairs();synthetic();external();planner();activate(tabs[0]);
+}
+$("field").addEventListener("change",field);
+$("bookings").addEventListener("change",bookings);
+$("synthetic").addEventListener("change",synthetic);
+$("external").addEventListener("change",external);
+$("calculator").addEventListener("input",planner);
+$("calculator").addEventListener("change",planner);
+$("reset").addEventListener("click",()=>{reset();window.scrollTo(0,0)});
+$("print").addEventListener("click",()=>window.print());
+$("jump").addEventListener("click",()=>{$("gap-heading").focus();$("disclosure").scrollIntoView({block:"start"})});
+reset();
+</script>
+</body></html>
