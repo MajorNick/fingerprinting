@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fieldbook V5 · iPhone readiness · 29 Dec 2026</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<style>
+:root{--ink:#143c33;--fine:#536b63;--rule:#d8dfd5;--rust:#8c361c;--peach:#f9e9df;--paper:#fffef9;--green:#0f6452;--mint:#e2efe6;--serif:Georgia,'Times New Roman',serif}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#f5f4ed;font:16px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main,nav{max-width:1120px;width:92%;margin:auto}
+header{border-bottom:1px solid var(--rule);background:var(--paper)}
+nav,footer,.line,.case{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+nav{min-height:68px;padding:12px 0}
+b.brand{font:700 25px var(--serif);letter-spacing:-.04em}
+a{color:var(--green);text-decoration:underline;text-underline-offset:3px;font-weight:620}
+a:focus-visible,summary:focus-visible{outline:3px solid #cd8200;outline-offset:5px}
+small,footer,.small,nav{font-size:14px;color:var(--fine)}
+.kicker,.tag,th,.version{font-size:12px;font-weight:740;letter-spacing:.08em;text-transform:uppercase}
+.tag,.version{display:inline-block;border-radius:5px;padding:4px 8px}
+.version{background:var(--mint);margin-left:9px;vertical-align:4px;letter-spacing:.04em}
+.tag{background:var(--peach);color:var(--rust);margin-right:12px}
+h1,h2,h3{font-family:var(--serif);font-weight:400;line-height:1.1;letter-spacing:-.035em;margin:0}
+h1{font-size:clamp(39px,5.1vw,62px);margin:18px 0}
+h2{font-size:clamp(29px,3.1vw,38px);margin:8px 0 14px}
+h3{font-size:25px}
+p{margin:10px 0;max-width:78ch}
+.lead{display:grid;grid-template-columns:1.45fr 1fr;align-items:center;gap:38px;margin:38px 0 28px}
+.lead p{font-size:17px;color:var(--fine);margin-bottom:0}
+.box,.mast{background:var(--paper);border:1px solid var(--rule);border-radius:16px;padding:24px}
+.mast{background:#113d34;border:none;color:white;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.mast>div{display:flex;flex-direction:column;gap:5px}
+.mast strong{font:36px var(--serif)}
+.mast span{font-size:14px;color:#dfece3}
+.mast p{grid-column:1/-1;border-top:1px solid #507469;padding-top:12px;margin:0;color:#e4f3e8;font-size:14px}
+.stack{display:grid;grid-template-columns:repeat(2,1fr);gap:20px}
+.panel{display:flex;gap:13px;align-items:center;margin:12px 0 6px}
+.panel strong{font:37px var(--serif)}
+.status{color:var(--green);font-weight:650}
+.block .status,.block strong{color:var(--rust)}
+.device{border-top:1px solid var(--rule);padding:11px 0 0;margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:9px 18px}
+.device>div{display:flex;justify-content:space-between;gap:5px;align-items:baseline;font-size:14px}
+.device small{font-size:13px}
+.note{margin:16px 0 26px;border-left:3px solid #bb7853;padding-left:16px}
+.kicker{color:var(--fine)}
+section{margin-bottom:24px}
+fieldset{padding:0;border:0;margin:18px 0 0;min-inline-size:0}
+legend{font-weight:650;padding:0;margin-bottom:10px}
+input[type=radio]{position:absolute;opacity:0;width:1px;height:1px}
+input+label{display:inline-block;cursor:pointer;font-size:14px;background:#f4f6ef;border:1px solid #c7d5cc;padding:9px 14px;border-radius:9px;margin:0 4px 6px 0}
+input:checked+label{background:#15483c;color:white;border-color:#15483c}
+input:focus-visible+label{outline:3px solid #cd8200;outline-offset:2px}
+.band{background:#f2f4ed;display:grid;grid-template-columns:130px auto;align-items:center;gap:14px;padding:15px 18px;margin-top:10px;border-radius:9px}
+.band>div,.band>span{display:none}
+.band span{font:32px var(--serif);white-space:nowrap}
+#both:checked~.band .both,#cell:checked~.band .cell,#priv:checked~.band .priv,#neither:checked~.band .neither{display:block}
+.case{border-bottom:1px solid var(--rule);margin-top:7px;padding:10px 0}
+.case>div:first-child{flex:1;min-width:224px;font-size:15px}
+.case small{display:block}
+.tiles{display:grid;grid-template-columns:repeat(8,minmax(34px,1fr));gap:6px;flex:2}
+.tiles span{font:600 13px/32px system-ui;text-align:center;border:1px solid #cfdbd0;border-radius:5px;background:#f5f7f1}
+#both:checked~.case :is(.cellular,.private26),#cell:checked~.case .cellular,#priv:checked~.case .private26{background:var(--peach);color:var(--rust);border-color:#ce876a}
+#both:checked~.case :is(.cellular,.private26):before,#cell:checked~.case .cellular:before,#priv:checked~.case .private26:before{content:'× ';font-weight:900}
+details{padding:13px 0;border-bottom:1px solid var(--rule)}
+summary{font-weight:700;cursor:pointer;color:var(--green)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td,th{text-align:right;padding:10px 8px;border-bottom:1px solid var(--rule)}
+td:first-child,th:first-child{text-align:left}
+th{font-size:11px;color:var(--fine)}
+li{padding:4px 0}
+footer{padding:0 0 36px}
+@media(max-width:850px){.device{grid-template-columns:1fr}.case{display:block}.tiles{margin-top:8px}.lead{gap:18px}}
+@media(max-width:680px){nav{gap:5px}.lead,.stack{grid-template-columns:1fr;gap:16px}.lead{margin-top:25px}.box,.mast{padding:17px}.band{display:block;padding:12px}.tiles{grid-template-columns:repeat(4,1fr)}.device{grid-template-columns:1fr 1fr}th,td{padding:8px 3px;font-size:12px}th{font-size:10px;letter-spacing:0}.tag{margin-bottom:8px}input+label{font-size:13px;padding:8px}.brand{margin-right:15px}footer{display:grid}}
+@media(max-width:460px){.device{grid-template-columns:1fr}.tablewrap{overflow:auto}th{word-break:normal}.band span{font-size:27px}.panel{align-items:flex-start}.panel strong{font-size:32px}}
+@media print{
+@page{size:A4;margin:13mm}
+body,header{background:white;color:#15362e;font-size:10pt;print-color-adjust:exact}
+main,nav{width:100%}nav{min-height:0;padding:0 0 6px}.lead,.stack{display:grid;grid-template-columns:1fr 1fr;gap:12px}.lead{margin:20px 0}
+h1{font-size:30pt}h2{font-size:21pt}.box,.mast{padding:14px}.lead p,.small,small,footer,.mast p,nav,li{font-size:10pt}
+.device{grid-template-columns:1fr 1fr;gap:8px}.device>div{font-size:9pt;display:block}.device small{display:block}.tag{display:table;margin-bottom:5px}
+#impact{break-before:page}#history{break-before:page}
+.case{display:flex;flex-wrap:nowrap;gap:8px;margin-top:4px;padding:12px 0}
+.case>div:first-child{min-width:208px;font-size:10.5pt}.case small{font-size:9pt}
+.tiles{grid-template-columns:repeat(8,1fr);gap:3px;margin-top:0}
+.tiles span{font-size:9pt}.band{padding:10px}input+label{display:none}input:checked+label{display:inline-block}details,nav>a{display:none}
+}
+</style>
+</head>
+<body>
+<header><nav><div><b class="brand">Fieldbook</b><span class="version">V5</span></div><span>29 December 2026 · BrowserStack Live</span><a href="v5.html">Evidence dashboard ↗</a></nav></header>
+<main>
+<div class="lead">
+<div><div class="kicker"><span class="tag">Stop before enrollment</span> iPhone challenge</div><h1>Safari readiness</h1>
+<p>Private Browsing was restricted on every iOS 26.6 booking. Shared Live also lacks the cellular connection required for eight returns.</p></div>
+<div class="mast">
+<div><strong>12 / 12</strong><span>Booking checks completed</span></div>
+<div><strong>0 / 28</strong><span>Study visits attempted</span></div>
+<p>Recognition accuracy and false links remain unmeasured. No tickets were issued.</p>
+</div>
+</div>
+<section id="observed">
+<div class="kicker">01 · Observed in native Safari</div>
+<h2>Can a private session start?</h2>
+<div class="stack"><div class="box">
+<h3>iOS 18</h3>
+<div class="panel"><strong>6/6</strong><div class="status">opened the Private group</div></div>
+<p class="small">All six showed an empty Private group and Safari’s Private Browsing explanation.</p>
+<div class="device"><div><span>iPhone 16</span><small>iOS 18.6</small></div><div><span>iPhone 16 Pro</span><small>iOS 18.6</small></div><div><span>iPhone 14</span><small>iOS 18.0</small></div><div><span>iPhone 16e</span><small>iOS 18.5</small></div><div><span>iPhone 16 Plus</span><small>iOS 18.6</small></div><div><span>iPhone 16 Pro Max</span><small>iOS 18.6</small></div></div>
+</div><div class="box block">
+<h3>iOS 26</h3>
+<div class="panel"><strong>0/6</strong><div class="status">opened Private Browsing</div></div>
+<p class="small">All six offered New Private Tab. Selecting it produced a management restriction.</p>
+<div class="device"><div><span>iPhone 17</span><small>iOS 26.6</small></div><div><span>iPhone 17 Pro</span><small>iOS 26.6</small></div><div><span>iPhone 14</span><small>iOS 26.6</small></div><div><span>iPhone Air</span><small>iOS 26.6</small></div><div><span>iPhone 14 Pro</span><small>iOS 26.6</small></div><div><span>iPhone 15</span><small>iOS 26.6</small></div></div>
+</div></div>
+<p class="note">The iPhone 14 opened the Private group on 18.0. A separate iPhone 14 booking on 26.6 reported a restriction by an app or device management. Check each phone before enrollment. A menu label alone would have missed every restriction.</p>
+<small>These 12 selected configurations span 11 model names. Bookings cannot establish physical identity or an OS effect. All sessions ended. No browser protections changed.</small>
+</section>
+<section id="impact" class="box">
+<div class="kicker">02 · Schedule analysis only</div>
+<h2>What would block the study?</h2>
+<p>Explore overlap across the original 28 positions. The private-mode scenario assumes the same restriction recurs on the six required iOS 26 phones. It is a planning assumption.</p>
+<fieldset><legend>Which constraints apply in this scenario?</legend>
+<input id="both" type="radio" name="scope" checked><label for="both">Both constraints</label>
+<input id="cell" type="radio" name="scope"><label for="cell">Cellular limitation only</label>
+<input id="priv" type="radio" name="scope"><label for="priv">iOS 26 restriction only</label>
+<input id="neither" type="radio" name="scope"><label for="neither">Neither</label>
+<div class="band" aria-live="polite">
+<span class="both">16 / 28</span><div class="both">Eight cellular and 12 restricted private positions overlap on four returns. Two of eight required enrollments would be unavailable.</div>
+<span class="cell">8 / 28</span><div class="cell">Even if every private session opens, both changed-address conditions still require cellular data.</div>
+<span class="priv">12 / 28</span><div class="priv">Even with cellular data, two private starts, eight returns and two unseen visits require a private session on iOS 26.</div>
+<span class="neither">0 / 28</span><div class="neither">No positions meet either constraint. Consent, four matched trios, independent verification, network evidence and timing still need separate checks.</div>
+</div>
+<p class="small">× marks a directly affected position. Unmarked positions remain unverified. T1 and T2 use iOS 18. T3 and T4 use iOS 26. A and B enroll. C is unseen.</p>
+<div class="case"><div>Enrollment<small>Normal or private · Wi-Fi</small></div><div class="tiles"><span title="T1A-0 · iOS 18 · normal · wifi" class="">T1A</span><span title="T1B-0 · iOS 18 · normal · wifi" class="">T1B</span><span title="T2A-0 · iOS 18 · private · wifi" class="">T2A</span><span title="T2B-0 · iOS 18 · private · wifi" class="">T2B</span><span title="T3A-0 · iOS 26 · normal · wifi" class="">T3A</span><span title="T3B-0 · iOS 26 · normal · wifi" class="">T3B</span><span title="T4A-0 · iOS 26 · private · wifi" class="private26">T4A</span><span title="T4B-0 · iOS 26 · private · wifi" class="private26">T4B</span></div></div>
+<div class="case"><div>Normal → private<small>Wi-Fi · same address</small></div><div class="tiles"><span title="T1A-1 · iOS 18 · private · wifi" class="">T1A</span><span title="T1B-2 · iOS 18 · private · wifi" class="">T1B</span><span title="T3A-1 · iOS 26 · private · wifi" class="private26">T3A</span><span title="T3B-2 · iOS 26 · private · wifi" class="private26">T3B</span></div></div>
+<div class="case"><div>Normal → private<small>Cellular · changed address</small></div><div class="tiles"><span title="T1A-2 · iOS 18 · private · cellular" class="cellular">T1A</span><span title="T1B-1 · iOS 18 · private · cellular" class="cellular">T1B</span><span title="T3A-2 · iOS 26 · private · cellular" class="cellular private26">T3A</span><span title="T3B-1 · iOS 26 · private · cellular" class="cellular private26">T3B</span></div></div>
+<div class="case"><div>Private → fresh private<small>Wi-Fi · same address</small></div><div class="tiles"><span title="T2A-1 · iOS 18 · private · wifi" class="">T2A</span><span title="T2B-2 · iOS 18 · private · wifi" class="">T2B</span><span title="T4A-1 · iOS 26 · private · wifi" class="private26">T4A</span><span title="T4B-2 · iOS 26 · private · wifi" class="private26">T4B</span></div></div>
+<div class="case"><div>Private → fresh private<small>Cellular · changed address</small></div><div class="tiles"><span title="T2A-2 · iOS 18 · private · cellular" class="cellular">T2A</span><span title="T2B-1 · iOS 18 · private · cellular" class="cellular">T2B</span><span title="T4A-2 · iOS 26 · private · cellular" class="cellular private26">T4A</span><span title="T4B-1 · iOS 26 · private · cellular" class="cellular private26">T4B</span></div></div>
+<div class="case"><div>Unseen first visit<small>Private · Wi-Fi</small></div><div class="tiles"><span title="T1C-0 · iOS 18 · private · wifi" class="">T1C</span><span title="T2C-0 · iOS 18 · private · wifi" class="">T2C</span><span title="T3C-0 · iOS 26 · private · wifi" class="private26">T3C</span><span title="T4C-0 · iOS 26 · private · wifi" class="private26">T4C</span></div></div>
+</fieldset>
+<p><strong>All scenarios leave enrollment on hold.</strong> The full eight-phone comparison pool and independently checked labels are required. A partial run would answer a different question.</p>
+</section>
+<section id="history" class="box">
+<div class="kicker">03 · Older iOS 18 evidence only</div>
+<h2>Would omitting display help?</h2>
+<p>The earlier two-phone panels show why an apparent gain can be misleading. Dropping display gained one correct normal-start result overall, but turned both private-start results into ties.</p>
+<div class="tablewrap">
+<table>
+<thead><tr><th>Previous panel</th><th>Correct</th><th>Wrong</th><th>Tied</th><th>No match</th></tr></thead>
+<tbody>
+<tr><td>Normal · four groups</td><td>3/6</td><td>0</td><td>0</td><td>3</td></tr>
+<tr><td>Normal · omit display</td><td>4/6</td><td>0</td><td>2</td><td>0</td></tr>
+<tr><td>Private · four groups</td><td>2/2</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>Private · omit display</td><td>0/2</td><td>0</td><td>2</td><td>0</td></tr>
+</tbody></table></div>
+<p class="small">Ties and no match both produce unknown. These related comparisons used short gaps of 38–78 seconds. Zero wrong results in a two-phone panel cannot estimate risk on unseen browsers.</p>
+<details><summary>Why keep the frozen comparison?</summary>
+<p>In L07 the two starts differed on region and removing display gained two unique results. In L04 the starts shared a region and the change lost one correct result. One L04 start had a prior marker. In P03, display was the only distinguishing group. All three comparisons used different models within a pair.</p>
+<p>With only the other reference left in each pair, the three-group version would have linked 2/6 normal and 2/2 private returns to it. The frozen version would have linked none in this subset. This hypothetical check cannot replace verified unseen phones.</p></details>
+</section>
+<section>
+<div class="kicker">04 · Recommendation</div>
+<h2>Change the test setup first</h2>
+<ol>
+<li><strong>Verify the actual Private group before enrollment.</strong> Keep protections intact. Check all four matched trios without opening the study site or issuing tickets.</li>
+<li><strong>Use independently controlled phones with a second observer.</strong> The eight returning phones need real cellular data. Witness both the connection and the server-observed address relation. Keep the four unseen phones separate.</li>
+<li><strong>Stop on ambiguity at enrollment.</strong> Each of the eight starting records must be complete and unique across the full pool. Keep the frozen rule, with ties counted as unknown. Any wrong link, false link or incomplete measurement blocks advancement.</li>
+</ol>
+<details><summary>Would a BrowserStack upgrade help?</summary>
+<p>Shared Live SIM testing supports messaging without cellular data. The location option on this plan was unavailable. When enabled it restarts the device and simulates the IP location. The documented mobile data feature in Custom Device Lab is Android-only. None of these establishes uninterrupted iPhone Wi-Fi to cellular movement.</p></details>
+</section>
+<footer>
+<a href="../docs/study/v5/browserstack-2026-12-29/results.md">Methods and sources</a>
+<a href="../docs/study/v5/browserstack-2026-12-29/availability.csv">12 booking records</a>
+<a href="../docs/study/v5/challenge.html">Original study packet</a>
+<span>Offline · No study scores</span>
+</footer>
+</main>
+</body>
+</html>
