@@ -145,6 +145,50 @@ class Evaluation(TestCase):
         with self.assertRaises(ValueError):
             v5.evaluate(biased)
 
+    def test_impossible_collisions_and_misleading_measurements_never_reconcile(self):
+        rows = panel()
+        for r in rows:
+            if r["slot"] in ("T1B", "T4A"):
+                r["observation"] = observed(1 if r["slot"] == "T1B" else 6)
+        two_pairs = v5.evaluate(rows)
+        self.assertEqual(two_pairs["enrollment"]["all"]["equal_pairs"], 2)
+        two_pairs["enrollment"]["all"].update(equal_pairs=6, pair_rate=6/28)
+        with self.subTest(case="impossible partition"), self.assertRaises(ValueError):
+            v5.validate(two_pairs)
+        complete = v5.evaluate(panel())
+        for path, value in [(("enrollment", "normal", "ceiling"), True),
+                            (("enrollment", "all", "pair_rate"), False),
+                            (("enrollment", "all", "distinct_rate"), 1),
+                            (("network", "same"), {"diff": 8}),
+                            (("network", "changed"), {"unverified": 8}),
+                            (("transport",), {"wifi": 8, "hotspot": 8}),
+                            (("availability", "display"), {"timeout": 28}),
+                            (("warnings",), {"marker_present": 140}),
+                            (("warnings",), {"marker_present": 1})]:
+            data = deepcopy(complete)
+            target = data
+            for key in path[:-1]:
+                target = target[key]
+            target[path[-1]] = value
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                v5.validate(data)
+
+    def test_partial_readings_and_irregular_duplicate_classes_reconcile(self):
+        rows = panel()
+        # A triple and a pair produce four pairs, with three unique starts.
+        for row in rows:
+            if row["slot"] in ("T1A", "T1B", "T2A"):
+                row["observation"] = observed(87)
+            if row["slot"] in ("T2B", "T3A"):
+                row["observation"] = observed(89)
+        rows[-1].update(observation=observed(None))
+        data = v5.evaluate(rows)
+        self.assertEqual(data["enrollment"]["all"]["equal_pairs"], 4)
+        self.assertEqual(data["availability"]["display"]["timeout"], 1)
+        data["availability"]["display"] = {"available": 28}
+        with self.assertRaises(ValueError):
+            v5.validate(data)
+
 
 class IntervalTests(TestCase):
     def test_strict_limits(self):

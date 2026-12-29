@@ -1,5 +1,6 @@
 """Read one dedicated, closed SQLite export. No network or shared database access."""
 from contextlib import closing
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -65,7 +66,7 @@ def _read(db, issues, now):
     return records
 
 
-def snapshot(path: Path, issues: dict, now: int) -> dict:
+def snapshot(path: Path, issues: dict, now: int, *, digest: str | None = None) -> dict:
     """Refuse live, stale, oversized, linked or ambiguous inputs without echoing a path."""
     try:
         require(type(now) is int and now > 0 and isinstance(path, Path))
@@ -75,10 +76,17 @@ def snapshot(path: Path, issues: dict, now: int) -> dict:
         require(info.st_uid == os.getuid() and info.st_nlink == 1 and 0 < info.st_size <= 8*1024*1024)
         sidecars = [path.with_name(path.name + s) for s in ("-wal", "-shm", "-journal")]
         require(not any(os.path.lexists(p) for p in sidecars))
+        if digest is not None:
+            # Check the custodian's exact closed copy, including every ticket,
+            # before interpreting evidence. Keep the original file identity
+            # and change time across both this read and the SQLite transaction.
+            with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), "rb") as stream:
+                require(os.path.samestat(info, os.fstat(stream.fileno())))
+                require(hashlib.file_digest(stream, "sha256").hexdigest() == digest)
         with closing(sqlite3.connect(path.as_uri()+"?mode=ro&immutable=1", uri=True)) as db:
             records = _read(db, issues, now)
         final = path.lstat()
-        require(info.st_ino == final.st_ino and info.st_ctime_ns == final.st_ctime_ns)
+        require(os.path.samestat(info, final) and info.st_ctime_ns == final.st_ctime_ns)
         require(not any(os.path.lexists(p) for p in sidecars))
         return records
     except (ValueError, TypeError, OSError, KeyError, AttributeError, RuntimeError, sqlite3.Error):

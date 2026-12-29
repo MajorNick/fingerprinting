@@ -1,6 +1,7 @@
 """Two isolated custodians operating on synthetic, real-schema exports."""
 from copy import deepcopy
 import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -58,15 +59,20 @@ class Wave(TestCase):
             target["issues"][v] = {k: self.state["issues"][v][k] for k in ISSUE}
         self.first = dict(self.final, visits={k: self.final["visits"][k] for k in self.start["issues"]})
 
-    def request(self, action, packet):
+    def request(self, action, packet, when=None):
         current = json.loads(self.guard.read_text()) if self.guard.exists() else {}
-        store(self.witness, dict(wave=current.get("wave"), generation=current.get("generation", 0),
-                                 seal=current.get("seal"), preflight=current.get("preflight"),
-                                 action=action, packet=packet))
+        envelope = dict(wave=current.get("wave"), generation=current.get("generation", 0),
+                        seal=current.get("seal"), preflight=current.get("preflight"),
+                        action=action, packet=packet)
+        if action in ("preflight", "close"):
+            capture = (100 if action == "preflight" else 800) if when is None else when
+            raw = self.intake.read_bytes() if self.intake.is_file() else b""
+            envelope["snapshot"] = dict(sha256=hashlib.sha256(raw).hexdigest(), captured_at=EPOCH+capture)
+        store(self.witness, envelope)
 
     def run_op(self, action, body, at=0, witnessed=True):
         if witnessed and action not in ("retire", "withdraw", "pause", "status"):
-            self.request(action, body)
+            self.request(action, body, at)
         with patch("ops.v5.wave.time.time", return_value=EPOCH+at):
             return operate(action, body)
 
@@ -354,6 +360,9 @@ class Wave(TestCase):
             self.run_op("preflight", self.first, 100)
         with self.assertRaises(StudyError):
             self.run_op("resume", dict(CLEAR, clock=1), 40)
+        with self.assertRaises(StudyError):
+            self.run_op("resume", CLEAR, 45)
+        self.intake.unlink()  # A new scoped copy is required after a pause.
         self.run_op("resume", CLEAR, 50)
         build(self.intake, self.state, self.final, starts=True,
               alter=lambda db: db.execute("UPDATE evidence SET observation=(SELECT observation FROM evidence LIMIT 1)"))
@@ -412,3 +421,140 @@ class Wave(TestCase):
             row.update(valid_until=EPOCH+DAY)
         with self.assertRaises(StudyError):
             self.run_op("issue", long_ticket, 1)
+
+    def test_restored_intake_blocks_confirmation_and_repeat_withdrawal_erases_it(self):
+        self.ready()
+        self.run_op("close", self.final, 800)
+        self.run_op("withdraw", {"slot": "T1C"}, 815)
+        build(self.intake, self.state, self.final)
+        with self.assertRaises(StudyError):
+            self.run_op("confirm", REMOVED, 816)
+        self.assertTrue(self.run_op("withdraw", {"slot": "T1C"}, 817)["pending"])
+        self.assertFalse(self.intake.exists() or self.witness.exists())
+        self.run_op("confirm", REMOVED, 818)
+        self.run_op("resume", CLEAR, 819)
+        build(self.intake, self.state, self.final)
+        with self.assertRaises(StudyError):
+            self.run_op("verify", REVIEW, 820)
+        self.assertTrue(self.run_op("withdraw", {"slot": "T1C"}, 821)["pending"])
+        self.assertFalse(self.intake.exists())
+        self.run_op("confirm", REMOVED, 822)
+        self.run_op("resume", CLEAR, 823)
+        readout = self.run_op("verify", REVIEW, 824)
+        self.assertEqual(readout["cases"]["U"]["eligible"], 3)
+        self.assertFalse(readout["review_next_stage"])
+
+    def test_unsafe_entry_cannot_prevent_other_removals_or_revive_a_wave(self):
+        for broken in ("guard", "witness", "intake"):
+            with self.subTest(broken=broken):
+                self.directories("challenge")
+                self.ready()
+                self.run_op("close", self.final, 800)
+                old_guard = self.guard.read_bytes()
+                old_state = self.statefile.read_bytes()
+                build(self.intake, self.state, self.final)
+                outside = self.home.parent/"unmanaged"
+                outside.write_bytes(b"outside reserved directories")
+                damaged = getattr(self, broken)
+                damaged.unlink(missing_ok=True)
+                damaged.symlink_to(outside)
+                with self.assertRaises(StudyError):
+                    self.run_op("withdraw", {"slot": "T1C"}, 802)
+                self.assertEqual(outside.read_bytes(), b"outside reserved directories")
+                self.assertFalse(self.statefile.exists())
+                if broken != "intake":
+                    self.assertFalse(self.intake.exists())
+                damaged.unlink(missing_ok=True)
+                for target, raw in ((self.guard, old_guard), (self.statefile, old_state)):
+                    target.write_bytes(raw)
+                    target.chmod(0o600)
+                with self.assertRaises(StudyError):
+                    self.run_op("verify", REVIEW, 810)
+                self.assertFalse(self.statefile.exists())
+                self.assertEqual(self.run_op("status", {}, 811)["phase"], "retired")
+
+    def test_provisioned_rehearsal_is_never_witnessed_evidence(self):
+        self.directories("pilot")
+        self.ready()
+        self.run_op("close", self.final, 800)
+        output = self.run_op("verify", REVIEW, 900)
+        self.assertEqual(output["source"], "synthetic")
+        self.assertFalse(output["review_next_stage"])
+        self.assertEqual(output["decision"]["qualification"], "blocked")
+
+    def test_witness_binds_export_even_if_aggregate_and_receipts_are_unchanged(self):
+        def transpose(db):
+            receipts = [self.final["visits"][v]["receipt"] for v in ("T1A-1", "T3A-1")]
+            values = [db.execute("SELECT observation FROM evidence WHERE receipt=?", (r,)).fetchone()[0]
+                      for r in receipts]
+            db.executemany("UPDATE evidence SET observation=? WHERE receipt=?", zip(values[::-1], receipts))
+
+        for action, change in (
+            ("close", transpose),
+            ("close", lambda db: db.execute("UPDATE quality SET received_at=received_at+15 "
+                                            f"WHERE received_at>{EPOCH+100}")),
+            ("preflight", lambda db: db.execute("UPDATE quality SET received_at=received_at+1")),
+        ):
+            with self.subTest(action=action, change=change):
+                self.directories("challenge")
+                initial = action == "preflight"
+                self.enroll() if initial else self.ready()
+                form, when = (self.first, 100) if initial else (self.final, 800)
+                self.request(action, form)
+                build(self.intake, self.state, self.final, starts=initial, alter=change)
+                with self.assertRaises(StudyError):
+                    self.run_op(action, form, when, witnessed=False)
+
+    def test_waiting_cannot_turn_an_old_export_into_proof_of_absence(self):
+        self.ready()
+
+        def before_redemption(db):
+            digest = self.state["issues"]["T1C-0"]["digest"]
+            db.execute("PRAGMA foreign_keys=ON")
+            receipt = self.final["visits"]["T1C-0"]["receipt"]
+            for name in ("evidence", "quality", "consents", "redemptions"):
+                db.execute(f"DELETE FROM {name} WHERE receipt=?", (receipt,))
+            self.assertEqual(db.execute("SELECT count(*) FROM tickets WHERE digest=?", (digest,)).fetchone()[0], 1)
+
+        build(self.intake, self.state, self.final, alter=before_redemption)
+        self.final["visits"]["T1C-0"] = dict(dict.fromkeys(VISIT), outcome="expired")
+        self.request("close", self.final)
+        for at in (800, 910):
+            with self.subTest(at=at), self.assertRaises(StudyError):
+                self.run_op("close", self.final, at, witnessed=False)
+        self.run_op("close", self.final, 911)
+        report = self.run_op("verify", REVIEW, 912)
+        self.assertEqual(report["cases"]["U"]["eligible"], 3)
+        self.assertFalse(report["review_next_stage"])
+
+    def test_unverified_starts_use_the_planned_denominator(self):
+        from contextlib import closing
+        import sqlite3
+        from ops.v5.intake import MIGRATION
+        self.run_op("register", self.registration)
+        with closing(sqlite3.connect(self.intake)) as db:
+            db.executescript(MIGRATION.read_text())
+        self.intake.chmod(0o600)
+        packet = dict(self.first, visits={k: dict(dict.fromkeys(VISIT), outcome="no_show")
+                                         for k in self.first["visits"]})
+        output = self.run_op("preflight", packet, 100)
+        gallery = output["enrollment"]["all"]
+        self.assertEqual(output["phase"], "stopped")
+        self.assertEqual(output["dispositions"], {"no_show": 8})
+        self.assertEqual((gallery["planned"], gallery["verified"], gallery["incomplete"]), (8, 0, 8))
+        self.assertEqual(gallery["incomplete_rate"], 1.0)
+        self.assertIsNone(gallery["ceiling"])
+    def test_export_cutoff_precedes_any_receipt_or_follows_the_clock(self):
+        self.ready()
+        for at in (0, 779, 801):
+            self.request("close", self.final, at)
+            with self.subTest(at=at), self.assertRaises(StudyError):
+                self.run_op("close", self.final, 800, witnessed=False)
+        self.request("close", self.final)
+        body = json.loads(self.witness.read_bytes())
+        del body["snapshot"]
+        store(self.witness, body)
+        with self.assertRaises(StudyError):
+            self.run_op("close", self.final, 800, witnessed=False)
+        self.request("close", self.final, 780)
+        self.run_op("close", self.final, 800, witnessed=False)

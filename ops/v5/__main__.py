@@ -33,6 +33,8 @@ def main(args):
             require(cmd.form not in ("pause", "withdraw", "retire"))
             result = dict(action=cmd.form, packet=result, wave=None, seal=None,
                           preflight=None, generation=0 if cmd.form == "register" else None)
+            if cmd.form in ("preflight", "close"):
+                result["snapshot"] = dict(sha256=None, captured_at=None)
     elif cmd.action == "packet":
         return packet(cmd.study)
     elif cmd.action == "rehearse":

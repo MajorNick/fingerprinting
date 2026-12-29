@@ -95,6 +95,22 @@ class Stores:
     witness: Path
     intake: Path
 
+    @property
+    def pending(self):
+        return self.guard.with_name("removal.pending")
+
+    def mark_removal(self):
+        """A corrupt guard cannot suppress this separate durable stop signal."""
+        try:
+            fd = os.open(self.pending, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        except FileExistsError:
+            return  # Unconditionally blocked, even if the marker cannot be read.
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        _sync(self.pending.parent)
+
     def pristine(self):
         return (not any(self.state.parent.iterdir())
                 and set(self.guard.parent.iterdir()) == {self.witness})
@@ -104,11 +120,19 @@ class Stores:
         require(set(self.guard.parent.iterdir()) <= {self.guard, self.witness})
 
     def discard(self, *, all_data):
-        for path in (self.witness, self.state.with_suffix(".next"), self.intake,
-                     *(self.intake.with_name(self.intake.name+s) for s in ("-wal", "-shm", "-journal"))):
-            remove(path)
+        copies = [self.witness, self.state.with_suffix(".next"), self.intake,
+                  *(self.intake.with_name(self.intake.name+s) for s in ("-wal", "-shm", "-journal"))]
         if all_data:
-            remove(self.state)
+            copies.append(self.state)
+        complete = True
+        for path in copies:
+            try:
+                remove(path)
+            except (OSError, ValueError):
+                # An unsafe name needs manual attention. Still remove every
+                # other owner-controlled, single-link copy in this scope.
+                complete = False
+        require(complete)
 
     def commit(self, state, guard, *, consumed=False):
         # Publish the new guard last. A torn two-directory transaction fails

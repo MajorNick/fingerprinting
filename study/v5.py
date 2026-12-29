@@ -1,5 +1,6 @@
 """Offline comparison on adjudicated positions. Only aggregate results are returned."""
 from collections import Counter
+from functools import lru_cache
 import secrets
 from types import MappingProxyType
 
@@ -49,7 +50,7 @@ def enrollment(rows: list[dict]) -> dict:
         usable = [k for k in assigned if k is not None]
         single = sum(bins[k] == 1 for k in usable)
         return dict(planned=len(subset), verified=len(assigned), unique=single,
-                    ambiguous=len(usable)-single, incomplete=len(assigned)-len(usable),
+                    ambiguous=len(usable)-single, incomplete=len(subset)-len(usable),
                     ceiling=_ratio(single, len(subset)) if ready else None)
 
     result = {name: arm(name) for name in ("all", "normal", "private")}
@@ -278,6 +279,19 @@ def _validate_cell(cell, case):
     _check(all(type(cell[k]) is type(v) and cell[k] == v for k, v in rates.items()))
 
 
+@lru_cache(maxsize=4096)
+def _partition_possible(members, classes, pairs):
+    """Can these duplicate classes account for exactly this many equal pairs?"""
+    if classes == 0:
+        return members == pairs == 0
+    if classes < 0 or members < 2*classes or not members <= 2*pairs <= members*(members-1):
+        return False
+    # At least one class is no larger than the average. Remove that class
+    # and check the smaller partition. At most 40 starts are supported.
+    return any(_partition_possible(members-b, classes-1, pairs-b*(b-1)//2)
+               for b in range(2, members//classes+1))
+
+
 def validate(report: dict):
     """Reconcile the closed schema, group sums and mathematical ceilings."""
     try:
@@ -309,7 +323,7 @@ def validate(report: dict):
             a = gallery[name]
             _counts({k: a[k] for k in base}, base, count)
             _check(a["verified"] == a["planned"] == a["unique"] + a["ambiguous"] + a["incomplete"])
-            _check(a["ceiling"] == a["unique"] / a["planned"])
+            _check(type(a["ceiling"]) is float and a["ceiling"] == a["unique"] / a["planned"])
             if name != "all":
                 _check(a.keys() == base | {"ceiling"} and a["planned"] == count//2)
         _check(all(total[k] == gallery["normal"][k] + gallery["private"][k] for k in base))
@@ -320,12 +334,11 @@ def validate(report: dict):
         _check(total.keys() == base | {"readable", "distinct", "pairs", "equal_pairs", "pair_rate",
                                       "ceiling", "distinct_rate", "singleton_rate", "duplicate_rate",
                                       "incomplete_rate"})
-        _check((d == total["unique"] and eq == 0) if b == 0 else
-               (1 <= d-total["unique"] <= b//2 and b <= 2*eq <= b*(b-1)))
-        _check(total["pair_rate"] == _ratio(eq, pairs) and total["distinct_rate"] == _ratio(d, n)
-               and total["singleton_rate"] == _ratio(total["unique"], n)
-               and total["duplicate_rate"] == _ratio(b, n)
-               and total["incomplete_rate"] == _ratio(count-n, count))
+        _check(_partition_possible(b, d-total["unique"], eq))
+        rates = dict(pair_rate=_ratio(eq, pairs), distinct_rate=_ratio(d, n),
+                     singleton_rate=_ratio(total["unique"], n), duplicate_rate=_ratio(b, n),
+                     incomplete_rate=_ratio(count-n, count))
+        _check(all(type(total[k]) is type(v) and total[k] == v for k, v in rates.items()))
         _check(gallery["can_continue"] is all(20*gallery[a]["unique"] > 9*count
                                               for a in ("normal", "private")))
         for case, cell in report["cases"].items():
@@ -365,10 +378,51 @@ def _reconcile_coverage(report, count):
     _check(remaining.total() == count)
     statuses = report["dispositions"]
     attempted = sum(statuses.get(k, 0) for k in (*_ELIGIBLE, *_UNRESOLVED))
+    valid = statuses.get("valid", 0)
+    unresolved = sum(statuses.get(k, 0) for k in _UNRESOLVED)
     readings = {sum(c.values()) for c in report["availability"].values()}
-    _check(len(readings) == 1 and statuses.get("valid", 0) <= readings.pop() <= attempted)
-    for label, suffix in (("same", "-S"), ("changed", "-C")):
-        expected_n = sum(c["attempted"] for k, c in cases.items() if k.endswith(suffix))
-        _check(sum(report["network"][label].values()) == expected_n)
-    _check(sum(report["transport"].values()) ==
-           sum(cases[k]["attempted"] for k in CASES[:-1]))
+    _check(len(readings) == 1)
+    measured = readings.pop()
+    _check(valid <= measured <= attempted)
+    readable = report["enrollment"]["all"]["readable"]
+    _check(readable <= remaining["valid"])
+    complete = readable + sum(c["compared"] for c in cases.values())
+    partial = valid - complete
+    # Every complete row supplies four readings. Partial valid rows each
+    # supply one to three. Failed collections supply none. Unresolved rows
+    # may contribute readings but cannot rescue a missing primary reading.
+    capacity = min(measured, valid + unresolved)
+    available = [c.get("available", 0) for c in report["availability"].values()]
+    _check(partial >= 0 and all(complete <= n <= capacity for n in available))
+    _check(4*complete+partial <= sum(available) <= 4*capacity-partial)
+    _reconcile_warnings(report, statuses)
+    for label, suffix, actual in (("same", "-S", "same"), ("changed", "-C", "diff")):
+        cells = [c for k, c in cases.items() if k.endswith(suffix)]
+        counts = report["network"][label]
+        _check(sum(counts.values()) == sum(c["attempted"] for c in cells))
+        _check(counts.get(actual, 0) >= sum(c["eligible"] for c in cells))
+    transports = report["transport"]
+    _check(sum(transports.values()) == sum(cases[k]["attempted"] for k in CASES[:-1]))
+    required = Counter()
+    for platform, systems in strata.items():
+        second = "cellular" if platform in ("iOS Safari", "Android Chrome") else "hotspot"
+        for cells in systems.values():
+            for k in CASES[:-1]:
+                required["wifi" if k.endswith("-S") else second] += cells[k]["eligible"]
+    _check(all(transports.get(k, 0) >= n for k, n in required.items()))
+
+
+def _reconcile_warnings(report, statuses):
+    # Adjudication emits at most one primary reason per attempted position.
+    attributed = Counter()
+    for reason, count in report["warnings"].items():
+        if reason in ("witnessed_failure", "all_unavailable"):
+            status = "collection_failed"
+        elif reason == "marker_unverified":
+            status = "valid"
+        elif reason.endswith("_unverified") or reason in ("missing_anchor", "interrupted"):
+            status = "unverified"
+        else:
+            status = "deviation"
+        attributed[status] += count
+    _check(all(count <= statuses.get(k, 0) for k, count in attributed.items()))

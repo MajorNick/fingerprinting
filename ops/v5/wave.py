@@ -47,7 +47,14 @@ def _witness(paths, guard, action, packet):
     expected = dict(wave=guard.get("wave"), generation=guard.get("generation", 0),
                     seal=guard.get("seal"), preflight=guard.get("preflight"),
                     action=action, packet=packet)
-    require(encode(storage.read(paths.witness)) == encode(expected))
+    witness = storage.read(paths.witness)
+    source = None
+    if action in ("preflight", "close"):
+        source = witness.pop("snapshot")
+        _matches(source, ("sha256", "captured_at"))
+        require(is_hex(source["sha256"]) and type(source["captured_at"]) is int)
+    require(encode(witness) == encode(expected))
+    return source
 
 
 def _matches(actual, fields):
@@ -157,14 +164,25 @@ def _anchors_unchanged(state, packet, records):
         require(encode(state["issues"].get(key)) == encode(saved["bindings"].get(key)))
 
 
-def _readout(paths, state, packet, now, *, initial):
+def _readout(paths, state, packet, now, source, *, initial):
     require(state["phase"] == ("enrollment" if initial else "queries"))
     require((state["preflight"] is None) == initial and state["closed"] is None)
     require(packet["scoped"] is True and packet["collector"] == state["collector"]
             and packet["key_scope"] == state["key_scope"])
-    records = snapshot(paths.intake, state["issues"], now)
+    captured = source["captured_at"]
+    require(state["last"] <= captured <= now)
+    records = snapshot(paths.intake, state["issues"], now, digest=source["sha256"])
     rows = adjudicate(state, packet, records, now)
-    cut = dict(at=now, records=records, packet=packet)
+    # An old export never gains authority as an unused ticket ages. The
+    # independently checked source cut must already establish nonredemption.
+    for key, row in packet["visits"].items():
+        if key in records:
+            require(records[key]["received_at"] <= captured)
+        elif key in state["issues"]:
+            require(state["issues"][key]["valid_until"] <= captured)
+    # Seal the canonical content and acquisition time. The binary digest is
+    # consumed with the witness so no obsolete copy survives a withdrawal.
+    cut = dict(at=now, captured_at=captured, records=records, packet=packet)
     if initial:
         starts = packet["visits"]
         require(all(k in starts or t["released"] is None for k, t in state["issues"].items()))
@@ -188,10 +206,12 @@ def _verify(state, packet):
     state["phase"] = "reviewed"
     inv = state["inventory"]
     clustered = len({x["household"] for x in inv.values()}) < len(inv)
-    return dict(result, clustered=clustered, source="witnessed_diagnostic",
-                review_next_stage=not clustered and result["decision"]["stage"] == "review_only")
+    return dict(result, clustered=clustered, review_next_stage=(
+        state["collector"] == COLLECTOR and not clustered
+        and result["decision"]["stage"] == "review_only"))
 def _status(state):
-    return dict(phase=state["phase"], paused=state["paused"], pending=state["pending"],
+    source = "synthetic" if state["collector"] == REHEARSAL else "witnessed_diagnostic"
+    return dict(phase=state["phase"], source=source, paused=state["paused"], pending=state["pending"],
                 removed_slots=len(state["withdrawn"]), qualification="blocked")
 
 
@@ -203,20 +223,31 @@ def _load(paths):
     return state, guard
 
 
-def _barrier(paths):
-    # Do not rely on a perfect previous seal to honor a removal request.
-    # No old digest may survive in the independent tombstone.
-    abandoned = paths.guard.with_suffix(".next")
-    if os.path.lexists(abandoned):
-        storage.remove(abandoned)
-    storage.publish(paths.guard, dict(phase="deleting", pending=True), barrier=True)
+def _erase(paths, successor=None):
+    # The independent marker outlives a damaged guard and a torn publication.
+    # A partial cleanup never leaves an earlier version eligible for review.
+    paths.mark_removal()
+    try:
+        abandoned = paths.guard.with_suffix(".next")
+        if os.path.lexists(abandoned):
+            storage.remove(abandoned)
+        storage.publish(paths.guard, dict(phase="deleting", pending=True), barrier=True)
+        paths.discard(all_data=successor is None)
+        if successor is None:
+            tombstone = dict(phase="retired", generation=secrets.randbits(63)+1, pending=True)
+            storage.publish(paths.guard, tombstone)
+        else:
+            paths.commit(successor, _guard(successor))
+    except _REFUSALS:
+        # No trustworthy successor exists. Even when one path is unsafe,
+        # attempt every remaining deletion, leaving the stop marker in place.
+        paths.discard(all_data=True)
+        raise
+    storage.remove(paths.pending)
 
 
 def _retire(paths):
-    _barrier(paths)
-    paths.discard(all_data=True)
-    tombstone = dict(phase="retired", generation=secrets.randbits(63)+1, pending=True)
-    storage.publish(paths.guard, tombstone)
+    _erase(paths)
     return dict(phase="retired", pending=True, qualification="blocked")
 
 
@@ -251,12 +282,10 @@ def _withdraw(paths, packet, now):
         return _retire(paths)
     subset = [p for p in plan if p["slot"] == slot]
     require(subset)
-    if slot in state["withdrawn"]:
-        return _status(state)
-    _barrier(paths)
-    paths.discard(all_data=False)
-    state["withdrawn"].append(slot)
-    del state["inventory"][slot]
+    repeated = slot in state["withdrawn"]
+    if not repeated:
+        state["withdrawn"].append(slot)
+        del state["inventory"][slot]
     for p in subset:
         v = p["visit"]
         state["issues"].pop(v, None)
@@ -269,15 +298,15 @@ def _withdraw(paths, packet, now):
                 cut["packet"]["visits"][v] = dict(dict.fromkeys(VISIT), outcome="withdrawn")
     if any(p["case"] == "anchor" for p in subset):
         state["phase"] = "stopped"
-    elif state["phase"] == "reviewed":
+    elif state["phase"] == "reviewed" and not repeated:
         state["phase"] = "closed"
     state.update(pending=True, paused=True, last=max(now, state["last"]),
                  generation=state["generation"]+1)
-    paths.commit(state, _guard(state))
+    _erase(paths, state)
     return _status(state)
 
 
-def _transition(paths, state, action, packet, now):
+def _transition(paths, state, action, packet, now, source):
     if action == "confirm":
         require(state["pending"])
         _attest(packet, "source_removed", "copies_removed", "restore_checked")
@@ -304,7 +333,7 @@ def _transition(paths, state, action, packet, now):
                 _issue(state, packet, now)
             else:
                 require(action in ("preflight", "close"))
-                return _readout(paths, state, packet, now, initial=action == "preflight")
+                return _readout(paths, state, packet, now, source, initial=action == "preflight")
     return {}
 
 
@@ -319,6 +348,9 @@ def _operate(paths, action, packet):
         except _REFUSALS:
             now = 0
         return _withdraw(paths, packet, now)
+    if os.path.lexists(paths.pending):
+        _retire(paths)
+        raise StudyError("Interrupted removal")
     guard = storage.read(paths.guard) if os.path.lexists(paths.guard) else {}
     if guard.get("phase") == "deleting":
         _retire(paths)
@@ -339,12 +371,13 @@ def _operate(paths, action, packet):
             raise StudyError("Expired wave")
         require(state["last"] <= now or action == "pause")
         require(state["policy"] == _policy(state["study"]))
+        if action not in ("preflight", "close", "pause"):
+            require(not os.path.lexists(paths.intake))
         if action == "status":
             require(not packet)
             return _status(state)
-        if action != "pause":
-            _witness(paths, guard, action, packet)
-        result = _transition(paths, state, action, packet, now)
+        source = None if action == "pause" else _witness(paths, guard, action, packet)
+        result = _transition(paths, state, action, packet, now, source)
     state.update(last=max(now, state["last"]), generation=state["generation"]+1)
     paths.commit(state, _guard(state), consumed=action in ("preflight", "close"))
     return dict(_status(state), **result)

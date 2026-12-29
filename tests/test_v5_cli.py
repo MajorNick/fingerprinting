@@ -94,3 +94,8 @@ class Commands(unittest.TestCase):
             self.assertEqual((home/"wave.json").read_bytes(), state)
             self.assertTrue(json.loads(self.output("retire", stdin=b"{}", env=env))["pending"])
             self.assertFalse((home/"wave.json").exists())
+    def test_export_witness_forms_require_independent_inventory_and_time(self):
+        for action in ("preflight", "close"):
+            envelope = json.loads(self.output("template", action, "--study", "pilot", "--witness"))
+            self.assertEqual(envelope["snapshot"], {"sha256": None, "captured_at": None})
+            self.assertNotIn("snapshot", envelope["packet"])

@@ -231,7 +231,7 @@ footer p+p{margin-top:6px}strong{font-weight:680}
   <section class="panel" id="bookings" role="tabpanel" aria-labelledby="tab-bookings" tabindex="0" hidden>
     <div class="box">
       <div class="split"><div class="heading"><h2>Version comparisons</h2>
-      <p id="booking-note">Supervised booking checks measure four-group agreement with the same start. They cannot tell us how many other browsers would also match.</p></div></div>
+      <p id="booking-note" aria-live="polite">Supervised booking checks measure four-group agreement with the same start. They cannot tell us how many other browsers would also match.</p></div></div>
       <div class="filters">
         <label>Version<select id="version"></select></label>
         <label>Browser group<select id="platform"></select></label>
@@ -406,9 +406,6 @@ function agreement(equal,n,scheduled){
 }
 function bookings(){
   const series=D.supervised.filter(b=>matches("version",b.version));
-  const all=series.flatMap(b=>b.cells);
-  options("platform",[["all","All browsers"],...unique(all,"platform")]);
-  options("os",[["all","All systems"],...unique(all.filter(c=>matches("platform",c.platform)),"os")]);
   const summary=[],network=[],systems=[];
   for(const b of series){
     const slice=b.cells.filter(c=>matches("platform",c.platform)&&matches("os",c.os)&&matches("mode",c.start));
@@ -449,6 +446,7 @@ function pairs(){
 }
 function synthetic(){
   const chosen=$("exercise").value,ex=D.synthetic[chosen],report=ex.metrics,all=report.enrollment.all;
+  const prior=$("stratum").value;
   const groups={all:report.cases};
   for(const [platform,systems] of Object.entries(report.strata))
     for(const [os,cells] of Object.entries(systems)) groups[platform+" / "+os]=cells;
@@ -457,6 +455,10 @@ function synthetic(){
   $("simulation-status").textContent=ex.preflight==="stop"
     ? "Stop at preflight. Only four starts were unique. The outcomes below replay the V4 example after that stop solely to check the software. The example includes a wrong return and an unseen link."
     : "Idealized pilot. Every comparison succeeds by construction. This exercise supplies no independent evidence and cannot authorize progression.";
+  if(prior && !(prior in groups)){
+    $("simulation-status").textContent+=" "+prior+" is unavailable here. The result group reset to all "+
+      report.cases.U.planned+" queries per case.";
+  }
   const outcomes=[],reasons=[];
   cases.forEach((key,i)=>{
     const c=filtered[key],n=c.eligible,u=key==="U",r=c.reasons;
@@ -539,7 +541,20 @@ function planner(){
   const risk=upper(n,miss,m),limit=u?risk:1-risk;
   const quotaRisk=Math.min(1,Math.max(risk,(miss+1)/n)),quotaLimit=u?quotaRisk:1-quotaRisk;
   const clears=u?limit<.001:limit>.9;
-  const display=x=>u&&x>0&&x<.002?(x*100).toFixed(6)+"%":percent(x);
+  const display=x=>{
+    const threshold=u ? .001 : .90;
+    if(x===threshold)return percent(x);
+    if((u&&x>0&&x<.002)||Math.abs(x-threshold)<.0001){
+      // Preserve strict inequalities even when a displayed limit is close
+      // enough to round to the target in a two-decimal presentation.
+      for(let d=6;d<=10;d++){
+        const rounded=(x*100).toFixed(d);
+        if(rounded!==(threshold*100).toFixed(d))return rounded+"%";
+      }
+      return (x<threshold?"< ":"> ")+percent(threshold);
+    }
+    return percent(x);
+  };
   $("limit").textContent=display(limit);
   $("estimate").textContent=display(events/n);
   $("interval").textContent=display(1-upper(n,n-events,2))+" – "+display(upper(n,events,2));
@@ -589,6 +604,9 @@ function reset(){
   options("gallery",D.field.galleries.map(n=>[String(n),fmt(n)]),"100");
   options("gap",D.field.gaps.map((gap,i)=>[gap,gapNames[i]]),D.field.gaps[0]);
   options("version",[["all","All versions"],...unique(D.supervised,"version")],"all");
+  const all=D.supervised.flatMap(b=>b.cells);
+  options("platform",[["all","All browsers"],...unique(all,"platform")],"all");
+  options("os",[["all","All systems"],...unique(all,"os")],"all");
   options("population",["All","Android",["WINNT","Windows"],["Darwin","macOS"],"Linux"],"All");
   options("family",Object.keys(D.planning),"5");
   table("planning",Object.entries(D.planning).map(([n,p])=>tr(familyNames[n],n,p.returns,fmt(p.unseen),p.out_of_500)));
