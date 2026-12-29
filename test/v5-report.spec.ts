@@ -183,3 +183,31 @@ test("the displayed precision resolves adjacent strict return thresholds", async
   await expect(page.locator("#numerical")).toContainText("Falls short")
   await expect(page.locator("#limit")).toHaveText("89.999388%")
 })
+test("long selected labels stay legible on small phones and tablets", async ({ page }) => {
+  for (const name of ["Field", "Bookings", "Synthetic"]) {
+    await select(page, name)
+    if(name === "Synthetic") await page.selectOption("#exercise", "pilot")
+    for(const width of [320,390,600,760,1360]){
+      await page.setViewportSize({width, height:844})
+      const clipped = await page.locator("select:visible").evaluateAll(controls => {
+        const failures: string[] = []
+        for (const control of controls as HTMLSelectElement[]) {
+          const label = document.createElement("span")
+          label.style.cssText = "position:absolute;display:inline-block;white-space:nowrap"
+          const style = getComputedStyle(control)
+          label.style.font = style.font
+          document.body.append(label)
+          const room = control.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+          for (const option of control.options) {
+            label.textContent = option.textContent
+            if (label.offsetWidth > room + 1) failures.push(control.id + " " + label.textContent)
+          }
+          label.remove()
+        }
+        return failures
+      })
+      expect(clipped, name+" at "+width).toEqual([])
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    }
+  }
+})

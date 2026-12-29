@@ -67,6 +67,9 @@ h1{font-size:clamp(40px,4.45vw,63px);margin:13px 0 14px}h2{font-size:33px}h3{fon
 label{display:flex;flex-direction:column;align-items:stretch;font-weight:650;font-size:12px;gap:5px;color:var(--sub)}
 select,input{min-width:127px;max-width:100%;font-size:14px;line-height:1.25;padding:8px 11px;background:#fff;border:1px solid #b9c9bf;font-weight:550;color:var(--ink)}
 select{padding-right:24px}
+#field label{min-width:150px}#field label:last-child{min-width:182px}
+#bookings label{min-width:176px}#bookings label:nth-child(3){min-width:205px}
+#synthetic label{min-width:190px}#synthetic label:last-child{min-width:min(254px,100%)}
 .subline{font-size:13px;margin:12px 0;color:var(--sub)}
 .note,.warning{padding:14px 16px;border-radius:8px;margin:17px 0;font-size:14px;line-height:1.6}
 .note{background:var(--tint)}.warning{background:#faf0d9;color:#674518}
@@ -450,7 +453,11 @@ function synthetic(){
   const groups={all:report.cases};
   for(const [platform,systems] of Object.entries(report.strata))
     for(const [os,cells] of Object.entries(systems)) groups[platform+" / "+os]=cells;
-  options("stratum",[["all","All results"],...Object.keys(groups).slice(1)]);
+  const names=Object.keys(groups).slice(1).map(value=>{
+    const [platform,os]=value.split(" / ");
+    return [value,platform.startsWith(os+" ")?platform:value];
+  });
+  options("stratum",[["all","All results"],...names]);
   const filtered=groups[$("stratum").value];
   $("simulation-status").textContent=ex.preflight==="stop"
     ? "Stop at preflight. Only four starts were unique. The outcomes below replay the V4 example after that stop solely to check the software. The example includes a wrong return and an unseen link."
