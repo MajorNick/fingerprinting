@@ -1,0 +1,11 @@
+slot,outcome,setup,chrome_verified,persistence,first_read,write_readback,same_tab_reload,stop_verified,removal_check,removal_reload
+C01,blocked_before_read,devtools_unavailable,yes,off,,,,yes,,
+C02,held,none,,,,,,,,
+C03,held,none,,,,,,,,
+C04,held,none,,,,,,,,
+C05,held,none,,,,,,,,
+D01,seed,chrome_after_aborted_firefox,yes,off,absent,present,present,yes,,
+D02,absent_after_stop,samsung_internet_then_chrome,yes,off,absent,present,present,yes,,
+D03,present_on_entry,samsung_internet_then_chrome,yes,off,present,,,yes,absent,absent
+D04,stopped_before_slot,none,,,,,,,,
+D05,stopped_before_slot,none,,,,,,,,
