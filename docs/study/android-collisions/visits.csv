@@ -1,0 +1,13 @@
+slot,live_model,android,browser,mode,marker,groups_available,consent,drawing,display_parts,joined,removed,tied_with
+A01,Galaxy S24,16.0,Chrome,normal,fresh,4,study-v1,skipped,omitted,yes,yes,
+A02,Galaxy S26,16.0,Chrome,normal,present,4,study-v1,skipped,omitted,yes,yes,
+A03,Pixel 10,16.0,Chrome,normal,present,4,study-v1,skipped,omitted,yes,yes,A05
+A04,Pixel 10 Pro,16.0,Chrome,normal,present,4,study-v1,skipped,omitted,yes,yes,
+A05,Pixel 9,15.0,Chrome,normal,present,4,study-v1,skipped,omitted,yes,yes,A03
+A06,Pixel 9 Pro,15.0,Chrome,normal,present,4,study-v1,skipped,omitted,yes,yes,
+A07,Galaxy S25,15.0,Chrome,normal,fresh,4,study-v1,skipped,omitted,yes,yes,
+A08,Galaxy S25 Ultra,15.0,Chrome,normal,present,4,study-v1,skipped,omitted,yes,yes,A09 A10
+A09,Galaxy S24 Ultra,14.0,Chrome,normal,present,4,study-v1,skipped,omitted,yes,yes,A08 A10
+A10,Galaxy A35,14.0,Chrome,normal,present,4,study-v1,skipped,omitted,yes,yes,A08 A09
+A11,Pixel 8,14.0,Chrome,normal,present,4,study-v1,skipped,omitted,yes,yes,
+A12,Pixel 8 Pro,14.0,Chrome,normal,present,4,study-v1,skipped,omitted,yes,yes,

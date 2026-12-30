@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-flb6n0Y943ibf55sV0knBoOF9L/+yUHi7vq2aHf/8W4='; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>Fieldbook · Android Chrome collisions</title>
+<style>
+:root{--ink:#143d33;--muted:#4e685f;--line:#d7dfd7;--paper:#fffefa;--green:#0c6250;--mint:#dcf0e6;--gold:#cba962;--orange:#973916;--apricot:#fce9de;--navy:#184439;--serif:Georgia,'Times New Roman',serif}
+*{box-sizing:border-box}
+body{margin:0;background:#f6f5ee;color:var(--ink);font:16px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,p,figure{margin:0}
+h1,h2,h3,.brand{font-family:var(--serif);font-weight:400;line-height:1.06;letter-spacing:-.035em}
+h1{font-size:clamp(37px,5vw,64px);margin:14px 0 18px}
+h2{font-size:clamp(29px,3.2vw,38px);margin:7px 0 13px}
+h3{font-size:26px;margin-bottom:12px}
+.brand{font-size:27px;font-weight:bold}
+.muted,small,figcaption,footer{color:var(--muted)}
+small,figcaption,footer{font-size:14px}
+header{background:var(--paper);border-bottom:1px solid var(--line)}
+main,.nav{max-width:1140px;width:92%;margin:auto}
+.nav,.strip,.filters,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.nav{min-height:70px;padding:14px 0}
+.kicker,.pill,thead,label{font-size:12px;letter-spacing:.095em;font-weight:750;text-transform:uppercase}
+.pill{padding:5px 9px;background:var(--apricot);color:var(--orange);border-radius:6px;display:inline-block}
+.kicker{color:var(--green)}
+.lead,.twocol{display:grid;gap:24px;grid-template-columns:1.25fr 1fr;align-items:center;margin:36px 0 26px}
+.lead p{font-size:17px}
+.block,.mast{border:1px solid var(--line);background:var(--paper);padding:clamp(17px,2.45vw,28px);border-radius:19px;min-width:0}
+.mast{background:#113d34;color:white;border-color:transparent}
+.mast small{color:#ccded5}
+.mast .kicker{color:#e1c382}
+.big{font:clamp(58px,6.5vw,86px)/1 var(--serif);letter-spacing:-.05em}
+.mast .strip{margin:15px 0 19px;gap:12px}
+.callout{padding:14px 18px;background:#f9ece0;border-left:4px solid #b7501c;border-radius:0 10px 10px 0;margin:16px 0 28px;color:#713217}
+p+p{margin-top:11px}
+.filters{justify-content:start;gap:13px 20px;margin:18px 0}
+label{display:flex;align-items:center;gap:10px;color:var(--muted);flex-wrap:wrap}
+select,button{font:600 15px/1.25 system-ui,sans-serif;color:var(--green);padding:10px 14px;border-radius:9px;border:1px solid #a3bbb1;background:white;cursor:pointer}
+button:hover,select:hover,summary:hover{background:#edf6ef}
+:focus-visible{outline:3px solid #b97217;outline-offset:3px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);background:#f1f5ef;border-radius:13px;margin-bottom:18px}
+.stat{display:flex;flex-direction:column;gap:2px;padding:16px}
+.stat b{font:34px/1.1 var(--serif)}
+.stat span{font-size:14px;color:var(--muted)}
+.twocol{grid-template-columns:1fr 1fr;align-items:stretch;gap:18px;margin:18px 0}
+.bands{display:grid;gap:22px;grid-template-columns:1.1fr 1fr;margin:18px 0}
+.bands>*,.twocol>*{min-width:0}
+.items{display:grid;gap:8px;align-content:start}
+.class{border:1px solid var(--line);display:flex;align-items:center;gap:10px;justify-content:space-between;font-size:15px;padding:9px 13px;border-radius:10px}
+.class b{font-weight:620;display:block}
+.class.tie{background:var(--apricot);border-color:#dca58a;color:#843316}
+.class small{font-weight:600;white-space:nowrap}
+.class.tie small{color:var(--orange)}
+#matrix{display:grid;gap:3px;margin:0 auto 12px;font:600 clamp(10px,1.24vw,14px) system-ui;max-width:455px}
+#matrix span,#matrix button{aspect-ratio:1/1;min-width:0;display:grid;place-items:center;border-radius:4px}
+#matrix button{padding:0;font-size:18px;border:0;background:var(--mint);color:var(--green)}
+#matrix button.tie{background:var(--orange);color:#fff}
+#matrix button:hover,#matrix button[aria-pressed=true]{outline:2px solid var(--navy);outline-offset:0}
+#matrix button:focus-visible{outline:3px solid #aa6304;outline-offset:1px;z-index:1}
+#matrix span.diagonal{background:#eef0eb;color:#57736a}
+.legend{display:flex;gap:17px;flex-wrap:wrap;color:var(--muted);font-size:14px;margin:10px 0}
+.legend span:before{content:'';display:inline-block;vertical-align:-1px;width:12px;height:12px;border-radius:3px;background:var(--mint);margin-right:6px}
+.legend .tie:before{background:var(--orange)}
+#pair{padding:12px 15px;border-radius:11px;background:#eff4ed;min-height:76px;margin:12px 0;line-height:1.45;font-size:15px}
+#pair b{display:block}
+figcaption{line-height:1.5}
+.wrap{overflow:auto;max-width:100%;margin:14px 0}
+table{width:100%;border-collapse:collapse;text-align:right;font-size:15px}
+th,td{padding:10px 6px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+thead{color:var(--muted);font-size:11px}
+tbody th{font-weight:610}
+.wrap thead th{white-space:nowrap}
+summary{cursor:pointer;font-weight:670}
+.details{margin-top:18px}
+footer{border-top:1px solid var(--line);margin:25px 0 32px;padding:15px 0}
+@media(max-width:900px){.lead,.twocol,.bands{grid-template-columns:1fr}.lead{margin-top:25px}.stats{grid-template-columns:1fr 1fr}.big{font-size:59px}.stat b{font-size:29px}#matrix{gap:2px}#matrix button{font-size:14px}.nav small{font-size:13px}.stat{padding:13px}.filters label,.filters select{width:100%}.wrap{font-size:13px}}
+@media(max-width:500px){main,.nav{width:94%}.class{font-size:14px}#matrix{font-size:10px}.stat{padding:11px}.stat b{font-size:26px}.stat span{font-size:13px}th,td{font-size:13px;padding:10px 5px}thead th{font-size:10px}.block{padding:15px}h1{font-size:39px}}
+@media print{body{background:white;font-size:11pt}main,.nav{width:100%}.filters,button#reset{display:none}.block,.mast,details,figure{break-inside:avoid}.twocol,.lead{display:block}.block{margin:10pt 0}.mast{background:white;border:1px solid var(--ink);color:var(--ink)}.mast small,.mast .kicker{color:var(--ink)}#matrix{max-width:310px}#matrix button.tie{color:var(--ink);outline:1px solid var(--orange)}#matrix button{font-size:10px}}
+</style>
+</head>
+
+<body>
+<header><div class="nav"><span class="brand">Fieldbook <span class="pill" style="margin-left:8px;background:var(--mint);color:var(--green)">Android</span></span><small>Chrome · BrowserStack Live · 30 Dec 2026 UTC</small></div></header>
+<main>
+<section class="lead" aria-labelledby="title">
+<div><span class="pill">Stop before expansion</span><h1 id="title">Five of twelve configurations tied.</h1>
+<p>One normal Chrome visit on each of 12 Android configurations produced nine combinations. A Pixel pair and a three-way Galaxy tie account for all four equal pairs.</p></div>
+<div class="mast">
+<span class="kicker">If every reading repeated perfectly</span>
+<div class="strip"><div class="big">7/12</div><div style="font:38px var(--serif)">58.3%</div></div>
+<p>At most seven positions could be correctly resolved by exact equality. Five would return “unknown.”</p>
+<p><small>Panel arithmetic only. No return or unseen query was collected.</small></p>
+</div></section>
+<aside class="callout"><b>Only two starts had a fresh marker.</b> The other ten include all five tied entries. The two fresh starts give one unequal pair, too little to test whether ties persist in a clean panel. BrowserStack bookings cannot verify separate physical phones or profiles.</aside>
+<section class="block" aria-labelledby="panelTitle">
+<span class="kicker">Explore the comparisons</span>
+<h2 id="panelTitle">Which configurations tie?</h2>
+<p class="muted">Choose a smaller pool to see which ties disappear. Filters update this section only. The decision above always uses the original twelve positions.</p>
+<div class="filters">
+<label for="scope">Pool
+<select id="scope"><option value="All">All configurations</option><option>Android 16</option><option>Android 15</option><option>Android 14</option><option>Samsung</option><option>Google</option></select></label>
+<label for="mode">Starts
+<select id="mode"><option value="overall">All markers</option><option value="fresh">Fresh only</option></select></label>
+<button type="button" id="reset">Reset</button>
+</div>
+<div aria-live="polite" aria-atomic="true">
+<h3 id="current">All configurations</h3>
+<div class="stats">
+<div class="stat"><b id="count"></b><span id="countLabel"></span></div>
+<div class="stat"><b id="singles"></b><span id="singlesLabel"></span></div>
+<div class="stat"><b id="ties"></b><span id="tiesLabel"></span></div>
+<div class="stat"><b id="collisions"></b><span id="collLabel"></span></div>
+</div>
+<p id="note"></p>
+<p id="classNote" class="muted"></p></div>
+<div class="bands">
+<figure>
+<h3>Pair comparisons</h3>
+<div class="legend"><span class="tie">Equal on all four</span><span>At least one difference</span></div>
+<div id="matrix" role="group" aria-label="Pair comparisons by schedule number"></div>
+<div id="pair" aria-live="polite"></div>
+<figcaption>Choose a cell or use the arrow keys. Numbers refer to the schedule. The grid is symmetric. Each pair counts once, and the diagonal is excluded.</figcaption>
+</figure>
+<div><h3>Shared and single readings</h3>
+<div id="groups" class="items"></div></div>
+</div>
+<div class="twocol">
+<div><h3>Where the ties occur</h3>
+<div class="wrap"><table aria-label="Equal pairs by relationship"><thead><tr><th>Relationship</th><th>Equal pairs</th></tr></thead><tbody id="cuts"></tbody></table></div>
+<small>Each pair appears in one Android row and one manufacturer row. Add only within the same comparison.</small></div>
+<div><h3>What separated pairs?</h3>
+<div class="wrap"><table aria-label="Contributions by group"><thead><tr><th>Group</th><th>Distinct</th><th>Equal pairs</th><th>Only diff.</th></tr></thead><tbody id="signals"></tbody></table></div>
+<small>“Only diff.” counts pairs separated by this group alone. A group can distinguish two entries today and still change on a return.</small></div>
+</div>
+<noscript>The interactive comparison requires local JavaScript. The summary and fixed results are available without it.</noscript>
+</section>
+<section class="twocol">
+<article class="block"><span class="kicker">Fixed comparison</span><h2>Two groups account for the ties</h2>
+<p><b>Pixel 10 and Pixel 9</b> shared a reading across Android 16 and 15. That makes one equal pair.</p>
+<p><b>Galaxy S25 Ultra, S24 Ultra and A35</b> shared a second reading on Android 15, 14 and 14 respectively. Three models make three equal pairs.</p>
+<p>Three of the four equal pairs cross Android releases. In separate pools for each release, those three would be invisible.</p>
+<p class="muted">No drawing or display breakdown was requested. The four groups were environment, display, hardware and region. A tie means all four agreed.</p>
+</article>
+<article class="block"><span class="kicker">Quality check</span><h2>What the marker tells us</h2>
+<p>The Galaxy S24 and S25 were the only fresh starts. They differed in hardware alone. Ten visits reported a pre-existing copy of the same fixed session cookie, despite the persistence switch being off.</p>
+<p>The planned S24 and S26 check differed only in region, which combines language settings and time zone. In the earlier run the four groups agreed. Both runs flagged the S26 marker.</p>
+<p class="muted">We cannot attribute the difference to a specific setting, prove a profile was reused, or infer the cause of a marker. Clean starts and distinct devices are separate questions.</p>
+</article>
+</section>
+<section class="block">
+<span class="kicker">Decision · Original 12 positions</span>
+<h2>Keep the 50-configuration benchmark on hold.</h2>
+<p>The fixed rule requires all four groups to agree with exactly one entry. Five positions have no possible unique hit. With one perfect repeat per position the rule would fall short of the eleven correct results needed to exceed 90%.</p><p><b>Would changing the weights help?</b> Identical inputs still receive identical scores. Even forcing one answer per combination could get at most nine of these twelve perfect repeats right and would mislabel at least three. No forced decisions were tested.</p>
+<p>First check session isolation using only a constant test cookie on an isolated test page with permission. Keep normal protections and persistence off. A clean control would improve confidence in the test setup. It would leave the observed ties unresolved.</p>
+<details class="details" open>
+<summary>Read the fixed counts</summary>
+<div class="wrap"><table aria-label="Fixed all-marker comparison">
+<thead><tr><th>Pool</th><th>Starts</th><th>Fresh</th><th>Distinct</th><th>Alone</th><th>Tied</th><th>Equal pairs</th></tr></thead>
+<tbody><tr><th>All</th><td>12</td><td>2</td><td>9</td><td>7</td><td>5</td><td>4 / 66</td></tr>
+<tr><th>Android 16</th><td>4</td><td>1</td><td>4</td><td>4</td><td>0</td><td>0 / 6</td></tr>
+<tr><th>Android 15</th><td>4</td><td>1</td><td>4</td><td>4</td><td>0</td><td>0 / 6</td></tr>
+<tr><th>Android 14</th><td>4</td><td>0</td><td>3</td><td>2</td><td>2</td><td>1 / 6</td></tr>
+<tr><th>Samsung</th><td>6</td><td>2</td><td>4</td><td>3</td><td>3</td><td>3 / 15</td></tr>
+<tr><th>Google</th><td>6</td><td>0</td><td>5</td><td>4</td><td>2</td><td>1 / 15</td></tr></tbody></table></div>
+<small>Each subset is recomputed by itself. The full panel is the decision pool. Release and manufacturer rows overlap.</small>
+</details>
+<details class="details">
+<summary>Method, limits and deletion</summary>
+<p>We used one supervised normal visit on each scheduled BrowserStack Live configuration. One S26 booking ended before ticket issue. The scheduled replacement supplied its only reading. No submitted visit was repeated or substituted.</p>
+<p>Python pair enumeration, counts by group size and a separate SQLite calculation agreed. All visits had four available groups, a joined consent record and skipped optional checks. The fixed session marker was excluded from comparisons.</p>
+<p>All test bookings ended. Each test ticket and its active linked records were removed, and the temporary local comparison material was discarded. Active-row checks do not cover service logs or recovery history.</p>
+<p>This supervised convenience sample cannot measure private-mode recognition, accuracy after an IP change, the rate of wrong returns or the rate of links on new browsers. The 66 pairs reuse the same twelve entries. Treating them as independent trials would overstate the evidence.</p>
+</details>
+</section>
+<footer><b>Fieldbook · Offline report</b><span>12 supervised visits · 0 return queries · 0 unseen queries</span></footer>
+</main>
+<script>const data={"overall":{"All":{"n":12,"pairs":66,"unique":9,"single":7,"tied":5,"duplicate":2,"largest":3,"equal":4,"classes":[["A01"],["A02"],["A03","A05"],["A04"],["A06"],["A07"],["A08","A09","A10"],["A11"],["A12"]],"markers":{"fresh":2,"present":10},"contrib":[{"group":"Environment","distinct":1,"same":66,"only_difference":0},{"group":"Display","distinct":7,"same":7,"only_difference":24},{"group":"Hardware","distinct":3,"same":30,"only_difference":1},{"group":"Region","distinct":3,"same":45,"only_difference":1}],"cross":{"same_os":[1,18],"cross_os":[3,48],"same_brand":[4,30],"cross_brand":[0,36]}},"Android 16":{"n":4,"pairs":6,"unique":4,"single":4,"tied":0,"duplicate":0,"largest":1,"equal":0,"classes":[["A01"],["A02"],["A03"],["A04"]],"markers":{"fresh":1,"present":3},"contrib":[{"group":"Environment","distinct":1,"same":6,"only_difference":0},{"group":"Display","distinct":3,"same":1,"only_difference":1},{"group":"Hardware","distinct":2,"same":2,"only_difference":0},{"group":"Region","distinct":2,"same":3,"only_difference":1}],"cross":{"same_os":[0,6],"cross_os":[0,0],"same_brand":[0,2],"cross_brand":[0,4]}},"Android 15":{"n":4,"pairs":6,"unique":4,"single":4,"tied":0,"duplicate":0,"largest":1,"equal":0,"classes":[["A05"],["A06"],["A07"],["A08"]],"markers":{"present":3,"fresh":1},"contrib":[{"group":"Environment","distinct":1,"same":6,"only_difference":0},{"group":"Display","distinct":4,"same":0,"only_difference":6},{"group":"Hardware","distinct":1,"same":6,"only_difference":0},{"group":"Region","distinct":1,"same":6,"only_difference":0}],"cross":{"same_os":[0,6],"cross_os":[0,0],"same_brand":[0,2],"cross_brand":[0,4]}},"Android 14":{"n":4,"pairs":6,"unique":3,"single":2,"tied":2,"duplicate":1,"largest":2,"equal":1,"classes":[["A09","A10"],["A11"],["A12"]],"markers":{"present":4},"contrib":[{"group":"Environment","distinct":1,"same":6,"only_difference":0},{"group":"Display","distinct":3,"same":1,"only_difference":0},{"group":"Hardware","distinct":2,"same":2,"only_difference":0},{"group":"Region","distinct":2,"same":3,"only_difference":0}],"cross":{"same_os":[1,6],"cross_os":[0,0],"same_brand":[1,2],"cross_brand":[0,4]}},"Samsung":{"n":6,"pairs":15,"unique":4,"single":3,"tied":3,"duplicate":1,"largest":3,"equal":3,"classes":[["A01"],["A02"],["A07"],["A08","A09","A10"]],"markers":{"fresh":2,"present":4},"contrib":[{"group":"Environment","distinct":1,"same":15,"only_difference":0},{"group":"Display","distinct":2,"same":6,"only_difference":3},{"group":"Hardware","distinct":2,"same":7,"only_difference":1},{"group":"Region","distinct":2,"same":10,"only_difference":1}],"cross":{"same_os":[1,3],"cross_os":[2,12],"same_brand":[3,15],"cross_brand":[0,0]}},"Google":{"n":6,"pairs":15,"unique":5,"single":4,"tied":2,"duplicate":1,"largest":2,"equal":1,"classes":[["A03","A05"],["A04"],["A06"],["A11"],["A12"]],"markers":{"present":6},"contrib":[{"group":"Environment","distinct":1,"same":15,"only_difference":0},{"group":"Display","distinct":5,"same":1,"only_difference":5},{"group":"Hardware","distinct":2,"same":7,"only_difference":0},{"group":"Region","distinct":2,"same":10,"only_difference":0}],"cross":{"same_os":[0,3],"cross_os":[1,12],"same_brand":[1,15],"cross_brand":[0,0]}}},"fresh":{"All":{"n":2,"pairs":1,"unique":2,"single":2,"tied":0,"duplicate":0,"largest":1,"equal":0,"classes":[["A01"],["A07"]],"markers":{"fresh":2},"contrib":[{"group":"Environment","distinct":1,"same":1,"only_difference":0},{"group":"Display","distinct":1,"same":1,"only_difference":0},{"group":"Hardware","distinct":2,"same":0,"only_difference":1},{"group":"Region","distinct":1,"same":1,"only_difference":0}],"cross":{"same_os":[0,0],"cross_os":[0,1],"same_brand":[0,1],"cross_brand":[0,0]}},"Android 16":{"n":1,"pairs":0,"unique":1,"single":1,"tied":0,"duplicate":0,"largest":1,"equal":0,"classes":[["A01"]],"markers":{"fresh":1},"contrib":[{"group":"Environment","distinct":1,"same":0,"only_difference":0},{"group":"Display","distinct":1,"same":0,"only_difference":0},{"group":"Hardware","distinct":1,"same":0,"only_difference":0},{"group":"Region","distinct":1,"same":0,"only_difference":0}],"cross":{"same_os":[0,0],"cross_os":[0,0],"same_brand":[0,0],"cross_brand":[0,0]}},"Android 15":{"n":1,"pairs":0,"unique":1,"single":1,"tied":0,"duplicate":0,"largest":1,"equal":0,"classes":[["A07"]],"markers":{"fresh":1},"contrib":[{"group":"Environment","distinct":1,"same":0,"only_difference":0},{"group":"Display","distinct":1,"same":0,"only_difference":0},{"group":"Hardware","distinct":1,"same":0,"only_difference":0},{"group":"Region","distinct":1,"same":0,"only_difference":0}],"cross":{"same_os":[0,0],"cross_os":[0,0],"same_brand":[0,0],"cross_brand":[0,0]}},"Android 14":{"n":0,"pairs":0,"unique":0,"single":0,"tied":0,"duplicate":0,"largest":0,"equal":0,"classes":[],"markers":{},"contrib":[{"group":"Environment","distinct":0,"same":0,"only_difference":0},{"group":"Display","distinct":0,"same":0,"only_difference":0},{"group":"Hardware","distinct":0,"same":0,"only_difference":0},{"group":"Region","distinct":0,"same":0,"only_difference":0}],"cross":{"same_os":[0,0],"cross_os":[0,0],"same_brand":[0,0],"cross_brand":[0,0]}},"Samsung":{"n":2,"pairs":1,"unique":2,"single":2,"tied":0,"duplicate":0,"largest":1,"equal":0,"classes":[["A01"],["A07"]],"markers":{"fresh":2},"contrib":[{"group":"Environment","distinct":1,"same":1,"only_difference":0},{"group":"Display","distinct":1,"same":1,"only_difference":0},{"group":"Hardware","distinct":2,"same":0,"only_difference":1},{"group":"Region","distinct":1,"same":1,"only_difference":0}],"cross":{"same_os":[0,0],"cross_os":[0,1],"same_brand":[0,1],"cross_brand":[0,0]}},"Google":{"n":0,"pairs":0,"unique":0,"single":0,"tied":0,"duplicate":0,"largest":0,"equal":0,"classes":[],"markers":{},"contrib":[{"group":"Environment","distinct":0,"same":0,"only_difference":0},{"group":"Display","distinct":0,"same":0,"only_difference":0},{"group":"Hardware","distinct":0,"same":0,"only_difference":0},{"group":"Region","distinct":0,"same":0,"only_difference":0}],"cross":{"same_os":[0,0],"cross_os":[0,0],"same_brand":[0,0],"cross_brand":[0,0]}}},"first":["same","same","same","different"],"observations":[{"slot":"A01","model":"Galaxy S24","android":"16","manufacturer":"Samsung","marker":"fresh","groups":["available","available","available","available"]},{"slot":"A02","model":"Galaxy S26","android":"16","manufacturer":"Samsung","marker":"present","groups":["available","available","available","available"]},{"slot":"A03","model":"Pixel 10","android":"16","manufacturer":"Google","marker":"present","groups":["available","available","available","available"]},{"slot":"A04","model":"Pixel 10 Pro","android":"16","manufacturer":"Google","marker":"present","groups":["available","available","available","available"]},{"slot":"A05","model":"Pixel 9","android":"15","manufacturer":"Google","marker":"present","groups":["available","available","available","available"]},{"slot":"A06","model":"Pixel 9 Pro","android":"15","manufacturer":"Google","marker":"present","groups":["available","available","available","available"]},{"slot":"A07","model":"Galaxy S25","android":"15","manufacturer":"Samsung","marker":"fresh","groups":["available","available","available","available"]},{"slot":"A08","model":"Galaxy S25 Ultra","android":"15","manufacturer":"Samsung","marker":"present","groups":["available","available","available","available"]},{"slot":"A09","model":"Galaxy S24 Ultra","android":"14","manufacturer":"Samsung","marker":"present","groups":["available","available","available","available"]},{"slot":"A10","model":"Galaxy A35","android":"14","manufacturer":"Samsung","marker":"present","groups":["available","available","available","available"]},{"slot":"A11","model":"Pixel 8","android":"14","manufacturer":"Google","marker":"present","groups":["available","available","available","available"]},{"slot":"A12","model":"Pixel 8 Pro","android":"14","manufacturer":"Google","marker":"present","groups":["available","available","available","available"]}]};
+const find=id=>document.getElementById(id);
+const number=slot=>slot.slice(1);
+const observations=Object.fromEntries(data.observations.map(v=>[v.slot,v]));
+const pct=(a,b)=>b?(100*a/b).toFixed(1)+"%":"—";
+const fraction=(a,b)=>b?a+"/"+b+" · "+pct(a,b):"No pairs";
+const caption=s=>observations[s].model+" · Android "+observations[s].android;
+const text=(id,value)=>{find(id).textContent=value};
+const make=(el,value,cls)=>{const x=document.createElement(el);if(value!==undefined)x.textContent=value;if(cls)x.className=cls;return x};
+function draw(){
+ const scope=find("scope").value, mode=find("mode").value;
+ const v=data[mode][scope], slots=v.classes.flat().sort(), group=Object.fromEntries(v.classes.flatMap((c,idx)=>c.map(id=>[id,idx])));
+ text("current",(scope==="All"?"All configurations":scope)+(mode==="fresh"?" · Fresh only":" · All markers"));
+ text("count",v.n+" of "+data.overall[scope].n);
+ text("singles",v.n?v.single+" / "+v.n:"—");
+ text("ties",v.n?v.tied+" / "+v.n:"—");
+ text("collisions",v.pairs?v.equal+" / "+v.pairs:"—");
+ text("countLabel",mode==="fresh"?"fresh starts":"complete readings");
+ text("singlesLabel",v.n?"alone · "+pct(v.single,v.n):"alone");
+ text("tiesLabel",v.n?"in ties · "+pct(v.tied,v.n):"in ties");
+ text("collLabel",v.pairs?"equal pairs · "+pct(v.equal,v.pairs):"no comparable pairs");
+ text("classNote",!v.n?"No evidence in this subset.":v.unique+" distinct combinations. "+v.duplicate+" shared by multiple configurations. Largest group size "+v.largest+".");
+ const rows=find("groups");rows.replaceChildren();
+ const ordered=[...v.classes].sort((a,b)=>b.length-a.length||a[0].localeCompare(b[0]));
+ for(const c of ordered){
+   const row=make("div",undefined,"class"+(c.length>1?" tie":"")), names=make("div");
+   for(const s of c)names.append(make("b",number(s)+"  "+observations[s].model),make("small","Android "+observations[s].android+" · marker "+observations[s].marker));
+   row.append(names,make("small",c.length>1?c.length+" tied":"Alone"));rows.append(row);
+ }
+ if(!v.n)rows.append(make("p","No complete readings in this selection."));
+ const matrix=find("matrix");matrix.replaceChildren();
+ matrix.style.gridTemplateColumns="repeat("+(slots.length+1)+",minmax(0,1fr))";
+ matrix.style.maxWidth=Math.min(455,(slots.length+1)*44)+"px";
+ const note=find("pair");note.replaceChildren();let example=null,first=null,selected=null;const cells=new Map();
+ matrix.append(make("span",""));
+ for(const s of slots)matrix.append(make("span",number(s)));
+ for(const a of slots){
+  matrix.append(make("span",number(a)));
+  for(const b of slots){
+   if(a===b){matrix.append(make("span","–","diagonal"));continue}
+   const same=group[a]===group[b],btn=make("button",same?"=":"·",same?"tie":"");
+   btn.type="button";btn.tabIndex=-1;
+   const row=slots.indexOf(a),col=slots.indexOf(b);
+   cells.set(row+","+col,btn);
+   const title=caption(a)+" and "+caption(b);
+   btn.setAttribute("aria-label",title+(same?" share all four groups":" differ in at least one group"));
+   btn.setAttribute("aria-pressed","false");
+   const show=()=>{
+     if(selected){selected.tabIndex=-1;selected.setAttribute("aria-pressed","false")}
+     selected=btn;btn.tabIndex=0;
+     btn.setAttribute("aria-pressed","true");
+     note.replaceChildren(make("b",title),make("span",same?"All four groups agree. The exact rule cannot separate these entries.":"At least one group differs. This says nothing about future stability."));
+   };
+   btn.addEventListener("click",show);
+   btn.addEventListener("keydown",event=>{
+     const step={ArrowRight:[0,1],ArrowLeft:[0,-1],ArrowDown:[1,0],ArrowUp:[-1,0]}[event.key];
+     if(!step||event.altKey||event.metaKey||event.ctrlKey)return;
+     event.preventDefault();
+     let r=row,c=col;
+     do {r=(r+step[0]+v.n)%v.n;c=(c+step[1]+v.n)%v.n}while(r===c);
+     const next=cells.get(r+","+c);next.focus();next.click();
+   });
+   if(!first)first=show;if(same&&!example)example=show;
+   matrix.append(btn);
+  }
+ }
+ if(example||first)(example||first)();else text("pair","At least two readings are needed for a comparison.");
+ const body=find("signals");body.replaceChildren();
+ for(const c of v.contrib){
+  const tr=make("tr");tr.append(make("th",c.group),make("td",c.distinct),make("td",v.pairs?c.same+" / "+v.pairs:"—"),make("td",v.pairs?c.only_difference:"—"));body.append(tr);
+ }
+ const cuts=find("cuts");cuts.replaceChildren();
+ for(const [key,label] of [["same_os","Same Android release"],["cross_os","Different releases"],["same_brand","Same manufacturer"],["cross_brand","Different manufacturers"]]){
+  const tr=make("tr");tr.append(make("th",label),make("td",fraction(...v.cross[key])));cuts.append(tr);
+ }
+ text("note",mode==="fresh"?"Only starts with a fresh marker. This smaller selection cannot validate a clean 12-position panel.":"All complete readings. A marker was already present in "+(v.markers.present||0)+" of these "+v.n+" visits.");
+}
+for(const e of ["scope","mode"])find(e).addEventListener("change",draw);
+find("reset").addEventListener("click",()=>{find("scope").value="All";find("mode").value="overall";draw()});
+draw();</script>
+</body>
+</html>
