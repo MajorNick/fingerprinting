@@ -1,0 +1,6 @@
+slot,manufacturer,model,android,browser,mode,transition
+D01,Google,Pixel 9,15,Chrome,normal,seed
+D02,Samsung,Galaxy S25,15,Chrome,normal,Google to Samsung
+D03,Samsung,Galaxy S25,15,Chrome,normal,Samsung to Samsung
+D04,Google,Pixel 9,15,Chrome,normal,Samsung to Google
+D05,Google,Pixel 9,15,Chrome,normal,Google to Google
