@@ -1,0 +1,6 @@
+slot,manufacturer,model,android,browser,mode,transition
+C01,Google,Pixel 10,16,Chrome,normal,seed
+C02,Samsung,Galaxy S24,16,Chrome,normal,Google to Samsung
+C03,Samsung,Galaxy S24,16,Chrome,normal,Samsung to Samsung
+C04,Google,Pixel 10,16,Chrome,normal,Samsung to Google
+C05,Google,Pixel 10,16,Chrome,normal,Google to Google
