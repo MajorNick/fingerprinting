@@ -7,7 +7,7 @@ from .protocol import positions
 
 ABSENT = ("collection_failed", "private_unavailable", "storage_rejected", "continuity_lost",
           "declined", "withdrawn", "unavailable_configuration", "not_attempted", "cancelled",
-          "launch_failed", "expired", "interrupted")
+          "launch_failed", "expired", "interrupted", "missed_window")
 ATTEMPTED = ("accepted", "collection_failed", "storage_rejected", "continuity_lost", "cancelled")
 MIN_GAP, MAX_GAP = 30, 600
 

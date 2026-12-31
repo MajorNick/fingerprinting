@@ -55,6 +55,7 @@ def stop(home, state, action, packet):
                                for i in state["issues"]]
         else:
             state["phase"] = "restoring"
+    state.pop("return_clock", None)
     remove(home/"analysis.json")
     state.update(code=None, closed=None, interrupted=True, pause="interruption" if settle_other else None)
     if state["gallery"]:

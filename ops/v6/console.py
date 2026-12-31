@@ -79,7 +79,7 @@ def form(home, action, ask=question):
                     catalog=confirm("Back at catalog"))
     if action == "skip":
         return dict(status=ask("Terminal disposition for the next unissued position"))
-    if action in ("verify-intake", "verify-issue", "verify-cleanup"):
+    if action in ("verify-intake", "verify-issue", "verify-cleanup", "check-window"):
         return dict(snapshot=proof())
     if action == "reconcile":
         status = ask("Disposition (accepted, expired_unused or reason for non-use)")

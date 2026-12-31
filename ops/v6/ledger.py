@@ -11,12 +11,12 @@ from ops.roster import ROOT
 from ops.v5.storage import decode, publish
 from study.v6 import limits
 from study.v6.types import STORAGE, closed
-from . import intake, storage
+from . import intake, storage, timing
 from .adjudicate import ABSENT, adjudicate, check_context, matches_device_version, strictly_ordered
 from .protocol import digest, manifest, policy
 
 ACTIONS = ("prepare", "verify-intake", "begin", "unavailable", "issue", "sql", "verify-issue", "reveal", "bindings",
-           "uncertain", "reconcile", "skip", "import-booking", "verify-cleanup", "status",
+           "uncertain", "reconcile", "check-window", "skip", "import-booking", "verify-cleanup", "status",
            "checkpoint", "freeze-gallery", "close", "evaluate", "withdraw", "recover", "retire", "pause", "resume")
 TERMINATING = ("retiring", "withdrawing", "restoring")
 EXAMPLE = "fieldbook-v6.example.workers.dev"
@@ -155,8 +155,14 @@ def _marker_unknown(state):
 def _status(state, now):
     phase = state["phase"]
     expired = now >= state["deadline"]
-    ticket_expired = phase in ("issued", "ready") and now >= state["issues"][-1]["ticket"]["valid_until"]
+    window = timing.window(state, now)
+    as_of = max(now, state["updated"])
+    ticket_remaining = None
+    if phase in ("issued", "ready", "uncertain"):
+        ticket_remaining = max(0, state["issues"][-1]["ticket"]["valid_until"] - as_of)
     recovery = []
+    if now < as_of and phase in ("booking", "issued", "ready", "uncertain"):
+        recovery.append("Local clock moved backwards. Stop and verify clock agreement before continuing.")
     marker_unknown = _marker_unknown(state)
     checkpoint = _checkpoint_status(state, now)
     if phase == "setup" and not expired and not marker_unknown:
@@ -192,15 +198,22 @@ def _status(state, now):
             recovery.append("Verify consent, storage, native mode, receipts, cleanup and catalog return. Run checkpoint.")
     if state["interrupted"] and phase == "idle" and not marker_unknown and not expired:
         recovery.append("Collection ended. Close incomplete for a partial review or retire.")
-    blocked = bool(recovery) or ticket_expired
-    if not expired and ticket_expired:
-        recovery.append("Expired ticket. Check delivery, revoke if unused, then audit and reconcile.")
-    elif not expired and not marker_unknown and not state["pause"] and not revoking and phase == "issued":
-        recovery.append("Use the saved issue statement, audit, then verify-issue before reveal.")
-    elif not expired and not marker_unknown and not state["pause"] and not revoking and phase == "ready":
-        recovery.append("After entry, audit then reconcile. Use uncertain immediately for any lost delivery.")
     stopped = marker_unknown or expired or checkpoint.get("availability") in ("stopped", "policy_changed")
-    return dict(panel=state["panel"], source=state["source"], phase=phase, next=None if stopped else _next(state),
+    position = None if stopped else _next(state)
+    blocked = bool(recovery) or ticket_remaining == 0
+    if not expired and ticket_remaining == 0:
+        recovery.append("Expired ticket. Check delivery, revoke if unused, then audit and reconcile.")
+    elif not blocked:
+        blocked, guidance = timing.guidance(window, position, phase)
+        if guidance:
+            recovery.append(guidance)
+        if not blocked and phase == "issued":
+            recovery.append("Use the saved issue statement, audit, then verify-issue before reveal.")
+        elif not blocked and phase == "ready":
+            recovery.append("After entry, audit then reconcile. Use uncertain immediately for any lost delivery.")
+    return dict(panel=state["panel"], source=state["source"], phase=phase, next=position,
+                return_window=window, ticket_remaining_seconds=ticket_remaining,
+                retention_remaining_seconds=max(0, state["deadline"]-as_of),
                 planned=len(state["planned"]), reconciled=len(state["records"]),
                 finished_bookings=state["cursor"], expired=expired, blocked=blocked,
                 recovery=recovery, deadline=state["deadline"], **checkpoint,
@@ -261,8 +274,16 @@ def _issue(state, now):
             require(all(i["context"]["teardown"] for i in prior if i["position"].endswith("-S")))
         require(all(state["records"].get(slot+"-"+s, {}).get("status") not in
                     ("interrupted", "continuity_lost", "withdrawn") for s in "SR"))
+    timing.invitation_limit(state, p, now)
     intake.issue(state, p, now)
     state["phase"] = "issued"
+
+
+def _audit_booking(state, snapshot, now):
+    verified = intake.audit(state, snapshot, now)
+    if "return_clock" in state:
+        state["return_clock"]["audit"] = snapshot["at"]
+    return verified
 
 
 def _reconcile(state, packet, now):
@@ -271,7 +292,7 @@ def _reconcile(state, packet, now):
     ticket, p = item["ticket"], item["position"]
     require(p == _next(state))
     snapshot = packet["snapshot"]
-    match = intake.audit(state, snapshot, now)[ticket["digest"]]
+    match = _audit_booking(state, snapshot, now)[ticket["digest"]]
     status = packet["status"]
     if item.get("receipt_mismatch"):
         require(status == "accepted" and packet.get("delivery") == "confirmed")
@@ -289,6 +310,8 @@ def _reconcile(state, packet, now):
             if packet["receipt"] != match["receipt"]:
                 raise ReceiptMismatch("Receipt mismatch")
         require(all(i.get("receipt") != match["receipt"] for i in state["issues"]))
+        if p.endswith("-S") and not state["interrupted"]:
+            state["return_clock"] = dict(start=match["record"]["at"], audit=snapshot["at"])
         item.update(state="accepted", receipt=match["receipt"], seal=digest(match["record"]),
                     context=context, delivery=packet["delivery"])
     else:
@@ -309,9 +332,14 @@ def _reconcile(state, packet, now):
             booking.setdefault("storage_stops", {})[p] = stop
         else:
             closed(packet, ("status", "snapshot"))
-            require(status in ABSENT and status != "withdrawn")
+            require(status in ABSENT and status not in ("withdrawn", "missed_window"))
         item.update(state="expired_unused" if status == "expired_unused" else "revoked",
                     revoked_at=match["revoked_at"])
+    if p.endswith("-P"):
+        state.pop("return_clock", None)
+        # A P ticket's full 900-second lifetime exceeds the return window.
+        if status == "expired_unused":
+            status = "expired"
     if status != "expired_unused":
         state["records"][p] = dict(status=status)
     item.pop("revoking", None)
@@ -400,21 +428,21 @@ def _report(home, state):
     return dict(complete=result["complete"], recommendation=result["recommendation"])
 
 
-def _display(state, action):
+def _display(state, action, since, until):
     # Never return the key, nonce or code through stdout, exceptions, arguments or a URL.
     if action == "reveal":
-        require(state["phase"] == "ready" and state["code"] and
-                state["issues"][-1]["ticket"]["valid_until"] > int(time.time()))
         text = state["code"]
     else:
         require(state["phase"] == "idle" and not state["issues"] and state["key"])
         text = "V6_KEY  " + state["key"] + "\nV6_NONCE  " + state["nonce"]
     with open("/dev/tty", "w", encoding="utf8") as terminal, open("/dev/tty", encoding="utf8") as prompt:
-        require(terminal.isatty())
+        now = time.time()
+        require(terminal.isatty() and since <= now < until)
+        timeout = min(45, until-now)
         try:
             terminal.write("\x1b[?1049h\x1b[2J\x1b[H" + text + "\nPress Enter to hide.\n")
             terminal.flush()
-            if select.select([prompt], [], [], 45)[0]:
+            if select.select([prompt], [], [], timeout)[0]:
                 prompt.readline()
         finally:
             terminal.write("\x1b[2J\x1b[?1049l")
@@ -425,7 +453,8 @@ def operate(home, action, packet, *, now=None, mock_release=None):
     """Every call opens, locks and checks the last durable generation before taking a step."""
     from . import cleanup
     require(action in ACTIONS and type(packet) is dict)
-    now = int(time.time()) if now is None else now
+    live_clock = now is None
+    now = int(time.time()) if live_clock else now
     require(type(now) is int and now > 0)
     result = {}
     with storage.locked(home):
@@ -463,11 +492,22 @@ def operate(home, action, packet, *, now=None, mock_release=None):
                 require(checkpoint["availability"] == "ready" and not checkpoint["checkpoint_due"])
             if action in ("reveal", "bindings"):
                 closed(packet, ())
-                _display(state, action)
-                return _status(state, now)
+                until = state["deadline"]
+                if action == "reveal":
+                    require(state["phase"] == "ready" and state["code"])
+                    item = state["issues"][-1]
+                    until = min(item["ticket"]["valid_until"],
+                                timing.invitation_limit(state, item["position"], now, reveal=True))
+                    require(now < until)
+                _display(state, action, now, until)
+                return _status(state, int(time.time()) if live_clock else now)
             if action == "sql":
                 closed(packet, ("kind",))
                 statement = intake.sql(state, packet["kind"])
+                if packet["kind"] == "issue":
+                    item = state["issues"][-1]
+                    require(now < item["ticket"]["valid_until"])
+                    timing.invitation_limit(state, item["position"], now)
                 if packet["kind"] == "revoke":
                     # Hide the ticket and invalidate outstanding audits before making
                     # the revocation statement available, even across a process loss.
@@ -499,9 +539,13 @@ def operate(home, action, packet, *, now=None, mock_release=None):
                 require(state["phase"] == "issued")
                 item = state["issues"][-1]
                 require(not item.get("revoking"))
-                found = intake.audit(state, packet["snapshot"], now)[item["ticket"]["digest"]]
+                found = _audit_booking(state, packet["snapshot"], now)[item["ticket"]["digest"]]
                 require(found == dict(revoked_at=None) and now < item["ticket"]["valid_until"])
                 state.update(phase="ready", deletion_due=True)
+            elif action == "check-window":
+                closed(packet, ("snapshot",))
+                require(state["phase"] == "booking" and "return_clock" in state)
+                _audit_booking(state, packet["snapshot"], now)
             elif action == "uncertain":
                 closed(packet, ())
                 require(state["phase"] in ("ready", "uncertain"))
@@ -518,9 +562,15 @@ def operate(home, action, packet, *, now=None, mock_release=None):
                     raise
             elif action == "skip":
                 closed(packet, ("status",))
-                require(state["phase"] == "booking" and _next(state) and packet["status"] in ABSENT
+                position = _next(state)
+                require(state["phase"] == "booking" and position and packet["status"] in ABSENT
                         and packet["status"] not in ("withdrawn", "collection_failed"))
-                state["records"][_next(state)] = packet
+                if packet["status"] == "missed_window":
+                    require(position.endswith("-P") and "return_clock" in state
+                            and timing.window(state, now)["state"] == "closed")
+                if position.endswith("-P"):
+                    state.pop("return_clock", None)
+                state["records"][position] = packet
             elif action == "import-booking":
                 _import(state, packet, now)
             elif action == "checkpoint":
