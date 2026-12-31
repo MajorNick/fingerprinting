@@ -131,12 +131,14 @@ test("synthetic B01 and B05 cross HTTP and D1, clear the original intake and gat
       expect(gap).toBeLessThan(300);
       elapsed.set(slot,gap!);
       cli("import-booking",{snapshot,marker_cleanup:"removed",contexts_closed:true,catalog:true});
-      expect(cli("status").phase).toBe("cleanup");
+      expect(cli("status")).toMatchObject({phase:"cleanup",checkpoint_bookings:null,primary_still_possible:null});
       expectBlocked("checkpoint",{verified:true});
       expect((await cleanup("cleanup")).phase).toBe("idle");
     }
 
     expect(cli("status")).toMatchObject({checkpoint_due:true,checkpoint_bookings:2,blocked:true,
+      finalized_positions:6,strict_core_comparable:6,strict_enhanced_comparable:6,
+      max_possible_enhanced:48,primary_still_possible:true,
       next:"B02-S",finished_bookings:2,reconciled:6,outstanding:0,qualification:"blocked",serving_enabled:false});
     expectBlocked("begin",next);
     expectBlocked("checkpoint",{verified:false});
