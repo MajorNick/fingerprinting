@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Fieldbook · Site isolation after clearing stored cookies</title>
+<style>
+:root{color-scheme:light;--ink:#123e34;--secondary:#45645a;--rule:#cedcd1;--paper:#fffefa;--mint:#e2f2e9;--rust:#8c3415;--peach:#fbe8d9;--serif:Georgia,"Times New Roman",serif}
+*{box-sizing:border-box}
+body{background:#f6f5ef;color:var(--ink);margin:0;font:16px/1.48 system-ui,sans-serif}
+.wrap{width:min(1056px,92%);margin:auto}
+header{background:var(--paper);border-bottom:1px solid var(--rule)}
+header div,footer div,dl div,.row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+header div{padding:15px 0}
+.brand{font:bold 27px var(--serif);letter-spacing:-.045em}
+small,footer,article p,details p{color:var(--secondary);font-size:14px}
+h1,h2,h3,p,dd,dl{margin:0}
+h1,h2,h3{font:normal 32px/1.08 var(--serif);letter-spacing:-.035em;text-wrap:balance}
+h1{font-size:clamp(36px,4.6vw,59px);max-width:22ch;margin:9px 0 14px}
+h3{font-size:27px;margin:10px 0 14px}
+.eyebrow,.flag{display:inline-block;font-size:12px;font-weight:730;text-transform:uppercase;letter-spacing:.095em}
+.eyebrow{color:var(--secondary)}
+.intro{display:grid;grid-template-columns:1.85fr 1fr;align-items:center;gap:36px;margin:31px 0}
+.intro>div p{max-width:66ch;font-size:17px}
+aside{background:var(--ink);color:var(--paper);padding:23px 24px;border-radius:16px}
+aside .eyebrow{color:#ffdb99}
+aside h2{font-size:34px;margin:9px 0}
+aside p{font-size:15px;color:#e4f1e9}
+time{font-variant-numeric:tabular-nums}
+.note{border-left:4px solid #b95022;padding:13px 18px;background:#fcf0e4;color:#72341c;border-radius:0 9px 9px 0;margin:15px 0 22px}
+details{border-top:1px solid var(--rule);padding:13px 0}
+summary{cursor:pointer;font-weight:680}
+summary:focus-visible{outline:3px solid #ba6536;outline-offset:3px}
+details p{margin-top:7px;font-size:15px;max-width:95ch}
+footer div{border-top:1px solid var(--rule);padding:16px 0 25px}
+a{color:var(--ink);text-underline-offset:3px}
+
+fieldset{padding:0;border:0;margin:0;min-inline-size:0}
+legend{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.stages{display:flex;flex-wrap:wrap;gap:5px;margin:16px 0 10px}
+input[type=radio]{position:absolute;clip-path:inset(50%);width:1px;height:1px}
+label{font-size:14px;font-weight:670;cursor:pointer;padding:8px 15px;border-radius:20px;border:1px solid #b6c9bb;background:var(--paper)}
+label:hover{background:var(--mint)}
+input:checked+label{background:var(--ink);border-color:var(--ink);color:white}
+input:focus-visible+label{outline:3px solid #ae521d;outline-offset:2px}
+.panel h3{font-size:22px}
+@supports selector(fieldset:has(input:checked)){
+.panel,.panel h3{display:none}
+fieldset:has(#start:checked) #start-panel,fieldset:has(#seed:checked) #seed-panel,fieldset:has(#reload:checked) #reload-panel,fieldset:has(#end:checked) #end-panel{display:block}
+}
+.panel p{font-size:14px;color:var(--secondary);margin:10px 0 14px}
+table{width:100%;background:var(--paper);border-radius:14px;border:1px solid var(--rule);border-spacing:0;table-layout:fixed;font-size:14px}
+td,th{padding:9px 3px;line-height:1.3;text-align:center}
+thead th{font-size:13px;color:var(--secondary);background:#eaf0e8}
+thead th:first-child{border-top-left-radius:14px}
+thead th:last-child{border-top-right-radius:14px}
+th:first-child{width:215px;text-align:left;padding-left:16px}
+th small{display:block;margin-top:3px;font:12px/1.3 system-ui,sans-serif}
+tbody :is(th,td){border-top:1px solid var(--rule)}
+td span{display:none}
+td b{display:inline-block;padding:4px 8px;border-radius:6px;font-weight:630;font-size:13px}
+.empty{background:var(--mint);color:#174333}
+.control{background:#e1ebf6;color:#174066}
+details{padding:12px 0}
+@media screen and (max-width:885px){
+.intro{grid-template-columns:1fr;gap:16px;margin:20px 0}
+aside{padding:18px}
+aside h2,h2{font-size:28px}
+.intro>div p{font-size:16px}
+table,tbody{display:block;background:transparent;border:0}
+thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 7px;border:1px solid var(--rule);border-radius:12px;margin:9px 0;padding:0 13px 8px;background:var(--paper)}
+tbody th:first-child{width:auto;grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;gap:2px 9px;flex-wrap:wrap;border:0;padding:11px 0}
+th small{margin:0}
+td{display:flex;flex-direction:column;align-items:start;gap:4px;padding:8px 0}
+td span{display:block;color:var(--secondary);font-size:13px}
+}
+@media screen and (max-width:490px){
+header .wrap{gap:2px 12px}
+.stages{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+label{text-align:center;padding:9px 3px}
+tr{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media print{
+@page{size:A4;margin:12mm}
+body{background:#fff;font-size:11pt;line-height:1.3}
+.wrap{width:100%}
+header div{padding:0 0 9px}
+.intro{gap:15px;grid-template-columns:1.5fr 1fr;margin:11px 0}
+.intro>div p,aside p,details p,.panel p,small{font-size:10pt}
+aside{border:1px solid var(--rule);padding:10px}
+aside,aside .eyebrow,aside p{background:white;color:var(--ink)}
+h1{font-size:25pt}aside h2,h2{font-size:17pt}
+.stages,fieldset .panel:not(#start-panel){display:none!important}
+fieldset #start-panel{display:block!important}
+.panel p{margin:7px 0}
+table,thead th,td b{font-size:9pt}
+td,th{padding:5px 2px}
+th:first-child{width:172px;padding-left:6px}
+th small{font-size:8pt}
+.note{margin:10px 0;padding:8px 10px}
+details{padding:7px 0}
+summary{display:block}
+summary:focus-visible{outline:0}
+details::details-content{display:block;content-visibility:visible}
+footer div{padding:8px 0 0}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap"><span class="brand">Fieldbook</span><small>BrowserStack Live · 31 December 2026 · UTC</small></div></header>
+<main class="wrap">
+<section class="intro" aria-labelledby="title">
+<div>
+<span class="eyebrow">Site isolation · Normal Chrome</span>
+<h1 id="title">All six bookings passed the storage checks.</h1>
+<p>Three Galaxy S25 and three Pixel 9 bookings started with no visible Fieldbook data. All five test markers survived a reload in each booking.</p>
+</div>
+<aside aria-label="Observed transitions">
+<span class="eyebrow">Across bookings</span>
+<h2>5 of 5 transitions passed.</h2>
+<p>We requested one clear of stored cookies before the first booking. No marker appeared on any later booking’s first check. Cookie persistence stayed off.</p>
+</aside>
+</section>
+<div class="row"><h2>Storage by booking</h2><small>Android 15.0 · Direct Chrome · No SIM</small></div>
+<fieldset>
+<legend>Select a test phase</legend>
+<div class="stages">
+<input id="start" type="radio" name="stage" aria-controls="start-panel" checked><label for="start">On entry</label>
+<input id="seed" type="radio" name="stage" aria-controls="seed-panel"><label for="seed">After write</label>
+<input id="reload" type="radio" name="stage" aria-controls="reload-panel"><label for="reload">After reload</label>
+<input id="end" type="radio" name="stage" aria-controls="end-panel"><label for="end">Cleanup</label>
+</div>
+<section class="panel" id="start-panel" aria-labelledby="start-title">
+<h3 id="start-title">On entry</h3>
+<p>Each booking was checked before any test write. Gaps run from the previous catalog confirmation to the next launch request.</p>
+<table aria-label="Fieldbook storage checks · On entry"><thead><tr><th scope="col">Booking · UTC</th><th scope="col">Cookies</th><th scope="col">Local storage</th><th scope="col">Session storage</th><th scope="col">IndexedDB</th><th scope="col">Cache Storage</th><th scope="col">Service worker</th></tr></thead>
+<tbody>
+<tr data-phase="entry" data-slot="F01"><th scope="row"><span>F01 · Galaxy S25</span><small><time datetime="2026-12-31T09:53:34Z">09:53:34</time> · 69 s from setup</small></th><td data-field="visible_cookies"><span aria-hidden="true">Cookies</span><b class="empty">Empty</b></td><td data-field="local_storage"><span aria-hidden="true">Local storage</span><b class="empty">Empty</b></td><td data-field="session_storage"><span aria-hidden="true">Session storage</span><b class="empty">Empty</b></td><td data-field="indexed_db"><span aria-hidden="true">IndexedDB</span><b class="empty">Empty</b></td><td data-field="cache_storage"><span aria-hidden="true">Cache Storage</span><b class="empty">Empty</b></td><td data-field="service_worker"><span aria-hidden="true">Service worker</span><b class="empty">Empty</b></td></tr>
+<tr data-phase="entry" data-slot="F02"><th scope="row"><span>F02 · Galaxy S25</span><small><time datetime="2026-12-31T09:55:22Z">09:55:22</time> · 10 s gap</small></th><td data-field="visible_cookies"><span aria-hidden="true">Cookies</span><b class="empty">Empty</b></td><td data-field="local_storage"><span aria-hidden="true">Local storage</span><b class="empty">Empty</b></td><td data-field="session_storage"><span aria-hidden="true">Session storage</span><b class="empty">Empty</b></td><td data-field="indexed_db"><span aria-hidden="true">IndexedDB</span><b class="empty">Empty</b></td><td data-field="cache_storage"><span aria-hidden="true">Cache Storage</span><b class="empty">Empty</b></td><td data-field="service_worker"><span aria-hidden="true">Service worker</span><b class="empty">Empty</b></td></tr>
+<tr data-phase="entry" data-slot="F03"><th scope="row"><span>F03 · Galaxy S25</span><small><time datetime="2026-12-31T09:57:01Z">09:57:01</time> · 10 s gap</small></th><td data-field="visible_cookies"><span aria-hidden="true">Cookies</span><b class="empty">Empty</b></td><td data-field="local_storage"><span aria-hidden="true">Local storage</span><b class="empty">Empty</b></td><td data-field="session_storage"><span aria-hidden="true">Session storage</span><b class="empty">Empty</b></td><td data-field="indexed_db"><span aria-hidden="true">IndexedDB</span><b class="empty">Empty</b></td><td data-field="cache_storage"><span aria-hidden="true">Cache Storage</span><b class="empty">Empty</b></td><td data-field="service_worker"><span aria-hidden="true">Service worker</span><b class="empty">Empty</b></td></tr>
+<tr data-phase="entry" data-slot="F04"><th scope="row"><span>F04 · Pixel 9</span><small><time datetime="2026-12-31T09:58:56Z">09:58:56</time> · 19 s gap</small></th><td data-field="visible_cookies"><span aria-hidden="true">Cookies</span><b class="empty">Empty</b></td><td data-field="local_storage"><span aria-hidden="true">Local storage</span><b class="empty">Empty</b></td><td data-field="session_storage"><span aria-hidden="true">Session storage</span><b class="empty">Empty</b></td><td data-field="indexed_db"><span aria-hidden="true">IndexedDB</span><b class="empty">Empty</b></td><td data-field="cache_storage"><span aria-hidden="true">Cache Storage</span><b class="empty">Empty</b></td><td data-field="service_worker"><span aria-hidden="true">Service worker</span><b class="empty">Empty</b></td></tr>
+<tr data-phase="entry" data-slot="F05"><th scope="row"><span>F05 · Pixel 9</span><small><time datetime="2026-12-31T10:00:27Z">10:00:27</time> · 8 s gap</small></th><td data-field="visible_cookies"><span aria-hidden="true">Cookies</span><b class="empty">Empty</b></td><td data-field="local_storage"><span aria-hidden="true">Local storage</span><b class="empty">Empty</b></td><td data-field="session_storage"><span aria-hidden="true">Session storage</span><b class="empty">Empty</b></td><td data-field="indexed_db"><span aria-hidden="true">IndexedDB</span><b class="empty">Empty</b></td><td data-field="cache_storage"><span aria-hidden="true">Cache Storage</span><b class="empty">Empty</b></td><td data-field="service_worker"><span aria-hidden="true">Service worker</span><b class="empty">Empty</b></td></tr>
+<tr data-phase="entry" data-slot="F06"><th scope="row"><span>F06 · Pixel 9</span><small><time datetime="2026-12-31T10:02:13Z">10:02:13</time> · 4 s gap</small></th><td data-field="visible_cookies"><span aria-hidden="true">Cookies</span><b class="empty">Empty</b></td><td data-field="local_storage"><span aria-hidden="true">Local storage</span><b class="empty">Empty</b></td><td data-field="session_storage"><span aria-hidden="true">Session storage</span><b class="empty">Empty</b></td><td data-field="indexed_db"><span aria-hidden="true">IndexedDB</span><b class="empty">Empty</b></td><td data-field="cache_storage"><span aria-hidden="true">Cache Storage</span><b class="empty">Empty</b></td><td data-field="service_worker"><span aria-hidden="true">Service worker</span><b class="empty">Empty</b></td></tr>
+</tbody></table>
+</section>
+<section class="panel" id="seed-panel" aria-labelledby="seed-title">
+<h3 id="seed-title">After write</h3>
+<p>Each booking stored the five fixed controls. Service workers were checked passively throughout.</p>
+<table aria-label="Fieldbook storage checks · After write"><thead><tr><th scope="col">Booking · UTC</th><th scope="col">Cookies</th><th scope="col">Local storage</th><th scope="col">Session storage</th><th scope="col">IndexedDB</th><th scope="col">Cache Storage</th><th scope="col">Service worker</th></tr></thead>
+<tbody>
+<tr data-phase="write" data-slot="F01"><th scope="row"><span>F01 · Galaxy S25</span><small><time datetime="2026-12-31T09:53:44Z">09:53:44</time> · 69 s from setup</small></th><td data-field="visible_cookies"><span aria-hidden="true">Cookies</span><b class="control">Present</b></td><td data-field="local_storage"><span aria-hidden="true">Local storage</span><b class="control">Present</b></td><td data-field="session_storage"><span aria-hidden="true">Session storage</span><b class="control">Present</b></td><td data-field="indexed_db"><span aria-hidden="true">IndexedDB</span><b class="control">Present</b></td><td data-field="cache_storage"><span aria-hidden="true">Cache Storage</span><b class="control">Present</b></td><td data-field="service_worker"><span aria-hidden="true">Service worker</span><b class="empty">Empty</b></td></tr>
+<tr data-phase="write" data-slot="F02"><th scope="row"><span>F02 · Galaxy S25</span><small><time datetime="2026-12-31T09:55:37Z">09:55:37</time> · 10 s gap</small></th><td data-field="visible_cookies"><span aria-hidden="true">Cookies</span><b class="control">Present</b></td><td data-field="local_storage"><span aria-hidden="true">Local storage</span><b class="control">Present</b></td><td data-field="session_storage"><span aria-hidden="true">Session storage</span><b class="control">Present</b></td><td data-field="indexed_db"><span aria-hidden="true">IndexedDB</span><b class="control">Present</b></td><td data-field="cache_storage"><span aria-hidden="true">Cache Storage</span><b class="control">Present</b></td><td data-field="service_worker"><span aria-hidden="true">Service worker</span><b class="empty">Empty</b></td></tr>
+<tr data-phase="write" data-slot="F03"><th scope="row"><span>F03 · Galaxy S25</span><small><time datetime="2026-12-31T09:57:14Z">09:57:14</time> · 10 s gap</small></th><td data-field="visible_cookies"><span aria-hidden="true">Cookies</span><b class="control">Present</b></td><td data-field="local_storage"><span aria-hidden="true">Local storage</span><b class="control">Present</b></td><td data-field="session_storage"><span aria-hidden="true">Session storage</span><b class="control">Present</b></td><td data-field="indexed_db"><span aria-hidden="true">IndexedDB</span><b class="control">Present</b></td><td data-field="cache_storage"><span aria-hidden="true">Cache Storage</span><b class="control">Present</b></td><td data-field="service_worker"><span aria-hidden="true">Service worker</span><b class="empty">Empty</b></td></tr>
+<tr data-phase="write" data-slot="F04"><th scope="row"><span>F04 · Pixel 9</span><small><time datetime="2026-12-31T09:59:09Z">09:59:09</time> · 19 s gap</small></th><td data-field="visible_cookies"><span aria-hidden="true">Cookies</span><b class="control">Present</b></td><td data-field="local_storage"><span aria-hidden="true">Local storage</span><b class="control">Present</b></td><td data-field="session_storage"><span aria-hidden="true">Session storage</span><b class="control">Present</b></td><td data-field="indexed_db"><span aria-hidden="true">IndexedDB</span><b class="control">Present</b></td><td data-field="cache_storage"><span aria-hidden="true">Cache Storage</span><b class="control">Present</b></td><td data-field="service_worker"><span aria-hidden="true">Service worker</span><b class="empty">Empty</b></td></tr>
+<tr data-phase="write" data-slot="F05"><th scope="row"><span>F05 · Pixel 9</span><small><time datetime="2026-12-31T10:00:40Z">10:00:40</time> · 8 s gap</small></th><td data-field="visible_cookies"><span aria-hidden="true">Cookies</span><b class="control">Present</b></td><td data-field="local_storage"><span aria-hidden="true">Local storage</span><b class="control">Present</b></td><td data-field="session_storage"><span aria-hidden="true">Session storage</span><b class="control">Present</b></td><td data-field="indexed_db"><span aria-hidden="true">IndexedDB</span><b class="control">Present</b></td><td data-field="cache_storage"><span aria-hidden="true">Cache Storage</span><b class="control">Present</b></td><td data-field="service_worker"><span aria-hidden="true">Service worker</span><b class="empty">Empty</b></td></tr>
+<tr data-phase="write" data-slot="F06"><th scope="row"><span>F06 · Pixel 9</span><small><time datetime="2026-12-31T10:02:31Z">10:02:31</time> · 4 s gap</small></th><td data-field="visible_cookies"><span aria-hidden="true">Cookies</span><b class="control">Present</b></td><td data-field="local_storage"><span aria-hidden="true">Local storage</span><b class="control">Present</b></td><td data-field="session_storage"><span aria-hidden="true">Session storage</span><b class="control">Present</b></td><td data-field="indexed_db"><span aria-hidden="true">IndexedDB</span><b class="control">Present</b></td><td data-field="cache_storage"><span aria-hidden="true">Cache Storage</span><b class="control">Present</b></td><td data-field="service_worker"><span aria-hidden="true">Service worker</span><b class="empty">Empty</b></td></tr>
+</tbody></table>
+</section>
+<section class="panel" id="reload-panel" aria-labelledby="reload-title">
+<h3 id="reload-title">After reload</h3>
+<p>Every control remained visible after a same-tab reload. No service worker was installed.</p>
+<table aria-label="Fieldbook storage checks · After reload"><thead><tr><th scope="col">Booking · UTC</th><th scope="col">Cookies</th><th scope="col">Local storage</th><th scope="col">Session storage</th><th scope="col">IndexedDB</th><th scope="col">Cache Storage</th><th scope="col">Service worker</th></tr></thead>
+<tbody>
+<tr data-phase="reload" data-slot="F01"><th scope="row"><span>F01 · Galaxy S25</span><small><time datetime="2026-12-31T09:54:14Z">09:54:14</time> · 69 s from setup</small></th><td data-field="visible_cookies"><span aria-hidden="true">Cookies</span><b class="control">Present</b></td><td data-field="local_storage"><span aria-hidden="true">Local storage</span><b class="control">Present</b></td><td data-field="session_storage"><span aria-hidden="true">Session storage</span><b class="control">Present</b></td><td data-field="indexed_db"><span aria-hidden="true">IndexedDB</span><b class="control">Present</b></td><td data-field="cache_storage"><span aria-hidden="true">Cache Storage</span><b class="control">Present</b></td><td data-field="service_worker"><span aria-hidden="true">Service worker</span><b class="empty">Empty</b></td></tr>
+<tr data-phase="reload" data-slot="F02"><th scope="row"><span>F02 · Galaxy S25</span><small><time datetime="2026-12-31T09:55:58Z">09:55:58</time> · 10 s gap</small></th><td data-field="visible_cookies"><span aria-hidden="true">Cookies</span><b class="control">Present</b></td><td data-field="local_storage"><span aria-hidden="true">Local storage</span><b class="control">Present</b></td><td data-field="session_storage"><span aria-hidden="true">Session storage</span><b class="control">Present</b></td><td data-field="indexed_db"><span aria-hidden="true">IndexedDB</span><b class="control">Present</b></td><td data-field="cache_storage"><span aria-hidden="true">Cache Storage</span><b class="control">Present</b></td><td data-field="service_worker"><span aria-hidden="true">Service worker</span><b class="empty">Empty</b></td></tr>
+<tr data-phase="reload" data-slot="F03"><th scope="row"><span>F03 · Galaxy S25</span><small><time datetime="2026-12-31T09:57:36Z">09:57:36</time> · 10 s gap</small></th><td data-field="visible_cookies"><span aria-hidden="true">Cookies</span><b class="control">Present</b></td><td data-field="local_storage"><span aria-hidden="true">Local storage</span><b class="control">Present</b></td><td data-field="session_storage"><span aria-hidden="true">Session storage</span><b class="control">Present</b></td><td data-field="indexed_db"><span aria-hidden="true">IndexedDB</span><b class="control">Present</b></td><td data-field="cache_storage"><span aria-hidden="true">Cache Storage</span><b class="control">Present</b></td><td data-field="service_worker"><span aria-hidden="true">Service worker</span><b class="empty">Empty</b></td></tr>
+<tr data-phase="reload" data-slot="F04"><th scope="row"><span>F04 · Pixel 9</span><small><time datetime="2026-12-31T09:59:29Z">09:59:29</time> · 19 s gap</small></th><td data-field="visible_cookies"><span aria-hidden="true">Cookies</span><b class="control">Present</b></td><td data-field="local_storage"><span aria-hidden="true">Local storage</span><b class="control">Present</b></td><td data-field="session_storage"><span aria-hidden="true">Session storage</span><b class="control">Present</b></td><td data-field="indexed_db"><span aria-hidden="true">IndexedDB</span><b class="control">Present</b></td><td data-field="cache_storage"><span aria-hidden="true">Cache Storage</span><b class="control">Present</b></td><td data-field="service_worker"><span aria-hidden="true">Service worker</span><b class="empty">Empty</b></td></tr>
+<tr data-phase="reload" data-slot="F05"><th scope="row"><span>F05 · Pixel 9</span><small><time datetime="2026-12-31T10:01:04Z">10:01:04</time> · 8 s gap</small></th><td data-field="visible_cookies"><span aria-hidden="true">Cookies</span><b class="control">Present</b></td><td data-field="local_storage"><span aria-hidden="true">Local storage</span><b class="control">Present</b></td><td data-field="session_storage"><span aria-hidden="true">Session storage</span><b class="control">Present</b></td><td data-field="indexed_db"><span aria-hidden="true">IndexedDB</span><b class="control">Present</b></td><td data-field="cache_storage"><span aria-hidden="true">Cache Storage</span><b class="control">Present</b></td><td data-field="service_worker"><span aria-hidden="true">Service worker</span><b class="empty">Empty</b></td></tr>
+<tr data-phase="reload" data-slot="F06"><th scope="row"><span>F06 · Pixel 9</span><small><time datetime="2026-12-31T10:02:56Z">10:02:56</time> · 4 s gap</small></th><td data-field="visible_cookies"><span aria-hidden="true">Cookies</span><b class="control">Present</b></td><td data-field="local_storage"><span aria-hidden="true">Local storage</span><b class="control">Present</b></td><td data-field="session_storage"><span aria-hidden="true">Session storage</span><b class="control">Present</b></td><td data-field="indexed_db"><span aria-hidden="true">IndexedDB</span><b class="control">Present</b></td><td data-field="cache_storage"><span aria-hidden="true">Cache Storage</span><b class="control">Present</b></td><td data-field="service_worker"><span aria-hidden="true">Service worker</span><b class="empty">Empty</b></td></tr>
+</tbody></table>
+</section>
+<section class="panel" id="end-panel" aria-labelledby="end-title">
+<h3 id="end-title">Cleanup</h3>
+<p>Only the last booking was cleaned manually. The first five retained their controls through Stop Session to test each subsequent start.</p>
+<table aria-label="Fieldbook storage checks · Cleanup"><thead><tr><th scope="col">Booking · UTC</th><th scope="col">Cookies</th><th scope="col">Local storage</th><th scope="col">Session storage</th><th scope="col">IndexedDB</th><th scope="col">Cache Storage</th><th scope="col">Service worker</th></tr></thead>
+<tbody>
+<tr data-phase="removal" data-slot="F06"><th scope="row"><span>F06 · Pixel 9</span><small><time datetime="2026-12-31T10:03:08Z">10:03:08</time> · After removal</small></th><td data-field="visible_cookies"><span aria-hidden="true">Cookies</span><b class="empty">Empty</b></td><td data-field="local_storage"><span aria-hidden="true">Local storage</span><b class="empty">Empty</b></td><td data-field="session_storage"><span aria-hidden="true">Session storage</span><b class="empty">Empty</b></td><td data-field="indexed_db"><span aria-hidden="true">IndexedDB</span><b class="empty">Empty</b></td><td data-field="cache_storage"><span aria-hidden="true">Cache Storage</span><b class="empty">Empty</b></td><td data-field="service_worker"><span aria-hidden="true">Service worker</span><b class="empty">Empty</b></td></tr>
+<tr data-phase="removal_reload" data-slot="F06"><th scope="row"><span>F06 · Pixel 9</span><small><time datetime="2026-12-31T10:03:39Z">10:03:39</time> · After reload</small></th><td data-field="visible_cookies"><span aria-hidden="true">Cookies</span><b class="empty">Empty</b></td><td data-field="local_storage"><span aria-hidden="true">Local storage</span><b class="empty">Empty</b></td><td data-field="session_storage"><span aria-hidden="true">Session storage</span><b class="empty">Empty</b></td><td data-field="indexed_db"><span aria-hidden="true">IndexedDB</span><b class="empty">Empty</b></td><td data-field="cache_storage"><span aria-hidden="true">Cache Storage</span><b class="empty">Empty</b></td><td data-field="service_worker"><span aria-hidden="true">Service worker</span><b class="empty">Empty</b></td></tr>
+</tbody></table>
+</section>
+</fieldset>
+<p class="note"><strong>Keep the recognition benchmark on hold.</strong> These checks cannot establish whether the bookings used different phones or new profiles. Keep checking before every write and exclude any start with leftover data or a missing check.</p>
+<details open>
+<summary>What changed since the previous S25 run?</summary>
+<p>Previously, a direct relaunch after an 11-second gap showed a cookie. This time both S25 repeats began empty after 10-second gaps. We cannot infer a safe delay or establish that the clear caused the change.</p>
+</details>
+<details>
+<summary>How the clear and final cleanup were verified</summary>
+<p>BrowserStack acknowledged the stored-cookie clear in a separate setup session. We ended it and confirmed the catalog before F01. We did not clear between bookings. We cannot audit provider storage or released devices.</p>
+<p>On F06 all six checks were empty immediately after removal at 10:03:08 UTC and again after reload at 10:03:39. Every booking ended with a confirmed return to the catalog.</p>
+</details>
+<details>
+<summary>What the checks cover</summary>
+<p>We checked cookies visible to the test document, local storage, session storage, IndexedDB, Cache Storage and service workers. We left service workers untouched. HttpOnly cookies, the HTTP cache, other sites and device identity are outside this test.</p>
+</details>
+</main>
+<footer><div class="wrap"><span>Supervised checks · No fingerprint collection</span><a href="direct-cookie-isolation.html">Previous direct Chrome test</a></div></footer>
+</body>
+</html>

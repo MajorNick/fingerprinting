@@ -1,0 +1,8 @@
+slot,kind,catalog,android,direct_chrome,persist_cookies,launch_requested_utc,previous_catalog_to_launch_s,clear_request_utc,clear_notice_logged_utc,stop_requested_utc,catalog_confirmed_utc
+Setup,clear_only,Galaxy S25,15.0,yes,off,2026-12-31T09:49:28Z,,2026-12-31T09:49:57Z,2026-12-31T09:50:03Z,2026-12-31T09:50:07Z,2026-12-31T09:50:15Z
+F01,baseline,Galaxy S25,15.0,yes,off,2026-12-31T09:51:24Z,69,,,2026-12-31T09:54:16Z,2026-12-31T09:54:20Z
+F02,seeded_transition,Galaxy S25,15.0,yes,off,2026-12-31T09:54:30Z,10,,,2026-12-31T09:56:00Z,2026-12-31T09:56:04Z
+F03,seeded_transition,Galaxy S25,15.0,yes,off,2026-12-31T09:56:14Z,10,,,2026-12-31T09:57:39Z,2026-12-31T09:57:42Z
+F04,seeded_transition,Pixel 9,15.0,yes,off,2026-12-31T09:58:01Z,19,,,2026-12-31T09:59:32Z,2026-12-31T09:59:36Z
+F05,seeded_transition,Pixel 9,15.0,yes,off,2026-12-31T09:59:44Z,8,,,2026-12-31T10:01:07Z,2026-12-31T10:01:10Z
+F06,seeded_transition,Pixel 9,15.0,yes,off,2026-12-31T10:01:14Z,4,,,2026-12-31T10:03:42Z,2026-12-31T10:03:47Z
