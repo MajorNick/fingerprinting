@@ -216,6 +216,8 @@ Reconcile every issued ticket, including unused ones. If needed, use `python3 -m
 
 Unissued skips and verified unused expiries count as zero attempts. Keep the full ticket history, including an unused expiry before an allowed replacement. Count that position once. Keep withdrawn positions in the fixed schedule and outside analysis. Do not infer activity from withdrawn data.
 
+If the screen reports expiry **after checks began**, stop and audit. If unredeemed, revoke the ticket and audit again. Once the server confirms expiry and non-delivery, reconcile as `expired` and answer `yes` for checks begun. Never classify it as `expired_unused` or offer a replacement. Use uncertain-delivery recovery if sending had begun.
+
 ```bash
 python3 -m ops.v6 sql --kind audit
 # Execute the current statement for this booking.
@@ -273,6 +275,8 @@ Review `analysis.json` only in the private operator folder. It includes all deno
 ## Recovery and rollback
 
 Always start with `python3 -m ops.v6 status` in the same operator folder. Follow the reported phase and recovery actions. Do not edit state files or restore them over active data.
+
+A panel deadline observed by the console stays in force even if a command failed and the clock was later corrected. If the local clock moves backward, stop invitations. Withdrawal and retirement can proceed immediately. Generate the removal statement for the new state and use a fresh audit. An earlier proof cannot verify this deletion.
 
 | Situation | Safe recovery |
 | --- | --- |
