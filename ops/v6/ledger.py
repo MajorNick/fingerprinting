@@ -1,0 +1,487 @@
+"""Local state machine for one sequential panel. No network, cloud CLI or automatic retries."""
+from hashlib import sha256
+import re
+import secrets
+import select
+import time
+
+from ops import require
+from ops.records import is_hex
+from ops.roster import ROOT
+from ops.v5.storage import decode, publish
+from study.v6 import limits
+from study.v6.types import STORAGE, closed
+from . import intake, storage
+from .adjudicate import ABSENT, adjudicate, check_context, matches_device_version
+from .protocol import digest, manifest, policy
+
+ACTIONS = ("prepare", "verify-intake", "begin", "unavailable", "issue", "sql", "verify-issue", "reveal", "bindings",
+           "uncertain", "reconcile", "skip", "import-booking", "verify-cleanup", "status",
+           "checkpoint", "freeze-gallery", "close", "evaluate", "withdraw", "recover", "retire", "pause", "resume")
+TERMINATING = ("retiring", "withdrawing", "restoring")
+EXAMPLE = "fieldbook-v6.example.workers.dev"
+
+
+class ReceiptMismatch(ValueError):
+    """The confirmation was received and may no longer be classified as lost."""
+
+
+def _release(host):
+    require(host not in (EXAMPLE, "fieldbook-q7.nika-tchighladze.workers.dev"))
+    require(re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2}workers\.dev", host))
+    release = decode((ROOT/"dist-v6/release.json").read_bytes())
+    closed(release, ("host", "schema", "build", "sha256"))
+    module = (ROOT/"dist-v6/module/worker.mjs").read_bytes()
+    schema = sha256((ROOT/"worker/v6/migrations/0001.sql").read_bytes()).hexdigest()
+    require(release["host"] == host and release["schema"] == schema and is_hex(release["build"])
+            and release["sha256"] == sha256(module).hexdigest() and host.encode() in module)
+    stamp = release["build"].encode()
+    require(stamp in module and sha256(module.replace(stamp, b"FIELDBOOK_V6_RELEASE_ID")
+                                       + b"\n" + schema.encode()).hexdigest() == release["build"])
+    return release
+
+
+def _prepare(packet, now, mock_release):
+    closed(packet, ("panel", "origin", "authorized", "encrypted", "dedicated", "deadline"))
+    panel = packet["panel"]
+    require(packet["encrypted"] is True and packet["dedicated"] is True)
+    require(type(packet["origin"]) is str and packet["origin"].startswith("https://"))
+    host = packet["origin"][8:]
+    if mock_release is not None:
+        require(host == EXAMPLE and packet["authorized"] is False and is_hex(mock_release))
+        release = dict(host=host, build=mock_release, sha256="synthetic", schema="synthetic")
+    else:
+        require(packet["authorized"] is True)
+        release = _release(host)
+    deadline = packet["deadline"] if packet["deadline"] is not None else now+172800
+    require(type(deadline) is int and now < deadline <= now+172800)
+    plan = manifest(panel)
+    state = dict(panel=panel, source="synthetic" if mock_release else "supervised",
+                 wave=secrets.token_hex(16), key=secrets.token_hex(32), nonce=secrets.token_hex(16),
+                 release=release, policy=policy(panel), schedule=plan["schedule"], planned=plan["positions"],
+                 started=now, deadline=deadline, phase="setup", cursor=0, bookings={}, issues=[], records={},
+                 classes={}, code=None, gallery=None, closed=None, pause=None, interrupted=False,
+                 checkpoint=None, declared_incomplete=False, installation=None, binding=None,
+                 cycle=None, deletion_due=False)
+    return state
+
+
+def _current(state):
+    return state["schedule"][state["cursor"]] if state["cursor"] < len(state["schedule"]) else None
+
+
+def _next(state):
+    plan = _current(state)
+    if plan:
+        return next((plan["slot"]+"-"+step for step in plan["visits"]
+                     if plan["slot"]+"-"+step not in state["records"]), None)
+    return None
+
+
+def _checkpoint_due(state):
+    return (state["panel"] == "android" and state["cursor"] == 2 and state["checkpoint"] is None
+            and state["phase"] == "idle" and not state["interrupted"])
+
+
+def _checkpoint_bookings(state):
+    """Count exercised visit flows only. Do not compare readings or require the optional hint."""
+    if not _checkpoint_due(state):
+        return None
+    rows = {p: state["records"].get(p, dict(status="not_attempted")) for p in state["planned"]}
+    visits = adjudicate(state["panel"], rows, state["release"]["build"], state["binding"], diagnostic=True)
+    return sum("cleared" in state["bookings"][r["slot"]] and
+               all(visits[r["slot"]+"-"+step].status == "accepted" for step in "SRP")
+               for r in state["schedule"][:2])
+
+
+def _marker_unknown(state):
+    return any(b.get("marker_cleanup") == "unverified" for b in state["bookings"].values())
+
+
+def _status(state, now):
+    phase = state["phase"]
+    expired = now >= state["deadline"]
+    ticket_expired = phase in ("issued", "ready") and now >= state["issues"][-1]["ticket"]["valid_until"]
+    recovery = []
+    completed = _checkpoint_bookings(state)
+    if phase == "setup" and not expired:
+        recovery.append("Audit the empty dedicated intake and run verify-intake before starting.")
+    if phase in ("cleanup", *TERMINATING):
+        recovery.append("Run scoped sql --kind cleanup, then a fresh audit and verify-cleanup for five zeros.")
+    revoking = phase in ("issued", "ready", "uncertain") and state["issues"][-1].get("revoking")
+    if revoking:
+        recovery.append("Revocation pending. Run the scoped revoke, audit again and reconcile any winning receipt.")
+    if phase == "uncertain":
+        if state["issues"][-1].get("receipt_mismatch"):
+            recovery.append("Receipt mismatch. Compare the displayed receipt with a fresh audit or stop. Do not mark lost.")
+        else:
+            recovery.append("Stop measurement. Audit and reconcile the redemption, or revoke and audit non-use.")
+    if _marker_unknown(state):
+        recovery.append("Unverified marker cleanup. Stop collection, finish scoped deletion and retire.")
+    if expired:
+        recovery.append("Expired. Stop, retire and verify scoped removal. Never resume.")
+    if state["pause"] and state["interrupted"]:
+        recovery.append("Withdrawal. Settle the active booking, skip remaining visits, import and clear. Do not resume.")
+    elif state["pause"]:
+        recovery.append("Paused. Reconcile, skip remaining visits, import and clear before resume or incomplete close.")
+    if completed == 0:
+        recovery.append("Neither booking demonstrated the full visit flow. Close incomplete or retire.")
+    elif completed:
+        recovery.append("Verify consent, storage, native mode, receipts, cleanup and catalog return. Run checkpoint.")
+    if state["interrupted"] and phase == "idle":
+        recovery.append("Collection ended. Close incomplete for a partial review or retire.")
+    blocked = bool(recovery) or ticket_expired
+    if not expired and ticket_expired:
+        recovery.append("Expired ticket. Check delivery, revoke if unused, then audit and reconcile.")
+    elif not expired and not state["pause"] and not revoking and phase == "issued":
+        recovery.append("Use the saved issue statement, audit, then verify-issue before reveal.")
+    elif not expired and not state["pause"] and not revoking and phase == "ready":
+        recovery.append("After entry, audit then reconcile. Use uncertain immediately for any lost delivery.")
+    return dict(panel=state["panel"], source=state["source"], phase=phase, next=_next(state),
+                planned=len(state["planned"]), reconciled=len(state["records"]),
+                finished_bookings=state["cursor"], expired=expired, blocked=blocked,
+                recovery=recovery, checkpoint_due=_checkpoint_due(state), checkpoint_bookings=completed,
+                deadline=state["deadline"],
+                gallery_frozen=state["gallery"] is not None, paused=state["pause"] is not None,
+                outstanding=len(intake.pending(state)), **limits())
+
+
+def _pause_on_restriction(state):
+    restricted = {p.split("-")[0] for p, row in state["records"].items()
+                  if row["status"] == "private_unavailable"}
+    if len(restricted) >= 2 and len(restricted) > state.get("reviewed_restrictions", 0):
+        state["pause"] = "private_unavailable"
+        state["reviewed_restrictions"] = len(restricted)
+
+
+def _start(state, packet, now, unavailable):
+    plan = _current(state)
+    require(state["phase"] == "idle" and plan and packet.get("slot") == plan["slot"])
+    require(plan["visits"] != "H" or state["gallery"] is not None)
+    require(not state["interrupted"] and not intake.pending(state) and not _checkpoint_due(state))
+    require(not _marker_unknown(state))
+    slot = plan["slot"]
+    if unavailable:
+        closed(packet, ("slot", "reason", "catalog", "actual"))
+        reason = packet["reason"]
+        require(packet["catalog"] is True and reason in ("unavailable_configuration", "private_unavailable",
+                                                        "launch_failed", "declined"))
+        actual = packet["actual"]
+        if actual is not None:
+            closed(actual, ("model", "browser", "version"))
+            require(all(type(v) is str and 0 < len(v) <= 80 for v in actual.values()))
+        state["bookings"][slot] = dict(packet, at=now)
+        for step in plan["visits"]:
+            state["records"][slot+"-"+step] = dict(status=reason)
+        state["cursor"] += 1
+        _pause_on_restriction(state)
+        return
+    checks = ("no_sim", "persistence_off", "sharing_off", "native", "private_closed", "origin_verified")
+    closed(packet, ("slot", "model", "browser", "version", "launch_failures", *checks))
+    require(all(packet[k] is True for k in checks) and packet["model"] == plan["model"]
+            and packet["browser"] == plan["browser"] and matches_device_version(plan, packet["version"]))
+    require(type(packet["launch_failures"]) is list and all(f in ("launch", "navigation", "allocation")
+            for f in packet["launch_failures"]))
+    state["bookings"][slot] = dict(packet, at=now)
+    state["phase"] = "booking"
+
+
+def _issue(state, now):
+    p = _next(state)
+    require(state["phase"] == "booking" and p)
+    slot, step = p.split("-")
+    if step in "RP":
+        require(state["records"][slot+"-S"]["status"] == "accepted")
+        prior = [i for i in intake.pending(state) if i["state"] == "accepted"]
+        mode = _current(state)["start"]
+        require(all(i["context"]["continuity"] and i["context"]["mode"] == mode for i in prior))
+        if mode == "private":
+            require(all(i["context"]["teardown"] for i in prior if i["position"].endswith("-S")))
+        require(all(state["records"].get(slot+"-"+s, {}).get("status") not in
+                    ("interrupted", "continuity_lost", "withdrawn") for s in "SR"))
+    intake.issue(state, p, now)
+    state["phase"] = "issued"
+
+
+def _reconcile(state, packet, now):
+    require(state["phase"] in ("issued", "ready", "uncertain"))
+    item = state["issues"][-1]
+    ticket, p = item["ticket"], item["position"]
+    require(p == _next(state))
+    snapshot = packet["snapshot"]
+    match = intake.audit(state, snapshot, now)[ticket["digest"]]
+    status = packet["status"]
+    if item.get("receipt_mismatch"):
+        require(status == "accepted" and packet.get("delivery") == "confirmed")
+    if status == "accepted":
+        closed(packet, ("status", "snapshot", "context", "receipt", "delivery"))
+        require("record" in match and state["phase"] in ("ready", "uncertain"))
+        context = packet["context"]
+        check_context(context)
+        booking = state["bookings"][p.split("-")[0]]
+        require(all(context[k] == booking[k] for k in ("model", "browser", "version")))
+        if packet["delivery"] == "lost":
+            require(packet["receipt"] is None and state["phase"] == "uncertain")
+        else:
+            require(packet["delivery"] == "confirmed")
+            if packet["receipt"] != match["receipt"]:
+                raise ReceiptMismatch("Receipt mismatch")
+        require(all(i.get("receipt") != match["receipt"] for i in state["issues"]))
+        item.update(state="accepted", receipt=match["receipt"], seal=digest(match["record"]),
+                    context=context, delivery=packet["delivery"])
+    else:
+        require("record" not in match and match["revoked_at"] is not None)
+        if status == "expired_unused":
+            closed(packet, ("status", "snapshot", "not_started"))
+            require(packet["not_started"] is True and snapshot["at"] >= ticket["valid_until"]
+                    and state["phase"] != "uncertain")
+        elif status == "storage_rejected" and "storage_stop" in packet:
+            closed(packet, ("status", "snapshot", "storage_stop"))
+            stop = packet["storage_stop"]
+            closed(stop, ("reason", "checks"))
+            labels = stop["checks"]
+            require(stop["reason"] in ("unavailable", "unexpected", "marker", "unverified")
+                    and type(labels) is list and all(label in STORAGE for label in labels)
+                    and len(set(labels)) == len(labels) and (labels or stop["reason"] == "unverified"))
+            booking = state["bookings"][p.split("-")[0]]
+            booking.setdefault("storage_stops", {})[p] = stop
+        else:
+            closed(packet, ("status", "snapshot"))
+            require(status in ABSENT and status != "withdrawn")
+        item.update(state="expired_unused" if status == "expired_unused" else "revoked",
+                    revoked_at=match["revoked_at"])
+    if status != "expired_unused":
+        state["records"][p] = dict(status=status)
+    item.pop("revoking", None)
+    state.update(phase="booking", code=None, deletion_due=True)
+
+
+def _import(state, packet, now):
+    require(state["phase"] == "booking" and _next(state) is None)
+    closed(packet, ("snapshot", "catalog", "contexts_closed", "marker_cleanup"))
+    require(packet["catalog"] is True and packet["contexts_closed"] is True
+            and packet["marker_cleanup"] in ("removed", "closed", "unverified"))
+    source = intake.audit(state, packet["snapshot"], now)
+    plan = _current(state)
+    slot = plan["slot"]
+    for item in intake.pending(state):
+        p = item["position"]
+        require(p.startswith(slot+"-") and item["state"] in ("accepted", "expired_unused", "revoked"))
+        if item["state"] == "accepted":
+            record = source[item["ticket"]["digest"]]["record"]
+            state["records"][p] = dict(intake.remask(state, record), context=item["context"])
+    booking = state["bookings"][slot]
+    booking.update(catalog=True, contexts_closed=True, marker_cleanup=packet["marker_cleanup"],
+                   imported=digest({s:state["records"][slot+"-"+s] for s in plan["visits"]}))
+    _pause_on_restriction(state)
+    state["phase"] = "cleanup"
+
+
+def _gallery(state):
+    anchors = [p for p in state["planned"] if p.endswith("-S")]
+    require(len(anchors) == 15 and all(p in state["records"] for p in anchors))
+    return dict(members={p: dict(status=state["records"][p]["status"], seal=digest(state["records"][p]))
+                         for p in anchors}, inputs=digest({p:r for p,r in state["records"].items()
+                                                         if not p.endswith("-H")}))
+
+
+def _seal(state):
+    return digest({k: state[k] for k in ("wave", "source", "policy", "release", "schedule", "planned",
+                                         "gallery", "issues", "bookings", "records", "binding", "installation",
+                                         "checkpoint", "declared_incomplete")})
+
+
+def _close(state, packet):
+    closed(packet, ("incomplete",))
+    require(state["phase"] == "idle" and type(packet["incomplete"]) is bool and not intake.pending(state))
+    require(packet["incomplete"] or (not state["interrupted"] and _current(state) is None))
+    for p in state["planned"]:
+        state["records"].setdefault(p, dict(status="not_attempted"))
+    if state["gallery"] and not state["interrupted"]:
+        require(state["gallery"] == _gallery(state))
+    require(not _marker_unknown(state))
+    require(not state["pause"] or packet["incomplete"])
+    state.update(pause=None, declared_incomplete=packet["incomplete"])
+    state.update(phase="closed", closed=_seal(state))
+
+
+def _report(home, state):
+    from study.v6.evaluate import evaluate
+    require(state["phase"] in ("closed", "evaluated") and _seal(state) == state["closed"])
+    result = evaluate(state["panel"], state["records"], state["release"]["build"],
+                      state["binding"], source=state["source"])
+    # Operator-only context is joined after scoring. Never copy tag maps, receipts or timestamps.
+    review = {}
+    for slot, booking in state["bookings"].items():
+        actual = booking.get("actual", booking) or {}
+        start = state["records"].get(slot+"-S", {}).get("at")
+        end = state["records"].get(slot+"-P", {}).get("at")
+        review[slot] = dict(actual_version=actual.get("version"), reason=booking.get("reason"),
+                            marker_cleanup=booking.get("marker_cleanup"), cleared="cleared" in booking,
+                            storage_stops=booking.get("storage_stops", {}),
+                            launch_failures=booking.get("launch_failures", []),
+                            elapsed_seconds=end-start if end and start else None)
+    result["booking_review"] = review
+    if state["interrupted"] or state["declared_incomplete"]:
+        recommendation = "inconclusive" if state["source"] == "supervised" else result["recommendation"]
+        result.update(complete=False, recommendation=recommendation)
+        if "decision" in result:
+            result["decision"].update(recommendation=recommendation,
+                                      illustration="inconclusive" if state["source"] == "synthetic" else None)
+            result["decision"]["reasons"].append("interrupted" if state["interrupted"] else "declared_incomplete")
+    publish(home/"analysis.json", result)
+    state["phase"] = "evaluated"
+    return dict(complete=result["complete"], recommendation=result["recommendation"])
+
+
+def _display(state, action):
+    # Never return the key, nonce or code through stdout, exceptions, arguments or a URL.
+    if action == "reveal":
+        require(state["phase"] == "ready" and state["code"] and
+                state["issues"][-1]["ticket"]["valid_until"] > int(time.time()))
+        text = state["code"]
+    else:
+        require(state["phase"] == "idle" and not state["issues"] and state["key"])
+        text = "V6_KEY  " + state["key"] + "\nV6_NONCE  " + state["nonce"]
+    with open("/dev/tty", "w", encoding="utf8") as terminal, open("/dev/tty", encoding="utf8") as prompt:
+        require(terminal.isatty())
+        try:
+            terminal.write("\x1b[?1049h\x1b[2J\x1b[H" + text + "\nPress Enter to hide.\n")
+            terminal.flush()
+            if select.select([prompt], [], [], 45)[0]:
+                prompt.readline()
+        finally:
+            terminal.write("\x1b[2J\x1b[?1049l")
+            terminal.flush()
+
+
+def operate(home, action, packet, *, now=None, mock_release=None):
+    """Every call opens, locks and checks the last durable generation before taking a step."""
+    from . import cleanup
+    require(action in ACTIONS and type(packet) is dict)
+    now = int(time.time()) if now is None else now
+    require(type(now) is int and now > 0)
+    result = {}
+    with storage.locked(home):
+        if action == "prepare":
+            require(not any(home.iterdir()))
+            state = _prepare(packet, now, mock_release)
+        else:
+            state = storage.load(home)
+            if state is None:
+                require(action in ("status", "retire") and not packet)
+                if action == "retire":
+                    storage.discard(home)
+                return dict(retired=True, **limits())
+            if action == "status":
+                closed(packet, ())
+                return _status(state, now)
+            require(now >= state["updated"])
+            if state["phase"] == "setup":
+                if action == "retire":
+                    closed(packet, ())
+                    require(not state["issues"])
+                    storage.discard(home)
+                    return dict(retired=True, **limits())
+                require(action == "verify-intake" or action == "sql" and packet.get("kind") == "audit")
+            removing = action in ("retire", "withdraw", "recover", "verify-cleanup") or (
+                action == "sql" and packet.get("kind") in ("cleanup", "audit", "revoke"))
+            if not removing:
+                require(state["deadline"] > now and state["policy"] == policy(state["panel"]))
+                require(state["phase"] not in TERMINATING and (not state["pause"] or action in
+                        ("resume", "close", "uncertain", "reconcile", "skip", "import-booking")))
+            if action in ("reveal", "bindings"):
+                closed(packet, ())
+                _display(state, action)
+                return _status(state, now)
+            if action == "sql":
+                closed(packet, ("kind",))
+                statement = intake.sql(state, packet["kind"])
+                if packet["kind"] == "revoke":
+                    # Hide the ticket and invalidate outstanding audits before making
+                    # the revocation statement available, even across a process loss.
+                    state["issues"][-1]["revoking"] = True
+                    state.update(code=None, updated=now, proof=secrets.token_hex(16))
+                    storage.commit(home, state)
+                storage.write_sql(home, statement)
+                return _status(state, now)
+            if action == "verify-intake":
+                closed(packet, ("snapshot",))
+                require(state["phase"] == "setup")
+                intake.audit(state, packet["snapshot"], now, zero=True)
+                state["installation"] = packet["snapshot"]["installation"]
+                state["cycle"] = packet["snapshot"]["cycle"]
+                state["binding"] = intake.tag(state, "binding", state["release"]["build"], state["installation"])
+                state["phase"] = "idle"
+            elif action in ("retire", "withdraw", "recover"):
+                cleanup.stop(home, state, action, packet)
+            elif action == "verify-cleanup":
+                if cleanup.verify(home, state, packet, now):
+                    return dict(retired=True, **limits())
+            elif action in ("begin", "unavailable"):
+                _start(state, packet, now, action == "unavailable")
+            elif action == "issue":
+                closed(packet, ())
+                _issue(state, now)
+            elif action == "verify-issue":
+                closed(packet, ("snapshot",))
+                require(state["phase"] == "issued")
+                item = state["issues"][-1]
+                require(not item.get("revoking"))
+                found = intake.audit(state, packet["snapshot"], now)[item["ticket"]["digest"]]
+                require(found == dict(revoked_at=None) and now < item["ticket"]["valid_until"])
+                state.update(phase="ready", deletion_due=True)
+            elif action == "uncertain":
+                closed(packet, ())
+                require(state["phase"] in ("ready", "uncertain"))
+                state["issues"][-1]["state"] = "uncertain"
+                state.update(phase="uncertain", code=None)
+            elif action == "reconcile":
+                try:
+                    _reconcile(state, packet, now)
+                except ReceiptMismatch:
+                    # Persist the conflict before reporting failure. Never retain the entered value.
+                    state["issues"][-1].update(state="uncertain", receipt_mismatch=True)
+                    state.update(phase="uncertain", code=None, updated=now, proof=secrets.token_hex(16))
+                    storage.commit(home, state)
+                    raise
+            elif action == "skip":
+                closed(packet, ("status",))
+                require(state["phase"] == "booking" and _next(state) and packet["status"] in ABSENT
+                        and packet["status"] not in ("withdrawn", "collection_failed"))
+                state["records"][_next(state)] = packet
+            elif action == "import-booking":
+                _import(state, packet, now)
+            elif action == "checkpoint":
+                closed(packet, ("verified",))
+                require(packet["verified"] is True and _checkpoint_due(state) and not _marker_unknown(state)
+                        and not intake.pending(state))
+                count = _checkpoint_bookings(state)
+                require(count)
+                state["checkpoint"] = dict(at=now, bookings=digest(state["bookings"]), completed=count)
+            elif action == "freeze-gallery":
+                closed(packet, ())
+                require(state["phase"] == "idle" and state["panel"] == "android" and state["cursor"] == 15
+                        and not state["gallery"] and not intake.pending(state) and not state["interrupted"]
+                        and state["checkpoint"] and not _marker_unknown(state))
+                state["gallery"] = _gallery(state)
+            elif action == "close":
+                _close(state, packet)
+            elif action == "evaluate":
+                closed(packet, ())
+                result = _report(home, state)
+            elif action == "pause":
+                closed(packet, ("reason",))
+                require(state["phase"] not in ("closed", "evaluated"))
+                require(packet["reason"] in ("infrastructure", "private_unavailable", "clock", "interruption"))
+                state["pause"] = packet["reason"]
+            elif action == "resume":
+                closed(packet, ("resolved",))
+                require(packet["resolved"] is True and state["pause"] and state["phase"] == "idle"
+                        and not state["interrupted"] and not _marker_unknown(state))
+                state["pause"] = None
+            else:
+                raise ValueError("Unknown operation")
+        state.update(updated=now, proof=secrets.token_hex(16))
+        storage.commit(home, state)
+        return dict(_status(state, now), **result)

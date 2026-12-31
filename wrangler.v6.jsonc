@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "fieldbook-v6-local",
+  "main": "dist-v6/module/worker.mjs",
+  "no_bundle": true,
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "send_metrics": false,
+  "logpush": false,
+  "observability": { "enabled": false, "logs": { "enabled": false, "invocation_logs": false } },
+  "dev": { "ip": "127.0.0.1", "local_protocol": "https" },
+  "secrets": { "required": ["V6_KEY", "V6_NONCE"] },
+  "d1_databases": [{
+    "binding": "V6_DB",
+    "database_name": "fieldbook-v6-local",
+    "database_id": "00000000-0000-0000-0000-000000000006",
+    "migrations_dir": "worker/v6/migrations",
+    "remote": false
+  }]
+}

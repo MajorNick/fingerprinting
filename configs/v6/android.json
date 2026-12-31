@@ -1,0 +1,422 @@
+{
+  "analysis": "v6.1",
+  "booking_order": [
+    "B01",
+    "B05",
+    "B02",
+    "B25",
+    "B26",
+    "B06",
+    "B17",
+    "B03",
+    "B18",
+    "B19",
+    "B28",
+    "B29",
+    "B09",
+    "B20",
+    "B21",
+    "B10",
+    "B13",
+    "B04"
+  ],
+  "collision_pairs": [
+    [
+      "B01",
+      "B05"
+    ],
+    [
+      "B06",
+      "B17"
+    ],
+    [
+      "B18",
+      "B19"
+    ],
+    [
+      "B20",
+      "B21"
+    ],
+    [
+      "B25",
+      "B26"
+    ],
+    [
+      "B25",
+      "B28"
+    ],
+    [
+      "B25",
+      "B29"
+    ],
+    [
+      "B26",
+      "B28"
+    ],
+    [
+      "B26",
+      "B29"
+    ],
+    [
+      "B28",
+      "B29"
+    ]
+  ],
+  "components": {
+    "display": [
+      "resolution",
+      "depth"
+    ],
+    "environment": [
+      "platform",
+      "vendor"
+    ],
+    "hardware": [
+      "touch",
+      "processors"
+    ],
+    "region": [
+      "languages",
+      "timezone"
+    ]
+  },
+  "fields": [
+    "platform",
+    "vendor",
+    "resolution",
+    "depth",
+    "touch",
+    "processors",
+    "languages",
+    "timezone",
+    "androidMajor"
+  ],
+  "panel": "android",
+  "planned_visits": 48,
+  "policy": {
+    "band_start": 300,
+    "challenger": "C4M",
+    "checkpoint_after": [
+      "B01",
+      "B05"
+    ],
+    "consent": "study-v6",
+    "control": "C4",
+    "feature_decision": {
+      "categories": [
+        "baseline_incomplete",
+        "already_separate",
+        "major_unavailable",
+        "still_tied",
+        "split_return_unverified",
+        "split_unstable",
+        "split_and_repeated"
+      ],
+      "complete_positions": 48,
+      "lost_correct_allowed": 0,
+      "maximum_recommendation": "replicate_feature",
+      "minimum_both_unique": 1,
+      "minimum_net_correct": 1,
+      "missing_matching_major": "abstain",
+      "new_wrong_allowed": 0
+    },
+    "fs4": {
+      "different_weight": "1/9",
+      "lead_ratio": 2,
+      "minimum_candidates": 2,
+      "minimum_groups": 3,
+      "minimum_ratio": 3,
+      "same_weight": "1",
+      "smoothing": "add_one",
+      "test": 5,
+      "training": 10
+    },
+    "optional_major": true,
+    "primary_scopes": [
+      "full",
+      "remove_own",
+      "withheld"
+    ],
+    "reject_ties": true,
+    "reload": "S < R < P",
+    "retention_seconds": 172800,
+    "strict_storage": true,
+    "timing_seconds": [
+      30,
+      600
+    ],
+    "ttl": 900
+  },
+  "positions": [
+    "B01-S",
+    "B01-R",
+    "B01-P",
+    "B05-S",
+    "B05-R",
+    "B05-P",
+    "B02-S",
+    "B02-R",
+    "B02-P",
+    "B25-S",
+    "B25-R",
+    "B25-P",
+    "B26-S",
+    "B26-R",
+    "B26-P",
+    "B06-S",
+    "B06-R",
+    "B06-P",
+    "B17-S",
+    "B17-R",
+    "B17-P",
+    "B03-S",
+    "B03-R",
+    "B03-P",
+    "B18-S",
+    "B18-R",
+    "B18-P",
+    "B19-S",
+    "B19-R",
+    "B19-P",
+    "B28-S",
+    "B28-R",
+    "B28-P",
+    "B29-S",
+    "B29-R",
+    "B29-P",
+    "B09-S",
+    "B09-R",
+    "B09-P",
+    "B20-S",
+    "B20-R",
+    "B20-P",
+    "B21-S",
+    "B21-R",
+    "B21-P",
+    "B10-H",
+    "B13-H",
+    "B04-H"
+  ],
+  "qualification": "blocked",
+  "schedule": [
+    {
+      "browser": "Chrome",
+      "fold": "A",
+      "major": "15",
+      "model": "Samsung Galaxy S25",
+      "order": 1,
+      "pair": "",
+      "slot": "B01",
+      "start": "normal",
+      "system": "Android",
+      "visits": "SRP"
+    },
+    {
+      "browser": "Chrome",
+      "fold": "A",
+      "major": "13",
+      "model": "Samsung Galaxy S23",
+      "order": 2,
+      "pair": "",
+      "slot": "B05",
+      "start": "normal",
+      "system": "Android",
+      "visits": "SRP"
+    },
+    {
+      "browser": "Chrome",
+      "fold": "C",
+      "major": "15",
+      "model": "Google Pixel 9",
+      "order": 3,
+      "pair": "",
+      "slot": "B02",
+      "start": "normal",
+      "system": "Android",
+      "visits": "SRP"
+    },
+    {
+      "browser": "Chrome",
+      "fold": "C",
+      "major": "15",
+      "model": "Samsung Galaxy S25 Ultra",
+      "order": 4,
+      "pair": "",
+      "slot": "B25",
+      "start": "normal",
+      "system": "Android",
+      "visits": "SRP"
+    },
+    {
+      "browser": "Chrome",
+      "fold": "C",
+      "major": "14",
+      "model": "Samsung Galaxy S24 Ultra",
+      "order": 5,
+      "pair": "",
+      "slot": "B26",
+      "start": "normal",
+      "system": "Android",
+      "visits": "SRP"
+    },
+    {
+      "browser": "Chrome",
+      "fold": "A",
+      "major": "13",
+      "model": "Google Pixel 7",
+      "order": 6,
+      "pair": "",
+      "slot": "B06",
+      "start": "normal",
+      "system": "Android",
+      "visits": "SRP"
+    },
+    {
+      "browser": "Chrome",
+      "fold": "A",
+      "major": "14",
+      "model": "Vivo V30",
+      "order": 7,
+      "pair": "",
+      "slot": "B17",
+      "start": "normal",
+      "system": "Android",
+      "visits": "SRP"
+    },
+    {
+      "browser": "Chrome",
+      "fold": "A",
+      "major": "14",
+      "model": "Samsung Galaxy S24",
+      "order": 8,
+      "pair": "",
+      "slot": "B03",
+      "start": "normal",
+      "system": "Android",
+      "visits": "SRP"
+    },
+    {
+      "browser": "Chrome",
+      "fold": "B",
+      "major": "14",
+      "model": "Oppo Reno 8T 5G",
+      "order": 9,
+      "pair": "",
+      "slot": "B18",
+      "start": "normal",
+      "system": "Android",
+      "visits": "SRP"
+    },
+    {
+      "browser": "Chrome",
+      "fold": "B",
+      "major": "15",
+      "model": "Oppo F29",
+      "order": 10,
+      "pair": "",
+      "slot": "B19",
+      "start": "normal",
+      "system": "Android",
+      "visits": "SRP"
+    },
+    {
+      "browser": "Chrome",
+      "fold": "C",
+      "major": "13",
+      "model": "Samsung Galaxy A34",
+      "order": 11,
+      "pair": "",
+      "slot": "B28",
+      "start": "normal",
+      "system": "Android",
+      "visits": "SRP"
+    },
+    {
+      "browser": "Chrome",
+      "fold": "C",
+      "major": "14",
+      "model": "Samsung Galaxy A35",
+      "order": 12,
+      "pair": "",
+      "slot": "B29",
+      "start": "normal",
+      "system": "Android",
+      "visits": "SRP"
+    },
+    {
+      "browser": "Chrome",
+      "fold": "B",
+      "major": "13",
+      "model": "OnePlus 11R",
+      "order": 13,
+      "pair": "",
+      "slot": "B09",
+      "start": "normal",
+      "system": "Android",
+      "visits": "SRP"
+    },
+    {
+      "browser": "Chrome",
+      "fold": "B",
+      "major": "15",
+      "model": "Realme P3",
+      "order": 14,
+      "pair": "",
+      "slot": "B20",
+      "start": "normal",
+      "system": "Android",
+      "visits": "SRP"
+    },
+    {
+      "browser": "Chrome",
+      "fold": "B",
+      "major": "13",
+      "model": "Realme 11X 5G",
+      "order": 15,
+      "pair": "",
+      "slot": "B21",
+      "start": "normal",
+      "system": "Android",
+      "visits": "SRP"
+    },
+    {
+      "browser": "Chrome",
+      "fold": "A",
+      "major": "13",
+      "model": "Motorola Edge 40 Neo",
+      "order": 16,
+      "pair": "",
+      "slot": "B10",
+      "start": "private",
+      "system": "Android",
+      "visits": "H"
+    },
+    {
+      "browser": "Chrome",
+      "fold": "B",
+      "major": "15",
+      "model": "Xiaomi Redmi Note 14 Pro 5G",
+      "order": 17,
+      "pair": "",
+      "slot": "B13",
+      "start": "private",
+      "system": "Android",
+      "visits": "H"
+    },
+    {
+      "browser": "Chrome",
+      "fold": "C",
+      "major": "14",
+      "model": "Google Pixel 8",
+      "order": 18,
+      "pair": "",
+      "slot": "B04",
+      "start": "private",
+      "system": "Android",
+      "visits": "H"
+    }
+  ],
+  "serving_enabled": false,
+  "study": "shared_live_bookings",
+  "version": 6
+}

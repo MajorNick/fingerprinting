@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Run from anywhere. Use only the local test bindings, never a real panel home.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 24 ? 0 : 1)' 2>/dev/null; then
+    export PATH="$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin:$PATH"
+fi
+export WRANGLER_SEND_METRICS=false WRANGLER_SEND_ERROR_REPORTS=false
+export CLOUDFLARE_CF_FETCH_ENABLED=false PYTHONDONTWRITEBYTECODE=1
+unset FIELDBOOK_V6_HOME
+if [[ -x .check-browsers/chromium ]]; then
+    export PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=${PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH:-"$(realpath .check-browsers/chromium)"}
+fi
+if [[ -x .check-browsers/webkit ]]; then
+    export PLAYWRIGHT_WEBKIT_EXECUTABLE_PATH=${PLAYWRIGHT_WEBKIT_EXECUTABLE_PATH:-"$(realpath .check-browsers/webkit)"}
+fi
+
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+node_modules/.bin/tsc --noEmit
+python3 -m unittest discover -s tests -p 'test_v6_*.py'
+python3 -m ops.v6 replay > "$tmp/history.json"
+python3 -m ops.v6 walkthrough
+python3 -m ops.v6 report | cmp output/v6.html -
+for panel in android safari-normal safari-private; do
+    python3 -m ops.v6 schedule --panel "$panel" | cmp "docs/study/v6/$panel.csv" -
+    python3 -m ops.v6 packet --panel "$panel" | cmp "docs/study/v6/$panel.html" -
+    python3 -m ops.v6 manifest --panel "$panel" | cmp "configs/v6/$panel.json" -
+done
+
+node_modules/.bin/vite build web --outDir ../dist --emptyOutDir
+(cd dist && export LC_ALL=C && sha256sum assets/* index.html) > "$tmp/pilot.sha256"
+echo "46a606ccfaf33b157593e2c6a50dce836c4b94affeae4084579fb5b0bafb7a4b  $tmp/pilot.sha256" | sha256sum -c -
+node ops/build-lab.mjs
+node ops/bundle-lab.mjs fieldbook-q7.nika-tchighladze.workers.dev > "$tmp/control.mjs"
+echo "7dd153efcaa7afe7b8343331efd7c0540ceb49bc133ed695f9ac984a5b07946f  $tmp/control.mjs" | sha256sum -c -
+python3 -m ops.v4 --html | cmp output/v4.html -
+python3 -m ops.v5 report | cmp output/v5.html -
+for study in challenge pilot; do
+    python3 -m ops.v5 packet --study "$study" | cmp "docs/study/v5/$study.html" -
+done
+
+# Keep both participant builds and the dry run separate from any staged panel.
+staged_release() {
+    for path in dist-v6/module/worker.mjs dist-v6/release.json; do
+        if [[ -f "$path" ]]; then sha256sum "$path"; fi
+    done
+}
+staged_release > "$tmp/before"
+mkdir "$tmp/module"
+node ops/bundle-v6.mjs fieldbook-v6.example.workers.dev --stdout-only > "$tmp/module/worker.mjs"
+node ops/bundle-v6.mjs fieldbook-v6.example.workers.dev --stdout-only > "$tmp/b.mjs"
+cmp "$tmp/module/worker.mjs" "$tmp/b.mjs"
+sha256sum "$tmp/module/worker.mjs"
+node_modules/.bin/wrangler deploy "$tmp/module/worker.mjs" --config wrangler.v6.jsonc --dry-run --outdir "$tmp/bundle"
+cmp "$tmp/module/worker.mjs" "$tmp/bundle/worker.mjs"
+staged_release | cmp "$tmp/before" -
+d1=(fieldbook-v6-local --config wrangler.v6.jsonc --local --persist-to "$tmp/d1")
+node_modules/.bin/wrangler d1 migrations apply "${d1[@]}" </dev/null
+node_modules/.bin/wrangler d1 execute "${d1[@]}" --json \
+    --command "SELECT name FROM pragma_table_list WHERE strict=1 ORDER BY name" > "$tmp/tables.json"
+python3 - "$tmp/tables.json" <<'PY'
+import json, sys
+from pathlib import Path
+from ops import require
+from ops.v6.intake import TABLES
+[result] = json.loads(Path(sys.argv[1]).read_text())
+require(result["success"] and [r["name"] for r in result["results"]] == sorted((*TABLES, "v6_intake")))
+PY
+node_modules/.bin/vitest run test/v6-*.test.ts --no-file-parallelism
+node_modules/.bin/playwright test -c playwright.v6.config.ts
+echo 'V6 local checks passed.'

@@ -51,3 +51,9 @@ dist/
 dist-lab/
 playwright-report/
 test-results/
+
+# Isolated V6 build and operator transfers
+/dist-v6/
+.v6-private/
+v6-export*
+v6-ledger*

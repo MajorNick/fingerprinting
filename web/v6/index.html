@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="release" content="FIELDBOOK_V6_RELEASE_ID">
+  <title>Fieldbook V6 · One supervised visit</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./visit.css">
+  <script type="module" src="./main.ts"></script>
+</head>
+<body>
+  <header>
+    <strong><svg aria-hidden="true" viewBox="0 0 40 40" width="35" height="35">
+      <path fill="#e6b455" stroke="currentColor" d="M3 10 24 3l9 26L12 36z"/>
+      <path fill="#fffdf8" stroke="currentColor" d="M8 7 30 4l5 28-22 3z"/>
+      <path fill="#166a55" stroke="currentColor" d="M14 4 37 8l-5 29-23-4z"/>
+      <path stroke="white" stroke-width="1.6" d="m18 12 13 2m-14 3 10 1.6"/>
+    </svg>Fieldbook</strong>
+    <span>V6 &nbsp; / &nbsp; Supervised study</span>
+  </header>
+  <main>
+    <section class="intro">
+      <p class="kicker">Test devices only</p>
+      <h1>One browser <em>visit</em></h1>
+      <p>We compare visits offline across supervised bookings to see when different browsers look alike. Comparison tags may link private visits.</p>
+      <details>
+        <summary>What is checked?</summary>
+        <p>After consent and a valid code, we check visible cookies, local and session storage, IndexedDB, caches and service workers on this site. We use a temporary cookie with the same value for everyone. The checks cannot see every kind of stored data.</p>
+        <p>We compare platform and vendor, screen dimensions and color depth, touch capacity and processor count, languages and time zone. The Android option asks only for the platform version and keeps its major number for comparison.</p>
+      </details>
+      <details>
+        <summary>Storage, recipients and removal</summary>
+        <p>Cloudflare handles normal requests even if you decline. BrowserStack provides the test session. The study operator receives rekeyed comparison tags, availability, consent, timing and storage check results through Cloudflare. The site sends the one-use code and tags in a secure request.</p>
+        <p>We remove active records within 48 hours of panel start. Provider logs and recovery copies may last longer. Cancel before sending or ask the operator to remove your booking. If sending has started, ask them to reconcile it immediately. A receipt can help.</p>
+      </details>
+    </section>
+    <section class="sheet" aria-label="Visit controls">
+      <div id="choice">
+        <h2 tabindex="-1">Your choice</h2>
+        <p id="notice" role="status"></p>
+        <label for="profile">Test browser</label>
+        <select id="profile" autocomplete="off">
+          <option value="android">Android Chrome</option>
+          <option value="safari">iPhone Safari</option>
+        </select>
+        <label class="check"><input id="basic" type="checkbox" autocomplete="off">
+          <span>I agree to the storage check, temporary marker and eight browser readings for this visit.</span></label>
+        <label class="check" id="option"><input id="optional" type="checkbox" autocomplete="off">
+          <span>Also compare the reported Android major version. <b>Optional</b></span></label>
+        <div class="buttons">
+          <button id="continue" disabled>Continue</button>
+          <button id="decline" class="secondary">Decline</button>
+        </div>
+        <noscript>JavaScript is unavailable. No checks can run.</noscript>
+      </div>
+      <form hidden id="entry" autocomplete="off" method="post">
+        <h2 tabindex="-1">One-use code</h2>
+        <p id="help">Enter 32 digits or lowercase letters a–f from the operator. A valid code starts this visit.</p>
+        <label for="code">Code</label>
+        <input id="code" type="password" required pattern="[a-f0-9]{32}" autocomplete="off"
+          aria-describedby="help" autocapitalize="none" autocorrect="off" spellcheck="false">
+        <p id="progress" role="status"></p>
+        <div id="limited" hidden>
+          <p>Some storage checks are unavailable. This visit can only be a separate diagnostic. Continue only if the operator has verified the native browser context.</p>
+          <button id="confirm" type="button">Confirmed · Continue diagnostic</button>
+        </div>
+        <div class="buttons">
+          <button id="submit" type="submit">Submit visit</button>
+          <button id="cancel" class="secondary" type="button">Cancel</button>
+        </div>
+      </form>
+      <div hidden id="result">
+        <h2 tabindex="-1"></h2>
+        <p id="message" role="status"></p>
+        <details id="proof" hidden><summary>Show receipt</summary><output id="receipt"></output></details>
+        <div id="removal" hidden>
+          <label class="check"><input id="own" type="checkbox" autocomplete="off">
+            <span>The operator confirms this booking created the marker and all checks in this context are finished.</span></label>
+          <button class="secondary" disabled id="cleanup">Remove study marker</button>
+          <p id="removed" role="status"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer><span>To withdraw, tell the operator at any time.</span><span id="stamp"></span></footer>
+</body>
+</html>

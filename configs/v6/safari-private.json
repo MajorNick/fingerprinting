@@ -1,0 +1,161 @@
+{
+  "analysis": "v6.1",
+  "booking_order": [
+    "SP01",
+    "SP02",
+    "SP03",
+    "SP04",
+    "SP05",
+    "SP06"
+  ],
+  "collision_pairs": [],
+  "components": {
+    "display": [
+      "resolution",
+      "depth"
+    ],
+    "environment": [
+      "platform",
+      "vendor"
+    ],
+    "hardware": [
+      "touch",
+      "processors"
+    ],
+    "region": [
+      "languages",
+      "timezone"
+    ]
+  },
+  "fields": [
+    "platform",
+    "vendor",
+    "resolution",
+    "depth",
+    "touch",
+    "processors",
+    "languages",
+    "timezone",
+    "androidMajor"
+  ],
+  "panel": "safari-private",
+  "planned_visits": 18,
+  "policy": {
+    "band_start": 300,
+    "challenger": "C3",
+    "checkpoint_after": [],
+    "consent": "study-v6",
+    "control": "C4",
+    "feature_decision": null,
+    "fs4": null,
+    "optional_major": false,
+    "primary_scopes": [],
+    "reject_ties": true,
+    "reload": "S < R < P",
+    "retention_seconds": 172800,
+    "strict_storage": true,
+    "timing_seconds": [
+      30,
+      600
+    ],
+    "ttl": 900
+  },
+  "positions": [
+    "SP01-S",
+    "SP01-R",
+    "SP01-P",
+    "SP02-S",
+    "SP02-R",
+    "SP02-P",
+    "SP03-S",
+    "SP03-R",
+    "SP03-P",
+    "SP04-S",
+    "SP04-R",
+    "SP04-P",
+    "SP05-S",
+    "SP05-R",
+    "SP05-P",
+    "SP06-S",
+    "SP06-R",
+    "SP06-P"
+  ],
+  "qualification": "blocked",
+  "schedule": [
+    {
+      "browser": "Safari",
+      "fold": "",
+      "major": "16",
+      "model": "iPhone 13",
+      "order": 1,
+      "pair": "1",
+      "slot": "SP01",
+      "start": "private",
+      "system": "iOS",
+      "visits": "SRP"
+    },
+    {
+      "browser": "Safari",
+      "fold": "",
+      "major": "16",
+      "model": "iPhone 14",
+      "order": 2,
+      "pair": "1",
+      "slot": "SP02",
+      "start": "private",
+      "system": "iOS",
+      "visits": "SRP"
+    },
+    {
+      "browser": "Safari",
+      "fold": "",
+      "major": "17",
+      "model": "iPhone 15 Plus",
+      "order": 3,
+      "pair": "2",
+      "slot": "SP03",
+      "start": "private",
+      "system": "iOS",
+      "visits": "SRP"
+    },
+    {
+      "browser": "Safari",
+      "fold": "",
+      "major": "17",
+      "model": "iPhone 15 Pro Max",
+      "order": 4,
+      "pair": "2",
+      "slot": "SP04",
+      "start": "private",
+      "system": "iOS",
+      "visits": "SRP"
+    },
+    {
+      "browser": "Safari",
+      "fold": "",
+      "major": "18",
+      "model": "iPhone 16",
+      "order": 5,
+      "pair": "3",
+      "slot": "SP05",
+      "start": "private",
+      "system": "iOS",
+      "visits": "SRP"
+    },
+    {
+      "browser": "Safari",
+      "fold": "",
+      "major": "18",
+      "model": "iPhone 16e",
+      "order": 6,
+      "pair": "3",
+      "slot": "SP06",
+      "start": "private",
+      "system": "iOS",
+      "visits": "SRP"
+    }
+  ],
+  "serving_enabled": false,
+  "study": "shared_live_bookings",
+  "version": 6
+}
