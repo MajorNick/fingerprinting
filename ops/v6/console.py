@@ -79,7 +79,7 @@ def form(home, action, ask=question):
                     actual=device() if confirm("Actual configuration visible") else None,
                     catalog=confirm("Back at catalog"))
     if action == "skip":
-        return dict(status=ask("Terminal disposition for the next unissued position"))
+        return dict(status=ask("Terminal disposition for the next position with no outstanding ticket"))
     if action in ("verify-intake", "verify-issue", "verify-cleanup", "check-window"):
         return dict(snapshot=proof())
     if action == "reconcile":
