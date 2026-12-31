@@ -5,7 +5,7 @@ from .adjudicate import MAX_GAP, MIN_GAP
 
 def latest(state):
     floor = state["deadline"] if state.get("deadline_reached") else state.get("last_observed", 0)
-    return max(state["updated"], floor)
+    return max(state["updated"], floor, state.get("retention_floor", 0))
 
 
 def window(state, now):

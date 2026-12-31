@@ -153,17 +153,18 @@ def _marker_unknown(state):
     return state.get("marker_cleanup_unverified") is not False
 
 
-def _observe(home, state, now):
+def _observe(home, state, now, *, track_booking=True):
     # Keep the latest operator clock across processes. Reading status or a code
     # must not invalidate a pending audit, advance its freshness bound or erase SQL.
     latest = timing.latest(state)
-    if now <= latest or latest >= state["deadline"]:
+    if state.get("deadline_reached"):
         return
-    if now >= state["deadline"]:
-        # The panel stop outlives withdrawal of any individual booking.
+    if max(now, latest) >= state["deadline"]:
+        # Commit before dispatch, even if this command will be refused.
         state["deadline_reached"] = True
         state.pop("last_observed", None)
-    elif (state["phase"] in ("booking", "issued", "ready", "uncertain")
+        state.pop("retention_floor", None)
+    elif (track_booking and now > latest and state["phase"] in ("booking", "issued", "ready", "uncertain")
           and not state["interrupted"] and _next(state)):
         state["last_observed"] = now
     else:
@@ -507,12 +508,15 @@ def operate(home, action, packet, *, now=None, mock_release=None):
                 if action == "retire":
                     storage.discard(home)
                 return dict(retired=True, **limits())
-            if action in ("status", "issue", "reveal", "sql"):
+            track_booking = action in ("status", "issue", "reveal", "sql")
+            _observe(home, state, now, track_booking=track_booking)
+            if track_booking:
                 closed(packet, ("kind",) if action == "sql" else ())
-                _observe(home, state, now)
             if action == "status":
                 return _status(state, now)
-            require(now >= state["updated"])
+            require(now >= state["updated"] or action in ("withdraw", "retire"))
+            if now >= state.get("retention_floor", 0):
+                state.pop("retention_floor", None)
             if state["phase"] == "setup":
                 if action == "retire":
                     closed(packet, ())
@@ -570,6 +574,9 @@ def operate(home, action, packet, *, now=None, mock_release=None):
                 state["phase"] = "idle"
             elif action in ("retire", "withdraw", "recover"):
                 cleanup.stop(home, state, action, packet)
+                # Use the corrected clock for the new proof without extending retention.
+                if now < timing.latest(state) and not state.get("deadline_reached"):
+                    state["retention_floor"] = timing.latest(state)
             elif action == "verify-cleanup":
                 if cleanup.verify(home, state, packet, now):
                     return dict(retired=True, **limits())

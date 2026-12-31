@@ -1,4 +1,5 @@
 """Local synthetic handoffs. Only the signed acceptance time decides the return band."""
+from contextlib import closing
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,35 @@ from unittest.mock import mock_open, patch
 
 from ops.v6.console import form
 from ops.v6.demo import Demo
+
+
+class PanelDeadline(unittest.TestCase):
+    def test_direct_refusal_at_deadline_survives_one_second_rollback(self):
+        for action, packet in (("begin", {}), ("checkpoint", dict(verified=True)),
+                               ("close", dict(incomplete=True)), ("evaluate", {})):
+            with self.subTest(action=action), TemporaryDirectory() as tmp, closing(Demo(Path(tmp))) as demo:
+                deadline = demo.prepare()["deadline"]
+                if action == "checkpoint":
+                    for _ in range(2):
+                        demo.booking()
+                        demo.cleanup()
+                if action == "evaluate":
+                    demo.op("close", incomplete=True)
+                # No status call between the first refusal and the retry.
+                for demo.now in (deadline, deadline-1):
+                    with self.assertRaises(ValueError):
+                        if action == "begin":
+                            demo.begin()
+                        else:
+                            demo.op(action, **packet)
+                status = demo.op("status")
+                self.assertTrue(status["expired"])
+                self.assertFalse(status["checkpoint_due"])
+                self.assertEqual(status["retention_remaining_seconds"], 0)
+                self.assertFalse((demo.home/"analysis.json").exists())
+                demo.op("retire")
+                demo.cleanup()
+                self.assertTrue(demo.op("status")["retired"])
 
 
 class ReturnWindow(unittest.TestCase):
@@ -204,6 +234,73 @@ class ReturnWindow(unittest.TestCase):
         self.op("retire")
         self.demo.cleanup()
         self.assertTrue(self.op("status")["retired"])
+
+    def terminal_after_clock_correction(self, action, **packet):
+        self.start()
+        self.demo.now = self.started+599
+        audit = self.demo.snapshot()
+        self.demo.now = self.started+615
+        held = self.op("check-window", snapshot=audit)
+        proof = self.read()["proof"]
+        self.demo.now = self.started+599
+        for command, args in (("issue", {}), ("skip", dict(status="not_attempted")),
+                              ("check-window", dict(snapshot=audit))):
+            with self.assertRaises(ValueError):
+                self.op(command, **args)
+        stopped = self.op(action, **packet)
+        self.assertIsNone(stopped["return_window"])
+        self.assertEqual(stopped["retention_remaining_seconds"], held["retention_remaining_seconds"])
+        self.assertIsNone(self.read()["code"])
+        self.demo.sql("cleanup")
+        fresh = self.demo.snapshot()
+        self.assertEqual(fresh["counts"], [0]*5)
+        for change in (dict(proof=proof), dict(cycle=audit["cycle"]), dict(at=self.demo.now-1),
+                       dict(at=self.demo.now+1)):
+            with self.assertRaises(ValueError):
+                self.op("verify-cleanup", snapshot=dict(fresh, **change))
+        return self.op("verify-cleanup", snapshot=fresh)
+
+    def test_rollback_after_committed_clock_allows_immediate_retirement(self):
+        self.assertTrue(self.terminal_after_clock_correction("retire")["retired"])
+        self.assertFalse((self.home/"ledger.json").exists())
+        with self.assertRaises(ValueError):
+            self.op("issue")
+
+    def test_rollback_after_committed_clock_allows_immediate_withdrawal(self):
+        status = self.terminal_after_clock_correction("withdraw", slot="B01")
+        self.assertEqual(status["phase"], "idle")
+        for step in "SRP":
+            self.assertEqual(self.read()["records"]["B01-"+step], dict(status="withdrawn"))
+        for command in (self.demo.begin, self.demo.issue, self.demo.accept):
+            with self.assertRaises(ValueError):
+                command()
+        self.demo.now = self.started+615
+        self.op("retire")
+        self.assertFalse("retention_floor" in self.read())
+        self.demo.cleanup()
+
+    def test_rollback_floor_is_redundant_after_panel_expiry(self):
+        self.terminal_after_clock_correction("withdraw", slot="B01")
+        self.demo.now = self.read()["deadline"]
+        self.assertTrue(self.op("status")["expired"])
+        self.assertFalse("retention_floor" in self.read())
+        self.demo.now -= 1
+        self.assertTrue(self.op("status")["expired"])
+        self.op("retire")
+        self.demo.cleanup()
+
+    def test_rollback_after_withdrawal_at_deadline_cannot_revive_analysis(self):
+        self.start()
+        self.demo.now = self.read()["deadline"]
+        self.op("withdraw", slot="B01")
+        self.demo.now -= 1
+        self.op("withdraw", slot="B01")
+        self.demo.cleanup()
+        self.assertTrue(self.op("status")["expired"])
+        with self.assertRaises(ValueError):
+            self.op("close", incomplete=True)
+        self.op("retire")
+        self.demo.cleanup()
 
     def test_rollback_before_issue_keeps_audit_and_withdrawal_available(self):
         self.start()

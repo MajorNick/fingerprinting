@@ -115,6 +115,52 @@ test("invalid code and profile change never trigger preflight, new consent requi
   expect(unexpected).toEqual([]);
 });
 
+for(const stage of ["before","during","after"]){
+  test("expiry "+stage+" storage checks identifies whether the visit began",async({page})=>{
+    await page.setViewportSize({width:320,height:780});
+    let release!:()=>void;
+    const gate=new Promise<void>(resolve=>{release=resolve;});
+    const expires=Math.floor(Date.now()/1000)+60;
+    await page.clock.install({time:(expires-10)*1000});
+    await page.clock.pauseAt((expires-1)*1000);
+    const {log,unexpected}=await harness(page,{limited:true,expires},{waitForMeasure:gate});
+    const expire=()=>page.clock.runFor(1000);
+    if(stage==="before") await expire();
+    if(stage==="during") await page.evaluate(()=>Object.defineProperty(indexedDB,"databases",{value:undefined}));
+    await send(page);
+    if(stage==="during"){
+      await expect(page.locator("#confirm")).toBeVisible();
+      await expire();
+      await page.locator("#confirm").click();
+    }
+    if(stage==="after"){
+      await expect.poll(()=>log).toContain("measure");
+      await expire();
+    }
+    release();
+    await expect(page.locator("#result")).toBeVisible();
+    expect(log).toEqual(stage==="after"?["check","measure"]:["check"]);
+    if(stage!=="after"){
+      expect(await page.evaluate(()=>Reflect.get(window,"reads"))).toEqual(stage==="before"?[]:["cookie"]);
+      expect(await page.context().cookies()).toEqual([]);
+      await expect(page.locator("#cleanup")).toBeHidden();
+    } else {
+      await expect(page.locator("#cleanup")).toBeVisible();
+    }
+    const message=await page.locator("#result").innerText();
+    if(stage==="before"){
+      expect(message).toMatch(/code not confirmed/i);
+      expect(message).toMatch(/storage checks did not begin/i);
+    } else {
+      expect(message).toMatch(/expired after storage checks began/i);
+      expect(message).toMatch(/no visit was submitted/i);
+      expect(message).toMatch(/do not repeat/i);
+    }
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    expect(unexpected).toEqual([]);
+  });
+}
+
 test("code check precedes import, reload reconsents, explicit cleanup removes only the verified marker",async({page})=>{
   const {log,unexpected,visits,info}=await harness(page);
   await send(page);
@@ -279,6 +325,22 @@ test("a restored cleanup screen discards its receipt, ownership and prior outcom
   await expect(page.locator("#removed")).toBeEmpty();
   await expect(page.locator("#own")).toBeEnabled();
   await expect(page.locator("#cleanup")).toBeDisabled();
+  expect(unexpected).toEqual([]);
+});
+
+test("expiry during an unconfirmed POST leaves delivery uncertain",async({page})=>{
+  const {info,unexpected}=await harness(page);
+  let submitted=0;
+  await page.route("**/v6/visits",async route=>{
+    submitted++;
+    await page.clock.setFixedTime(info.expires*1000);
+    await route.fulfill({status:403});
+  });
+  await send(page);
+  await expect(page.locator("#result")).toContainText(/delivery uncertain/i);
+  await expect(page.locator("#message")).toContainText(/do not submit again/i);
+  await expect(page.locator("#receipt")).toBeEmpty();
+  expect(submitted).toBe(1);
   expect(unexpected).toEqual([]);
 });
 

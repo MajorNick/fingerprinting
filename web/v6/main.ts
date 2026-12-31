@@ -126,14 +126,20 @@ el("entry").onsubmit = async event => {
   } catch (error) {
     if (active !== request) return;
     if (sending) return uncertain();
+    // Ticket expiry aborts measurement separately from the participant's cancel signal.
+    const timedOut = owned && !signal.aborted && error instanceof DOMException && error.name === "AbortError";
     if (error instanceof WrongNotice) {
       reset(error.android);
       el("notice").textContent = "This code needs the browser shown below. Check the notice and choose again.";
       show("choice");
     } else if (error instanceof StorageStop) {
       finish("Storage check stopped", storageMessage(error));
-    } else if (error instanceof InvalidCode && !owned) {
-      finish("Code not confirmed", "The code may be invalid, expired, already used or for another release. Ask the operator to check.");
+    } else if (checksStarted && (error instanceof InvalidCode || timedOut)) {
+      finish("Visit stopped", "The code expired after storage checks began. No visit was submitted. "
+        + "Tell the operator. Do not repeat this visit.");
+    } else if (error instanceof InvalidCode) {
+      finish("Code not confirmed", "Storage checks did not begin. The code may be invalid, expired, already used "
+        + "or for another release. Ask the operator to check.");
     } else {
       finish("Visit stopped", "No delivery was confirmed. Reconcile with the operator before continuing.");
     }
