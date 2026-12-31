@@ -1,0 +1,42 @@
+# Lessons for the next task
+
+Read the relevant row before making a change. Keep the evidence in the linked
+test or study. Update this page only when the next decision changes.
+
+| When working on | What we learned | What to do next |
+| --- | --- | --- |
+| Intake or scoring | [V5 review](study/v5-verification.md#independent-code-review-and-fixes) found that swapping two readings turned two correct answers into wrong ones without changing visit totals or receipts. | Include a swap that preserves totals. Verify that the [wave tests](../tests/test_v5_wave.py) reject the altered export. |
+| Enrollment comparisons | [Android benchmark](study/android-models-30/results.md) found 18 unique enrollments out of 30. Even perfect repeats could resolve at most 18 under the fixed rule. No returns were tested. | Keep that rule on hold for this panel. Check the [full pool and subsets](../tests/test_android_models_30.py) before interpreting any filtered result. Report ceilings separately from observed accuracy. |
+| Browser storage | [Five clean transitions](study/cookie-isolation/after-clear/results.md#decision) followed an [earlier exception](study/cookie-isolation/direct/results.md). Empty storage cannot establish a new device. | Check storage before writing. Record nonempty or unavailable starts separately. Require independent assignment evidence before calling a device unseen. |
+
+## Local checks
+
+Use the [repository setup](../README.md#start-here) and run commands from the
+project root. Start with the smallest test that could disprove your expectation.
+
+| Scope | Command |
+| --- | --- |
+| One Python study | `python3 -m unittest tests.test_android_models_30` |
+| One TypeScript suite | `npm test -- test/visit.test.ts` |
+| One browser report | `npm run test:browser -- test/android-models-30.spec.ts` |
+| Quick baseline | `./check` runs TypeScript, visit, metrics and report tests, then compares V4 and V5 HTML and both V5 packets byte for byte. |
+| Full local run | `./check --full` rebuilds `dist/` and `dist-lab/`, runs Python discovery and Vitest, compares the same artifacts and runs Chromium plus the configured WebKit cases. |
+
+The browser suites use Playwright's installed engines or the paths in
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` and `PLAYWRIGHT_WEBKIT_EXECUTABLE_PATH`.
+For `./check --full`, you can also symlink local executables as
+`.check-browsers/chromium` and `.check-browsers/webkit`. These links stay
+on your machine. Explicit environment variables take precedence.
+Run one full check at a time. The first failing step stops the run. Reproduce
+it directly, fix the cause and rerun the original command. Review any changed
+report against its source before replacing an expected artifact.
+
+## Handing off a finding
+
+Use this short form in a task summary or study results. Promote only reusable
+lessons into the table above. Replace a superseded row when the evidence changes.
+
+- **Expected** — Which behavior or threshold mattered?
+- **Observed** — Which test or count supports the finding? Include the denominator.
+- **Decision** — What changes now, and what is still unknown?
+- **Next check** — What specific result would change that decision?

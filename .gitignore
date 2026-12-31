@@ -46,6 +46,7 @@ weights*.json
 *.pkl
 
 # Participant assets and test output
+/.check-browsers/
 dist/
 dist-lab/
 playwright-report/

@@ -2,6 +2,8 @@
 
 ## Start here
 
+**Working on this project?** Follow the [feedback loop](AGENTS.md) and check the [lessons from earlier work](docs/feedback.md). Run `./check` for a quick baseline or `./check --full` for the full local suite.
+
 **V4 Safari challenge** · [Open the offline rehearsal](output/v4.html) · [Operator guide](docs/study/v4.md) · [28-visit schedule](docs/study/v4-schedule.csv) · [Printable sheet](output/pdf/v4-run-sheet.pdf)
 
 Run `./start-study --v4` for a synthetic rehearsal. V4 checks whether eight enrollments can be distinguished before evaluating private returns and four unseen phones. Enrollment and scoring stay offline.

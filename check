@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Local checks only. Keep the suites sequential because lifecycle tests share tmpfs.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+usage() {
+    echo 'Usage: ./check [--full]'
+    echo 'Default: type check, focused Python and Vitest tests and offline report comparisons.'
+    echo 'Full: type check, both builds, all Python and Vitest tests, report comparisons'
+    echo '      and Chromium plus the configured WebKit tests. Rebuilds dist/ and dist-lab/.'
+}
+if (( $# > 1 )); then usage >&2; exit 2; fi
+case "${1:-}" in
+    -h|--help) usage; exit 0 ;;
+    ''|--full) ;;
+    *) usage >&2; exit 2 ;;
+esac
+
+# Match the local runtime fallback in start-study.
+has_node() {
+    node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 24 ? 0 : 1)' 2>/dev/null
+}
+if ! has_node; then
+    export PATH="$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin:$PATH"
+fi
+if ! has_node || ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 12))'; then
+    echo 'Fieldbook requires Node 24+ and Python 3.12+.' >&2
+    exit 1
+fi
+if [[ ! -x node_modules/.bin/tsc ]]; then
+    echo 'Install locked dependencies with npm ci first.' >&2
+    exit 1
+fi
+export WRANGLER_SEND_METRICS=false WRANGLER_SEND_ERROR_REPORTS=false
+export CLOUDFLARE_CF_FETCH_ENABLED=false PYTHONDONTWRITEBYTECODE=1
+
+run() {
+    echo "+ $*"
+    "$@"
+}
+compare() {
+    local expected=$1
+    shift
+    echo "+ Comparing $expected"
+    python3 -m "$@" | cmp "$expected" -
+}
+
+run node_modules/.bin/tsc --noEmit
+if [[ ${1:-} == --full ]]; then
+    run node_modules/.bin/vite build web --outDir ../dist --emptyOutDir
+    run node ops/build-lab.mjs
+    run python3 -m unittest discover -s tests
+    run node_modules/.bin/vitest run
+else
+    run python3 -m unittest tests.test_metrics tests.test_v5_report tests.test_android_models_30
+    run node_modules/.bin/vitest run test/visit.test.ts
+fi
+compare output/v4.html ops.v4 --html
+compare output/v5.html ops.v5 report
+compare docs/study/v5/challenge.html ops.v5 packet --study challenge
+compare docs/study/v5/pilot.html ops.v5 packet --study pilot
+
+if [[ ${1:-} == --full ]]; then
+    # Optional local links keep machine-specific browser paths out of source control.
+    if [[ -x .check-browsers/chromium ]]; then
+        export PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=${PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH:-"$(realpath .check-browsers/chromium)"}
+    fi
+    if [[ -x .check-browsers/webkit ]]; then
+        export PLAYWRIGHT_WEBKIT_EXECUTABLE_PATH=${PLAYWRIGHT_WEBKIT_EXECUTABLE_PATH:-"$(realpath .check-browsers/webkit)"}
+    fi
+    run node_modules/.bin/playwright test --workers 2
+    run node_modules/.bin/playwright test -c playwright.v3.config.ts --project webkit
+    run node_modules/.bin/playwright test -c playwright.v5.config.ts --project webkit
+    echo 'Full local checks passed.'
+else
+    echo 'Quick checks passed. Run the tests for your change separately or use ./check --full.'
+fi
