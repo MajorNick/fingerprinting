@@ -1,0 +1,31 @@
+slot,manufacturer,model,android,browser,mode
+B01,Samsung,Galaxy S25,15,Chrome,normal
+B02,Google,Pixel 9,15,Chrome,normal
+B03,Samsung,Galaxy S24,14,Chrome,normal
+B04,Google,Pixel 8,14,Chrome,normal
+B05,Samsung,Galaxy S23,13,Chrome,normal
+B06,Google,Pixel 7,13,Chrome,normal
+B07,OnePlus,OnePlus 13R,15,Chrome,normal
+B08,OnePlus,OnePlus 12R,14,Chrome,normal
+B09,OnePlus,OnePlus 11R,13,Chrome,normal
+B10,Motorola,Edge 40 Neo,13,Chrome,normal
+B11,Motorola,Edge 50 Fusion,14,Chrome,normal
+B12,Motorola,Edge 60 Fusion,15,Chrome,normal
+B13,Xiaomi,Redmi Note 14 Pro 5G,15,Chrome,normal
+B14,Xiaomi,Redmi Note 13 Pro 5G,14,Chrome,normal
+B15,Xiaomi,Redmi Note 12 4G,13,Chrome,normal
+B16,Vivo,Vivo Y100,13,Chrome,normal
+B17,Vivo,Vivo V30,14,Chrome,normal
+B18,Oppo,Oppo Reno 8T 5G,14,Chrome,normal
+B19,Oppo,Oppo F29,15,Chrome,normal
+B20,Realme,Realme P3,15,Chrome,normal
+B21,Realme,Realme 11X 5G,13,Chrome,normal
+B22,Google,Pixel 7 Pro,13,Chrome,normal
+B23,Google,Pixel 8 Pro,14,Chrome,normal
+B24,Google,Pixel 9 Pro,15,Chrome,normal
+B25,Samsung,Galaxy S25 Ultra,15,Chrome,normal
+B26,Samsung,Galaxy S24 Ultra,14,Chrome,normal
+B27,Samsung,Galaxy S23 Ultra,13,Chrome,normal
+B28,Samsung,Galaxy A34,13,Chrome,normal
+B29,Samsung,Galaxy A35,14,Chrome,normal
+B30,Samsung,Galaxy A16 5G,15,Chrome,normal
