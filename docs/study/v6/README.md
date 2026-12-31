@@ -1,8 +1,8 @@
 # Fieldbook V6 · One booking at a time
 
-[Offline report](../../../output/v6.html) · [Verification and decisions](verification.md) · [Private console](#private-console) · [Recovery and rollback](#recovery-and-rollback)
+[Offline report](../../../output/v6.html) · [Local readiness review](readiness.md) · [Previous verification](verification.md) · [Private console](#private-console) · [Recovery and rollback](#recovery-and-rollback)
 
-**Status on 31 December 2026 · All three panels are `not_run`.** The [dedicated release passed its public checks](verification.md#checkpoint-review). The Android checkpoint still has 0/2 bookings and 0/6 visits. No V6 study data have been collected. Software checks use existing released counts and fabricated inputs. Every result keeps `qualification="blocked"` and `serving_enabled=false`.
+**1 January 2027 · All three panels are `not_run`.** The Android checkpoint still has 0/2 bookings and 0/6 visits. The [previous hosted checks](verification.md#checkpoint-review) cover an earlier build. These corrections are local. Verify the new source, staged module and hosted assets together before a separately authorized run. Start with a fresh policy and never switch policy during a study. Every result keeps `qualification="blocked"` and `serving_enabled=false`.
 
 ## Run locally
 
@@ -16,9 +16,13 @@ python3 -m ops.v6 schedule --panel safari-normal
 python3 -m ops.v6 schedule --panel safari-private
 python3 -m ops.v6 rehearse --panel android --scenario complete
 python3 -m ops.v6 rehearse --panel android --scenario hidden-harm
+python3 -m ops.v6 rehearse --panel android --scenario three-symbol
+python3 -m ops.v6 rehearse --panel android --scenario reduced-gallery
+python3 -m ops.v6 rehearse --panel android --scenario retained-errors
 python3 -m ops.v6 rehearse --panel android --scenario missing-rival
 python3 -m ops.v6 rehearse --panel android --scenario interrupted
 python3 -m ops.v6 rehearse --panel android --scenario unstable
+python3 -m ops.v6 rehearse --panel android --scenario all-tied
 python3 -m ops.v6 rehearse --panel safari-normal --scenario display-drift
 python3 -m ops.v6 rehearse --panel safari-private --scenario all-tied
 python3 -m ops.v6 walkthrough
@@ -52,6 +56,8 @@ The operational question is whether one operator can complete the full procedure
 
 Require at least one cleared, continuous S/R/P sequence within the timing rule and an operator review of both bookings. Resolve all issued tickets, account for every exception and verify closure, catalog return and cleanup before continuing. A limited diagnostic can demonstrate the procedure without qualifying as a primary observation. Opting out of the Android hint is always permitted. Stop before B02. A successful operational check alone cannot support the feature decision.
 
+The full feature comparison still needs 6/6 strict core readings **and** 6/6 strict enhanced readings in order here, followed by 42/42 more. A single missing or declined reading can make the comparison impossible. Respect the choice, keep the first disposition and never request another opt-in for that position. Do not inspect matches at this checkpoint.
+
 ### What counts as progress
 
 * C4 requires exact equality on platform/vendor, sorted resolution/depth, touch/processor count and ordered lower-case languages/time zone. Each pair is one group. There is no drawing or network feature. Missing components do not agree. The frozen exact index and a separate enumeration must concur.
@@ -75,7 +81,11 @@ Each of the [ten old collisions](../../../configs/v6/android.json) receives the 
 
 Report the ten-pair denominator and the assessable subset (rows 4, 6 and 7). Check both members of every successful pair against the **entire** pool. A third rival can force a tie. Review the former singletons B02, B03 and B09, new collisions and all 15 private returns. Report changes on shared query IDs, including a different wrong rival, lost coverage, abstentions and every residual wrong link. Undefined rates stay null.
 
+**Query coverage and full comparisons.** For every method and scope, keep the planned query IDs. Count comparable queries separately from those compared with every intended reference. A complete comparison needs a comparable query and a resolved, nonempty pool with every intended start present and readable by that method. Report choices against reduced pools separately, including every wrong link. A missing query timestamp leaves the chronological pool unresolved. Retain its planned size and never score an empty pool as complete. With no complete comparisons, full-pool accuracy is undefined.
+
 **Decision order.** Integrity, receipt or cleanup conflicts block analysis. Incomplete primary evidence or no assessable collision is inconclusive. Replication requires all 48 strict C4 and major readings, at least one split-and-repeated pair with both correct in the full gallery, more correct full-pool selections, none lost, and zero new wrong selections in the full, removal and withheld searches. Any complete informative panel that misses a condition gets `do_not_advance`. The best possible result is `replicate_feature`. FS4 and Safari remain exploratory. Synthetic decisions are illustrations only.
+
+For each search, report how many wrong choices each method made, how many arose or disappeared after switching methods and every wrong choice remaining under C4M. Zero **new** wrong choices can coexist with repeated false links. A replication decision calls for another experiment.
 
 The original four goals exceed 90% correct separately for normal/private starts crossed with unchanged/changed public address. The genuinely new-browser goal is less than 0.1% linked. Those rates, physical-device accuracy, controlled network change, same-model handset discrimination and long-term persistence remain unmeasured. The [V5 field protocol](../v5.md) has separate controls and is unchanged.
 
@@ -149,7 +159,7 @@ Use [Chrome's full Incognito closure](https://support.google.com/chrome/answer/9
 
 Each private action prompts in an interactive terminal. Programmatic tests can supply a single closed JSON object on protected stdin. The prompts for a receipt and an audit cell are hidden. Use the on-screen form and answer truthfully. Never type evidence at a shell prompt. In the following steps, every `sql` command replaces only `$FIELDBOOK_V6_HOME/operation.sql`. Open that file privately on the operator computer and execute its exact statement in the **dedicated V6 D1 console** before going on. Do not execute it against another database. Never save console history or output as a shared artifact.
 
-1. Issue just in time, for the position shown. Execute the generated issue statement. Then generate and execute a fresh audit statement.
+1. Read `status` before issuing. For P, [check the return window](#return-window) before inviting a visit. Issue just in time, for the position shown. Execute the generated issue statement. Then generate and execute a fresh audit statement.
 
 ```bash
 python3 -m ops.v6 issue
@@ -161,11 +171,11 @@ python3 -m ops.v6 verify-issue
 python3 -m ops.v6 reveal
 ```
 
-Paste only the one-line JSON **value** of `snapshot` at the hidden audit prompt, without a column name or surrounding result array. The operator machine may transfer that cell between its own D1 console and local terminal. Keep the phone isolated. A proof is tied to the saved ledger generation and must be no more than 300 seconds old. Generate a fresh audit after a transition or delay. A revealed code is shown on the controlling terminal only. Press Enter to hide it, or it clears after 45 seconds. Expiry is at most 900 seconds from issue and never beyond the panel deadline.
+Paste only the one-line JSON **value** of `snapshot` at the hidden audit prompt, without a column name or surrounding result array. The operator machine may transfer that cell between its own D1 console and local terminal. Keep the phone isolated. A proof is tied to the saved ledger generation and must be no more than 300 seconds old. Generate a fresh audit after a transition or delay. A revealed code is shown on the controlling terminal only. Press Enter to hide it. It clears automatically after at most 45 seconds, sooner at ticket expiry or the end of the P window. Expiry is at most 900 seconds from issue and never beyond the panel deadline.
 
 2. Ask for a new choice on **every** visit. Confirm the correct notice. A mismatched notice resets all choices before storage inspection. Declining basic consent ends the visit. Declining Android major leaves the basic flow available. Type the single-use code manually. Never prompt a tester to supply missing optional evidence.
 3. Before any marker write the site checks script-visible cookies, local storage, session storage, the IndexedDB database list, Cache Storage and service worker registrations/controller. Unexpected state stops the visit. Missing checks block Android normal-mode measurements. In a verified private context or on Safari, unavailable non-cookie checks can support a separately confirmed limited diagnostic. Cookie failure always blocks. Never clear and remeasure. The checks cannot see HttpOnly cookies, HTTP caches or provider-side deletion.
-4. The marker is a host-only session cookie with constant value `fieldbook_v6_control=1`, path `/`, Secure and SameSite Strict. The three-second measurement budget includes module import. Blocked, missing and timed-out components keep their statuses. The Worker rekeys available tags and verifies the issued profile. A receipt means a delivery was accepted. It cannot certify a physical device, private transition or truth of the readings.
+4. The marker is a host-only session cookie with constant value `fieldbook_v6_control=1`, path `/`, Secure and SameSite Strict. The three-second measurement budget includes module import. Blocked, missing and timed-out components keep their statuses. The Worker rekeys available tags and verifies the issued profile. A receipt confirms delivery only. A requested reading can be unavailable even when collection finishes on time. Skipping the optional reading is a valid choice. Never repeat a delivered visit.
 5. After delivery, execute another audit. Open the participant receipt only for the operator to read. Enter the confirmed receipt and the observed mode, continuity and teardown at the local prompts. Reconcile **before** issuing again.
 
 ```bash
@@ -177,9 +187,34 @@ python3 -m ops.v6 status
 
 Use `accepted` and `confirmed` for a displayed receipt. A timeout, cancel during POST or lost page after submission requires [uncertain-delivery recovery](#recovery-and-rollback). Leave the marker until its control purpose ends. Remove only this booking's exact marker via the page’s confirmed cleanup control when accessible. Never clear unrelated state.
 
+### Return window
+
+Check the three clocks in the private console after S and R, then again before P. Allow time for manual audits. Never use a keepalive, change allocations or repeat a measurement to meet a deadline.
+
+| Status field | Meaning |
+| --- | --- |
+| `return_window` | `verified_elapsed_seconds` comes from the latest verified audit since S. `estimated_wait_seconds` and `estimated_remaining_seconds` include local elapsed time and manual transfer delay. P must reach the server **30 through 600 seconds** after S. At second 600, zero seconds remain and the boundary is still inclusive. |
+| `ticket_remaining_seconds` | Lifetime of an outstanding code. Its expiry is exclusive. A valid code can outlive the return window. |
+| `retention_remaining_seconds` | Remaining time to finish and remove the study records. The panel deadline is at most 48 hours from preparation. |
+
+During `early`, wait to reveal the P code. A reload and P need different server seconds. If R used second 600, no later second qualifies. The `closing_soon` warning begins at second 540. On `clock_conflict`, stop and verify clock agreement. On `check_required`, hold the invitation. A clock disagreement or an estimate alone cannot establish a missed return. Before issuing, refresh the clock using a fresh audit on the original intake.
+
+```bash
+python3 -m ops.v6 sql --kind audit
+# Execute the current statement and supply its snapshot at the hidden prompt.
+python3 -m ops.v6 check-window
+python3 -m ops.v6 status
+```
+
+Once the server proves the window has closed, use `skip` with `missed_window` for an unissued P and finish cleanup. For an outstanding ticket, stop and reconcile delivery or revoke and audit non-use. Never bypass a pending receipt. A timely delivery remains valid if confirmation arrives later. Preserve an actual late acceptance for `off_window` adjudication. Intake acceptance seconds determine the result.
+
 ### Import and remove one booking
 
-Reconcile every issued position, including unused ones. Use `python3 -m ops.v6 skip` once per remaining **unissued** position if necessary. Use the appropriate disposition, such as `continuity_lost`, `private_unavailable`, `interrupted` or `not_attempted`. No accepted measurement may be replaced. Close test contexts, end the Live session and verify return to the catalog. If the allocation has been released, do not claim to have inspected it.
+Reconcile every issued ticket, including unused ones. If needed, use `python3 -m ops.v6 skip` for the next position with no outstanding ticket. After an unused S or R expires and non-use is verified, this can still be the same position. Check `status` before each skip. Use the appropriate disposition, such as `continuity_lost`, `private_unavailable`, `interrupted` or `not_attempted`. No accepted measurement may be replaced. Close test contexts, end the Live session and verify return to the catalog. If the allocation has been released, do not claim to have inspected it.
+
+**Record the stage of the visit.** Count one attempt per planned position when the consented storage checks or measurement begin. Issuing a ticket or checking a code alone does not count. A delivery or an observed storage rejection counts even if later excluded. Before submission, the cancellation screen says whether storage checks began. For cancellation, interruption, continuity loss or expiry after issue verification, answer `yes`, `no` or `unknown` when asked whether checks began. Count unknowns separately and leave rates per attempt undefined when that denominator is unresolved.
+
+Unissued skips and verified unused expiries count as zero attempts. Keep the full ticket history, including an unused expiry before an allowed replacement. Count that position once. Keep withdrawn positions in the fixed schedule and outside analysis. Do not infer activity from withdrawn data.
 
 ```bash
 python3 -m ops.v6 sql --kind audit
@@ -188,7 +223,9 @@ python3 -m ops.v6 import-booking
 python3 -m ops.v6 status
 ```
 
-Enter `removed` for observed marker removal, `closed` for confirmed context closure without observed removal or `unverified` when cleanup is unknown. Preserve the least certain status across contexts. The latter blocks further collection and analysis. Confirm actual closure and catalog return. The import verifies the exact ticket, receipt, evidence, quality and consent joins and the signed fields. It remasks tags using a private, persistent per-panel map and checks the durable write. Do not delete source rows until status shows `cleanup`. An absent row, incorrect count, stale proof, duplicate receipt or changed observation stops the import.
+Enter `removed` for observed marker removal, `closed` for confirmed context closure without observed removal or `unverified` when cleanup is unknown. Preserve the least certain status across contexts. Confirm actual closure and catalog return. The import verifies the exact ticket, receipt, evidence, quality and consent joins and the signed fields. It remasks tags using a private, persistent per-panel map and checks the durable write. Do not delete source rows until status shows `cleanup`. An absent row, incorrect count, stale proof, duplicate receipt or changed observation stops the import.
+
+**Unverified marker cleanup ends the panel.** Finish scoped removal and retire. The import records a panel-wide stop without a subject identifier. Withdrawal erases the booking evidence immediately. The stop survives withdrawal, restart, recovery and five zero counts. Database deletion cannot establish browser cleanup. Do not run the checkpoint, close for analysis or score survivors.
 
 **Scoped deletion sequence.** Use only after a verified import or an explicit terminal removal action. Generate each statement separately and run it before generating the next.
 
@@ -207,7 +244,21 @@ Always generate the next statement from the current ledger. Never run an older s
 
 ### Checkpoint, gallery and close
 
-* After B01 and B05, review consent, initial storage, native UI, receipt totals, import, deletion and catalog return. Preserve the first readings and every exception. At least one cleared S/R/P sequence must have exercised the procedure. Check `checkpoint_bookings` in `status`. The count includes eligible limited diagnostics and requires no optional Android major. It cannot replace the operator's review or establish study completeness. If the review supports continuing and further bookings are authorized, run `python3 -m ops.v6 checkpoint` before B02. Otherwise stop and close incomplete when safe. No comparisons are available at the checkpoint.
+**Stop before B02.** After B01 and B05, run `python3 -m ops.v6 status` privately. Review consent, initial storage, native controls, receipt totals, import, deletion and catalog return. Preserve the first readings and every exception. Wait for reconciliation and verified cleanup. Pending counts are unknown. Do not interpret them as zeros.
+
+Read these counts only when `availability` is `ready`. A `stopped` or `policy_changed` status rules out further collection. Follow the recovery instructions. The checkpoint reports aggregate availability only. It never opens a comparison or lists individual choices.
+
+| Private status | How to use it at the checkpoint |
+| --- | --- |
+| `checkpoint_bookings` | Require at least one cleared continuous S/R/P sequence out of two. An eligible limited diagnostic counts. This check does not require the optional major. |
+| `finalized_positions` | Account for all six fixed positions, including skipped or unavailable ones. |
+| `strict_core_comparable` | Count strict visits with all four core groups. |
+| `strict_enhanced_comparable` | Count strict visits with all four groups and the optional reading. |
+| `max_possible_enhanced` | Add the remaining unfinalized positions to the strict enhanced count. Six usable cores with zero usable majors leave a ceiling of 42/48. |
+| `primary_still_possible` | A true value means enough positions remain and order has held so far. It says nothing about recognition. |
+
+Only after a successful operational review **and separate authorization to continue**, run `python3 -m ops.v6 checkpoint`. If the full comparison has become impossible, continuing also requires an explicit diagnostics-only decision. The console asks for that decision at the first cleared boundary where it applies, even if a later booking caused the loss. The denominator remains 48. If stopping, close incomplete when safe or retire. A panel-wide cleanup stop requires retirement.
+
 * After booking 15, run `python3 -m ops.v6 freeze-gallery`. This seals the 15 start dispositions and digests plus all pre-probe input. No withheld booking, including an unavailable one, may advance before that seal. Keep any missing start visible and never promote B10, B13 or B04.
 * Safari uses neither Android step. Finish the six bookings per panel and retire each panel separately. Do not infer cross-booking continuity.
 * When every attempted booking is reconciled and cleared, close once. Answer `yes` to incomplete if stopping short. The remaining positions become `not_attempted`. The console seals the inputs before exposing comparisons.
@@ -226,18 +277,18 @@ Always start with `python3 -m ops.v6 status` in the same operator folder. Follow
 | Situation | Safe recovery |
 | --- | --- |
 | Crash after `issue`, before verified delivery to the operator | If still `issued` and continuing the same uninterrupted booking, regenerate the same `sql --kind issue`, execute it, then a fresh audit and `verify-issue`. Reusing the identical insert is idempotent. To abort instead, run `sql --kind revoke`. Before first verification only, that statement can record the never-revealed issue directly as revoked even if the insert never ran. After verification a missing row is a conflict. |
-| Wrong format, rejected code, decline before sending, stopped storage, cancellation or expired code | Stop. Check a fresh audit. If unredeemed, run `python3 -m ops.v6 sql --kind revoke` and execute it. Audit again and reconcile with the true disposition, such as `declined`, `storage_rejected`, `cancelled`, `expired` or `collection_failed`. A code can be replaced **only** as `expired_unused` after its expiry, proven revocation, verified non-redemption and confirmation no measurement began. The old issue stays recorded. |
+| Wrong format, rejected code, decline before sending, stopped storage, cancellation or expired code | Stop. Check a fresh audit. If unredeemed, run `python3 -m ops.v6 sql --kind revoke` and execute it. Audit again and reconcile with the true disposition, such as `declined`, `storage_rejected`, `cancelled`, `expired` or `collection_failed`. A code can be replaced **only** as `expired_unused` after expiry, proven revocation, verified non-redemption and confirmation that no attempt began. The old issue stays recorded. An expired unused P ticket ends that position as `expired`. Its return window has passed. |
 | POST timeout, page loss, request conflict, unavailable intake or missing receipt | Immediately run `python3 -m ops.v6 uncertain`. Do not retry. Generate and execute `sql --kind audit`. Reconcile a verified committed row as `accepted` with delivery `lost` if its confirmation never arrived, or `confirmed` with its displayed receipt. If unused, revoke and re-audit before recording non-use. Generating the revoke statement hides the code and invalidates earlier proofs immediately. Execute it and audit again. Revocation is conditional on no redemption. An omitted export cannot prove non-use. A receipt mismatch remains blocked even after restart. Reconcile with a fresh audit and the correct displayed receipt. Never relabel a mismatch as lost. |
 | Lost context, idle timeout, clock problem, common failure or repeated private restriction | Run `python3 -m ops.v6 pause`, resolve outstanding delivery, dispose of remaining positions with `skip`, and end, import and clear the booking. Use `resume` only after resolving the cause at an idle boundary. Continue with the next fixed booking. A restart on another allocation never continues a booking. If unresolved, close incomplete when safe or retire. |
 | Restart before or after import | If `booking` with no remaining positions, audit and import the reconciled booking. If `cleanup`, the durable import exists. Complete the [scoped deletion sequence](#import-and-remove-one-booking). After an interrupted delete, audit the original installation again and require the cycle check for verified tickets. Never measure again. |
 | Receipt, scope, release, generation, ownership or database conflict | Stop. Check the dedicated host and database, the current ledger and fresh audit. Keep secrets and old state private. Do not edit proof fields, fabricate missing observations, reuse a stale ledger or broaden deletion. Escalate unresolved source discrepancies to the authorized custodian. |
-| Withdrawal | Run `python3 -m ops.v6 withdraw` and enter the assigned slot. This stops collection, removes affected local readings, drops the report and invalidates the seal. Follow the withdrawal steps below. Only reconciled survivors can be closed incomplete and evaluated again. Remove affected external transfers and prior private copies too. |
+| Withdrawal | Run `python3 -m ops.v6 withdraw` and enter the assigned slot. This stops collection, removes affected local readings, drops the report and invalidates the seal. Follow the withdrawal steps below. Incomplete review of reconciled survivors requires verified cleanup and no panel-wide stop. Remove affected external transfers and prior private copies too. |
 | Provider backup restored | Quarantine the V6 intake. With an intact unretired local ledger and an idle, imported or closed panel, run `python3 -m ops.v6 recover`. This invalidates results, stops collection and reopens all known issued digests for cleanup. Verify five zeros again. If restored during an unresolved visit, reconcile first if possible, otherwise retire. Never resume collection from a backup. |
 | Expiry, unverifiable marker cleanup or permanent abort | Stop. Use `retire` and verify scoped deletion. No score can be released. If the release or database is unavailable, record unresolved deletion and keep the route disabled until the custodian verifies removal. |
 
-**Withdrawal during an active booking.** Check `status` immediately. In phase `withdrawing`, use the [scoped deletion sequence](#import-and-remove-one-booking) to remove the withdrawn booking, including any pending delivery for that booking. If a previously cleared booking withdraws while a different booking is open, the console removes the earlier local evidence and pauses the active booking. Resolve any outstanding receipt for the active booking, revoke unused tickets, skip unissued positions and import that booking before deleting its rows. If it is already in `cleanup`, finish the scoped deletion. In either case verify five zeros. Never resume collection after a withdrawal.
+**Withdrawal during an active booking.** Check `status` immediately. In phase `withdrawing`, use the [scoped deletion sequence](#import-and-remove-one-booking) to remove the withdrawn booking, including any pending delivery for that booking. If a previously cleared booking withdraws while a different booking is open, the console removes the earlier local evidence and pauses the active booking. Resolve any outstanding receipt for the active booking, revoke and reconcile unused tickets, skip remaining positions with no outstanding ticket and import that booking before deleting its rows. If it is already in `cleanup`, finish the scoped deletion. In either case verify five zeros. Never resume collection after a withdrawal.
 
-For a rejected preflight, record only the displayed category of failure and the affected checks (`cookies`, `local`, `session`, `indexedDB`, `cache` or `serviceWorker`). For a failed marker control select `marker` and `cookies`. If the screen is lost use `unverified` with a blank list. Never enter a cookie name, storage content, count, screenshot or exception text.
+For a rejected preflight, record only the displayed category of failure and the affected checks (`cookies`, `local`, `session`, `indexedDB`, `cache` or `serviceWorker`). For a failed marker control select `marker` and include `cookies` plus every other affected check. For example, a missing reload marker and unavailable IndexedDB require both `cookies` and `indexedDB`. If the screen is lost use `unverified` with a blank list. Never enter a cookie name, storage content, count, screenshot or exception text.
 
 **Retirement and rollback.** Stop new tickets. For a rollback disable only the V6 route. Reconcile outstanding receipts and perform per-booking cleanup when possible. If a deadline or incident prevents that, retire without analysis and report unresolved delivery separately. Run `python3 -m ops.v6 retire`, then the scoped deletion sequence even for a previously empty intake. Retirement invalidates local keys, readings, maps and reports, retaining the scope needed for deletion until a successful fresh audit. A retired guard prevents a restored ledger alone from reopening the study. Remove the dedicated Worker secrets and disable or remove only the authorized V6 deployment. Keep V3/V4, their bindings and all prior data untouched.
 
