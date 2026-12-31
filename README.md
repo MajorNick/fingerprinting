@@ -10,9 +10,13 @@ Run `./start-study --v4` for a synthetic rehearsal. V4 checks whether eight enro
 
 On a supervised test phone, open `/v4` and use a new 32-character code from the [local operator page](ops/lab-codes/index.html) for each visit. The V4 page skips drawing and the optional display breakdown. The original lab at `/` retains the V3 options.
 
+**Safari on similar iPhones** · [Explore the pairs](output/safari-lookalikes.html) · [Findings](docs/study/safari-lookalikes/results.md) · [Normal starts](docs/study/safari-lookalikes/protocol.md) · [Private starts](docs/study/safari-lookalikes/private-starts/protocol.md)
+
 **V3 deployed** · [Open the device lab](https://fieldbook-q7.nika-tchighladze.workers.dev/) · [Explore real Safari returns](output/v3-safari.html) · [Results](docs/study/v3-safari/results.md) · [Release checks](docs/study/v3-safari/release.md) · [Supervised Safari procedure](docs/study/v3-safari/protocol.md) · [Operator file](ops/lab-codes/v3.html)
 
 For supervised phones, choose **Compare display parts** and use the 64-character one-use code from the operator on each visit. This compares reported dimensions and color depth separately within one booking. The optional drawing has a separate choice. Keep recognition off.
+
+**Proposed Safari network check** · [Interactive run sheet](output/safari-ip-check.html) · [Print one page](output/pdf/safari-ip-check.pdf) · [How to interpret a switch](docs/study/v3-network.md#hosted-v3-follow-up)
 
 **V3 local study** · [Explore Safari returns and simulated lookalikes](output/v3.html) · [V3 guide](docs/study/v3.md) · [Display check](docs/study/v3-display.md) · [IP change checks](docs/study/v3-network.md)
 

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Fieldbook · Safari network check</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#143b34;--green:#126653;--hint:#485f59;--line:#ccd8cd;--warm:#fff2cf;--sea:#dceee6}
+body{margin:0;background:#f6f5ed;color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:34px 28px 44px}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-bottom:14px;border-bottom:1px solid var(--line)}
+header strong{font-size:1.2rem;letter-spacing:-.035em}
+.caps,th{font-size:.75rem;letter-spacing:.075em;text-transform:uppercase;font-weight:750}
+h1,h2{line-height:1.1;margin:0;font-weight:600;letter-spacing:-.03em}
+h1{font:normal clamp(2.25rem,6vw,3.65rem)/1.08 Georgia,serif;margin-top:24px}
+h2{font-size:1.34rem;margin-bottom:10px}
+section{margin:26px 0}p{margin:8px 0}
+a{color:var(--green);text-underline-offset:3px}a:hover{color:#953f10}
+.small,footer{font-size:.9rem;color:var(--hint)}
+button{background:var(--ink);color:white;border:0;border-radius:6px;font:600 .9rem system-ui;padding:9px 16px;cursor:pointer}
+table{border-collapse:collapse;width:100%;font-size:.96rem;background:#fffef9;margin:12px 0}
+td,th{text-align:left;border-bottom:1px solid var(--line);padding:10px 15px}
+th{background:var(--ink);color:white}tr:nth-child(even){background:#eff2eb}
+.a,.b{display:inline-block;font-weight:700;min-width:23px;text-align:center;border-radius:4px;margin-right:.25em}
+.a{background:var(--sea)}.b{background:#ffe098;color:#583c09}
+.callout{background:var(--warm);padding:13px 16px;border-left:4px solid #d99f35}
+ol{margin:8px 0;padding-left:1.4em}li{margin:6px 0}li::marker{color:var(--green);font-weight:700}
+code{font-size:.95em;white-space:nowrap}
+.demo{background:#fffef9;border:1px solid var(--line);padding:20px;border-radius:12px}
+.controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0}
+label{font-weight:650;font-size:.87rem}
+select{display:block;margin-top:6px;width:100%;background:white;color:var(--ink);font:normal 1rem system-ui;padding:8px;border:1px solid #748f86;border-radius:5px}
+output{display:block;background:var(--sea);padding:12px 14px;border-radius:5px}output[data-state=deviation]{background:var(--warm)}output[data-state=unverified]{background:#e7ecee}
+footer{padding-top:14px;border-top:1px solid var(--line)}footer a{margin-right:12px}
+@media(max-width:610px){
+ main{padding:18px 16px}th,td{padding:9px 5px;font-size:.83rem}th{font-size:.66rem;letter-spacing:0}
+ .controls{grid-template-columns:1fr}.demo{padding:15px}.a,.b{min-width:17px;margin-right:1px}
+ .row{gap:0}header .caps{font-size:.67rem}header strong{font-size:1rem}
+}
+@page{size:A4;margin:12mm}
+@media print{
+ body{background:white;font-size:10.5pt;line-height:1.36;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ main{padding:0;max-width:none}button,.demo,footer,.screen{display:none}
+ h1{font-size:29pt;margin-top:12pt}h2{font-size:14pt;margin-bottom:6pt}
+ section{margin:10pt 0}p{margin:5pt 0}.small,table{font-size:10pt}table{margin:7pt 0}
+ td,th{padding:5pt 9pt}li{margin:4pt 0}.callout{padding:8pt}header{padding-bottom:8pt}
+}
+</style>
+</head>
+<body>
+<main>
+<header><strong>Fieldbook</strong><span class="caps">V3 &nbsp; / &nbsp; iPhone Safari</span><button type="button" id="print">Print run sheet</button></header>
+<h1>Did the public IP change?</h1>
+<p>Compare two fresh private visits with one starting visit. This follow-up tests how stable the readings are across networks. Recognition accuracy remains unmeasured.</p>
+<div class="row screen"><a href="../ops/lab-codes/v3.html" target="_blank" rel="noopener">Open the local V3 operator ↗</a><a href="../docs/study/v3-safari/protocol.md">Original procedure</a><a href="v3-safari.html">Prior iPhone results</a></div>
+<section>
+<div class="row"><h2>01 &nbsp; Assign the order in advance</h2><span><span class="a">A</span> Wi-Fi &nbsp; <span class="b">B</span> Cellular</span></div>
+<p>Use four different phones, one row per phone. With one phone, run row 1 as a rehearsal. Use an unmanaged iPhone with both connections and private browsing available. Include iOS 26 if possible.</p>
+<table aria-label="Proposed visit schedule with times from the start">
+<thead><tr><th>Phone</th><th>Start</th><th>R1 · +6 min</th><th>R2 · +10 min</th></tr></thead>
+<tbody>
+<tr><td>01</td><td><span class="a">A</span> Normal</td><td><span class="a">A</span> Private</td><td><span class="b">B</span> Private</td></tr>
+<tr><td>02</td><td><span class="a">A</span> Normal</td><td><span class="b">B</span> Private</td><td><span class="a">A</span> Private</td></tr>
+<tr><td>03</td><td><span class="a">A</span> Private</td><td><span class="a">A</span> Private</td><td><span class="b">B</span> Private</td></tr>
+<tr><td>04</td><td><span class="a">A</span> Private</td><td><span class="b">B</span> Private</td><td><span class="a">A</span> Private</td></tr>
+</tbody>
+</table>
+<p class="callout"><b>All codes expire 15 minutes after insertion into D1.</b> Submit the start promptly. Both returns must arrive at least 5 minutes after the accepted start and before expiry. A 5-minute setup delay rules out the +10 minute target.</p>
+</section>
+<section>
+<h2>02 &nbsp; Run one booking at a time</h2>
+<ol>
+<li>Keep Safari settings, Private Relay, language, time zone and orientation unchanged. Stop if you cannot verify the same physical phone, Safari installation and profile throughout.</li>
+<li>Verify empty lab tables. Keep the V3 operator tab open. Issue three tickets once in D1 and check all three are unused. Keep codes out of URLs, chat and recordings.</li>
+<li>Before each private visit, close <b>all</b> private tabs, verify the group is empty and open a new private tab on the assigned connection. Obtain consent each time on <b>https://fieldbook-q7.nika-tchighladze.workers.dev/</b>. Select <b>Compare display parts</b> and use that visit’s code. Drawing needs separate opt-in. Stop on a decline.</li>
+<li>Check acceptance and <code>marker=fresh</code> in the V3 query each time. Require <code>timing=in_window</code> and increasing seconds for both returns. Compare each to the <b>original start</b>.</li>
+</ol>
+</section>
+<section>
+<h2>03 &nbsp; Verify each network condition</h2>
+<p><span class="a">A</span> Confirm the original Wi-Fi and <code>edge=same</code>. A different IP after switching back is a deviation.</p>
+<p><span class="b">B</span> Confirm cellular and <code>edge=diff</code>. The operator flag <code>net</code> can stay the same. A spontaneous IP change, GPS change or new booking alone cannot prove a switch.</p>
+<p class="small">Record missing proof as unverified. Preserve failures and deviations. Retain only approved flags and timings. Exclude IP, operator, mode, codes and markers from scoring. Count the two returns as one pair.</p>
+</section>
+<section class="demo" aria-labelledby="demoTitle">
+<h2 id="demoTitle">Rehearse a network decision</h2>
+<p class="small">Offline examples only. Assume a completed visit, verified continuity, fresh private state and valid timing. Change the network evidence below. No data is saved or sent.</p>
+<div class="controls">
+<label>Planned return<select id="plan"><option value="diff">B · Cellular</option><option value="same">A · Wi-Fi</option></select></label>
+<label>Confirmed connection<select id="actual"><option value="diff">B · Cellular</option><option value="same">A · Wi-Fi</option><option value="unverified">Unverified</option></select></label>
+<label>Cloudflare edge IP<select id="edge"><option value="diff">Different</option><option value="same">Same</option><option value="unverified">Unverified</option></select></label>
+</div>
+<output id="decision" aria-live="polite" for="plan actual edge"></output>
+<noscript>Use the two rules above. This example needs JavaScript.</noscript>
+</section>
+<section>
+<h2>04 &nbsp; Close and verify</h2>
+<p>Immediately remove all tickets on completion or cancellation. Verify zero issued and accepted flags, active rows and network tags. Clear the operator tab. Stop if unsure. Withdrawal ends data use. Recovery history can persist.</p>
+</section>
+<footer><span>Operator reference · Proposed follow-up</span><nav><a href="../docs/study/v3-network.md">Offline review</a><a href="../docs/research/field-protocol.md">Field protocol</a></nav></footer>
+</main>
+<script>
+const get = id => document.getElementById(id)
+function update() {
+  const plan = get("plan").value
+  const actual = get("actual").value
+  const edge = get("edge").value
+  const message = get("decision")
+  const conflict = [actual,edge].some(v => v !== "unverified" && v !== plan)
+  const missing = [actual,edge].includes("unverified")
+  message.dataset.state = conflict ? "deviation" : missing ? "unverified" : "verified"
+  message.textContent = conflict
+    ? "Deviation. The connection or public IP conflicts with the assignment. Keep the original assignment."
+    : missing ? "Unverified. Both the connection and the public IP comparison need evidence."
+    : plan === "diff" ? "Verified change. The phone used cellular and the public IP changed, even if the operator stayed the same."
+    : "Verified control. The phone used the original Wi-Fi and the public IP matched the start."
+}
+document.querySelectorAll("select").forEach(el => el.addEventListener("change",update))
+get("print").addEventListener("click", () => window.print())
+window.addEventListener("pageshow",update)
+update()
+</script>
+</body>
+</html>

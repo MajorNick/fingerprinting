@@ -1,0 +1,21 @@
+Can you confirm physical handset reuse across six BrowserStack Live sessions?
+
+Hello BrowserStack Support,
+
+We ran six single-device Chrome sessions on Android 15.0 using the No SIM catalog on 31 December 2026. Can you check the allocation records for this account and tell us which sessions, if any, used the same physical handset?
+
+The first two times on each row are our launch and stop requests in UTC. The last column is the duration shown by Recent Tests. F01 was outside the five visible entries. Please exclude the earlier setup session around 09:49 UTC.
+
+Slot  Model       Launch    Stop      Live duration
+F01   Galaxy S25  09:51:24  09:54:16  unavailable
+F02   Galaxy S25  09:54:30  09:56:00  00:01:32
+F03   Galaxy S25  09:56:14  09:57:39  00:01:26
+F04   Pixel 9     09:58:01  09:59:32  00:01:33
+F05   Pixel 9     09:59:44  10:01:07  00:01:24
+F06   Pixel 9     10:01:14  10:03:42  00:02:31
+
+A temporary letter per physical handset is sufficient. Please repeat the letter only when the same handset was used, including nonconsecutive sessions. Please mark a row unknown if its assignment is uncertain or changed during the session. We do not need any serial numbers, hardware identifiers, browser data or information about other customers.
+
+If a per-session comparison is unavailable, can you confirm how many different physical Galaxy S25 phones and how many different physical Pixel 9 phones were assigned to these six sessions? Is there a supported way to verify same-model assignments on future Live runs?
+
+Thank you.

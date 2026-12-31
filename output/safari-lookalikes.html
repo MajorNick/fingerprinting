@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Fieldbook · Safari on similar iPhones</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#153e36;--green:#126653;--line:#ccd7cd;--muted:#50655e;--paper:#fffefa;--pale:#e1efe5}
+body{background:#f6f5ed;color:var(--ink);font:16px/1.52 system-ui,sans-serif;margin:0}
+main{max-width:1100px;padding:26px 34px 54px;margin:auto}
+header,footer,.controls{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);padding-bottom:15px}header b{font-size:1.33rem;letter-spacing:-.04em}
+header span,#coverage,th{font-weight:700;text-transform:uppercase;font-size:.76rem;letter-spacing:.06em}
+h1{font:normal clamp(2.45rem,5.4vw,3.8rem)/1.07 Georgia,serif;letter-spacing:-.045em;margin:33px 0 14px}
+h2{font-size:1.4rem;letter-spacing:-.032em;margin:0;line-height:1.2}
+p{margin:10px 0}.lead{max-width:760px;font-size:1.1rem}#coverage{color:var(--green);margin:19px 0 28px}
+section{border-top:1px solid var(--line);padding:28px 0}
+section[aria-live]{margin:13px 0 26px;padding:25px;background:var(--paper);border:1px solid var(--line);border-radius:14px}
+label,.note,footer{font-size:.9rem;color:var(--muted)}label{font-weight:600}
+button,select{font:600 .93rem system-ui;color:var(--ink);background:var(--paper);border:1px solid #92aa9f;padding:10px 12px;border-radius:7px;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid #4082a6;outline-offset:3px}
+button:hover{background:var(--pale)}button[aria-pressed=true]{background:var(--ink);color:#fff}
+[role=group]{display:flex;gap:6px;flex-wrap:wrap}select{margin-left:4px}
+.filters{display:flex;gap:12px 22px;align-items:center;flex-wrap:wrap;margin-top:15px}
+.filters label{display:flex;align-items:center;gap:5px}
+input[type=checkbox]{height:18px;width:18px;accent-color:var(--green);flex-shrink:0}
+#reset{font-size:.84rem;background:none;padding:4px 0;color:var(--green);border:none;text-decoration:underline}
+#bar{display:flex;height:18px;gap:3px;border-radius:4px;overflow:hidden;margin:21px 0 14px;background:#eee}
+.own{--mark:#126653;--shade:#d8ede2;--tone:#125442}.both{--mark:#d59430;--shade:#ffebbc;--tone:#633e0e}
+.other{--mark:#bb4938;--shade:#ffdad4;--tone:#782f23}.neither{--mark:#67839c;--shade:#dfe9f1;--tone:#32495f}
+.incomplete{--mark:#b6bbb8;--shade:#e7e6e1;--tone:#494b49}
+#bar span,.metrics div:before{background:var(--mark)}
+.metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.metrics div{display:grid;grid-template-columns:10px auto;align-items:center;column-gap:8px}
+.metrics div:before{content:"";width:10px;height:10px;border-radius:50%}
+.metrics b,.contrast b{font-size:1.8rem;font-weight:600;letter-spacing:-.03em;line-height:1.22;font-variant-numeric:tabular-nums}
+.metrics span{grid-column:1/3;font-size:.9rem}
+#interpretation{font-size:1.04rem;font-weight:550;margin:22px 0 13px}
+.contrast{display:grid;grid-template-columns:1fr 1.16fr;gap:1px;background:var(--line);border-radius:9px;overflow:hidden}
+.contrast div{padding:18px;display:flex;align-items:center;gap:15px;background:#edf3eb}
+.contrast span{font-size:.92rem;line-height:1.4}.note{margin:16px 0 0}
+#followup{margin:0 0 16px}
+#display-review .contrast div{display:grid;gap:6px;background:var(--paper)}
+#display-review .contrast div:last-child{background:#fff1dc}
+#display-review .contrast b{font-size:clamp(1.05rem,4.6vw,1.6rem)}
+table{border-collapse:collapse;width:100%;text-align:left;margin-top:15px}
+th,td{padding:12px;border-bottom:1px solid var(--line)}
+th{background:#e5eae1}td{font-size:.94rem}td small{display:block;color:var(--muted);margin-top:2px}
+.pill{display:inline-block;background:var(--shade);color:var(--tone);padding:3px 9px;border-radius:6px;font-size:.85rem;font-weight:650;margin:6px 0 1px}
+tr.current{background:var(--paper)}td button{padding:6px 10px}
+.scroll{overflow-x:auto}.readings{min-width:740px}.readings td,.readings th{padding:9px 7px}
+.readings tbody tr:nth-child(2) td{border-bottom:2px solid #85a091}
+.muted{color:#657770;background:#efeee7}.same{color:#06614a;font-weight:600}.diff{color:#8a421e;font-weight:600}
+footer{border-top:1px solid var(--line);padding-top:15px}
+@media(max-width:760px){
+ main{padding:20px 16px 35px}section[aria-live]{padding:18px}
+ .metrics{grid-template-columns:repeat(3,1fr)}.contrast{grid-template-columns:1fr}.contrast div{padding:14px}
+ .metrics b,.contrast b{font-size:1.5rem}
+ td,th{padding:10px 4px;font-size:.83rem}th{font-size:.7rem;letter-spacing:0}
+ td button{padding:6px;font-size:.8rem}.pill{padding:3px 5px;font-size:.76rem}
+ #pairs td{overflow-wrap:anywhere;vertical-align:top}.metrics span{font-size:.8rem}
+}
+@media(max-width:430px){.metrics{grid-template-columns:repeat(2,1fr)}[role=group] button{font-size:.85rem}}
+@media print{body{background:#fff}main{padding:0}section,.metrics,tr{break-inside:avoid}.scroll{overflow:visible}.readings{min-width:0}*{print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<main>
+<header><b>Fieldbook</b><span>Safari · 28 Dec 2026</span></header>
+<h1>Can Safari tell two iPhones apart?</h1>
+<p class="lead">Each iPhone opened a fresh private tab. We checked whether its readings agreed with the original visit on that phone, the other phone in its pair, both or neither.</p>
+<div class="controls"><p id="coverage"></p>
+<label id="wave-label">Study <select id="study"><option value="normal">Normal → private</option><option value="private">Private → fresh private</option></select></label></div>
+<p id="followup" class="note" hidden>Exploratory follow-up selected after the first six normal-start pairs. These are new allocations. Models and versions can differ between sessions.</p>
+<div class="controls">
+  <div role="group" aria-label="Readings required to agree">
+    <button id="five" type="button">All five</button>
+    <button id="four" type="button">Without drawing</button>
+    <button id="three" type="button">Without drawing or display</button>
+  </div>
+  <label>Region at start <select id="region"><option value="any">All pairs</option><option value="same">Same</option><option value="diff">Different</option></select></label>
+</div>
+<div class="filters">
+  <label><input id="fresh" type="checkbox"> All four markers fresh</label>
+  <label><input id="point" type="checkbox"> Same reported iOS version</label>
+  <button id="reset" type="button">Reset filters</button>
+</div>
+<section aria-live="polite">
+  <h2 id="title">Two normal starts in the comparison</h2>
+  <div id="bar" aria-hidden="true"></div>
+  <div class="metrics" id="numbers"></div>
+  <p id="interpretation"></p>
+  <div class="contrast">
+    <div><b id="stable"></b><span>Private returns agreeing with the same phone’s starting visit</span></div>
+    <div><b id="new"></b><span>Private visits matching the other phone when only that phone is in the comparison</span></div>
+  </div>
+  <p class="note">Ratios use complete readings for each comparison. A tie counts as ambiguous. The one-phone check is a stress test on selected models. It cannot estimate a population error rate.</p>
+  <p><b id="flag-count"></b> complete private visits gave the same pattern of agreements and differences against both phones. Changing the weights on those flags alone cannot break these ties.</p>
+</section>
+<section id="display-review">
+  <h2>What if display only breaks ties?</h2>
+  <p>Both rules require environment, hardware and region to agree. The first also requires display. The second checks display only when both phones qualify. If both remain tied, the answer is unknown.</p>
+  <div class="contrast">
+    <div><b id="correct-change"></b><span>Correct phone selected when both starts are available</span></div>
+    <div><b id="other-change"></b><span>Wrong phone accepted when the correct start is removed</span></div>
+  </div>
+  <p class="note">Exploratory comparison added after seeing the results. The arrow goes from required display to display as a tie-breaker. This comparison follows the study and filters above and always excludes drawing. A single remaining phone can pass without matching the display.</p>
+</section>
+<section>
+  <h2>Results by pair</h2>
+  <p>Each phone's result shows which starting visits agree with its private return. Select a pair below for the individual readings.</p>
+  <table><thead><tr><th>Pair</th><th>First phone</th><th>Second phone</th><th>Region</th></tr></thead><tbody id="pairs"></tbody></table>
+</section>
+<section id="inspect">
+  <div class="controls"><h2 id="detail-title">Pair details</h2><label>Inspect <select id="selected"></select></label></div>
+  <p id="pair-note"></p>
+  <div class="scroll" tabindex="0" aria-label="Comparison table">
+  <table class="readings"><thead><tr><th>Visits</th><th>Seconds</th><th>Environment</th><th>Display</th><th>Hardware</th><th>Region</th><th>Drawing</th></tr></thead><tbody id="details"></tbody></table>
+  </div>
+  <p class="note">The first two rows compare the same phone. The other four compare different models. Seconds measure the time between those visits. Muted columns are excluded from the selected rule.</p>
+</section>
+<footer>Short supervised tests on BrowserStack Live · Each allocation provided two visits. Both directions share the same phones. This study did not measure controlled IP changes, long-term returns or recognition at scale.</footer>
+</main>
+<script type="application/json" id="observations">{"scheduled":8,"pairs":[{"pair":"L01","listed_ios":"18","first_model":"iPhone 13","second_model":"iPhone 14","visits":{"an":{"pair":"L01","visit":"an","reported_ios":"18.3","marker":"fresh","drawing":"skipped","session_ended":"yes","tickets_cleared":"yes"},"ap":{"pair":"L01","visit":"ap","reported_ios":"18.3","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"bn":{"pair":"L01","visit":"bn","reported_ios":"18.0","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"bp":{"pair":"L01","visit":"bp","reported_ios":"18.0","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"}},"comparisons":[{"pair":"L01","earlier":"an","later":"ap","elapsed_s":"78","later_marker":"fresh","address":"same","operator":"same","environment":"same","display":"same","hardware":"same","region":"same","drawing":"unpaired"},{"pair":"L01","earlier":"bn","later":"bp","elapsed_s":"42","later_marker":"fresh","address":"same","operator":"same","environment":"same","display":"same","hardware":"same","region":"same","drawing":"diff"},{"pair":"L01","earlier":"an","later":"bn","elapsed_s":"155","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"same","hardware":"same","region":"diff","drawing":"unpaired"},{"pair":"L01","earlier":"an","later":"bp","elapsed_s":"197","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"same","hardware":"same","region":"diff","drawing":"unpaired"},{"pair":"L01","earlier":"ap","later":"bn","elapsed_s":"77","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"same","hardware":"same","region":"diff","drawing":"diff"},{"pair":"L01","earlier":"ap","later":"bp","elapsed_s":"119","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"same","hardware":"same","region":"diff","drawing":"diff"}],"outcomes":{"five":["incomplete","incomplete"],"four":["own","own"],"three":["own","own"]},"different_flags":{"five":[null,null],"four":[["region"],["region"]],"three":[["region"],["region"]]},"same_version":false,"same_region":false},{"pair":"L02","listed_ios":"17","first_model":"iPhone 12","second_model":"iPhone 13","visits":{"an":{"pair":"L02","visit":"an","reported_ios":"17.0","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"ap":{"pair":"L02","visit":"ap","reported_ios":"17.0","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"bn":{"pair":"L02","visit":"bn","reported_ios":"17.5","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"bp":{"pair":"L02","visit":"bp","reported_ios":"17.5","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"}},"comparisons":[{"pair":"L02","earlier":"an","later":"ap","elapsed_s":"50","later_marker":"fresh","address":"same","operator":"same","environment":"same","display":"diff","hardware":"same","region":"same","drawing":"diff"},{"pair":"L02","earlier":"bn","later":"bp","elapsed_s":"43","later_marker":"fresh","address":"same","operator":"same","environment":"same","display":"same","hardware":"same","region":"same","drawing":"diff"},{"pair":"L02","earlier":"an","later":"bn","elapsed_s":"98","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"same","hardware":"same","region":"same","drawing":"same"},{"pair":"L02","earlier":"an","later":"bp","elapsed_s":"141","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"same","hardware":"same","region":"same","drawing":"diff"},{"pair":"L02","earlier":"ap","later":"bn","elapsed_s":"48","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"diff","hardware":"same","region":"same","drawing":"diff"},{"pair":"L02","earlier":"ap","later":"bp","elapsed_s":"91","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"diff","hardware":"same","region":"same","drawing":"diff"}],"outcomes":{"five":["neither","neither"],"four":["neither","both"],"three":["both","both"]},"different_flags":{"five":[[],[]],"four":[[],[]],"three":[[],[]]},"same_version":false,"same_region":true},{"pair":"L03","listed_ios":"16","first_model":"iPhone 13","second_model":"iPhone 14","visits":{"an":{"pair":"L03","visit":"an","reported_ios":"16.3","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"ap":{"pair":"L03","visit":"ap","reported_ios":"16.3","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"bn":{"pair":"L03","visit":"bn","reported_ios":"16.4","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"bp":{"pair":"L03","visit":"bp","reported_ios":"16.4","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"}},"comparisons":[{"pair":"L03","earlier":"an","later":"ap","elapsed_s":"46","later_marker":"fresh","address":"same","operator":"same","environment":"same","display":"same","hardware":"same","region":"same","drawing":"same"},{"pair":"L03","earlier":"bn","later":"bp","elapsed_s":"51","later_marker":"fresh","address":"same","operator":"same","environment":"same","display":"same","hardware":"same","region":"same","drawing":"same"},{"pair":"L03","earlier":"an","later":"bn","elapsed_s":"117","later_marker":"fresh","address":"diff","operator":"diff","environment":"same","display":"same","hardware":"same","region":"same","drawing":"same"},{"pair":"L03","earlier":"an","later":"bp","elapsed_s":"168","later_marker":"fresh","address":"diff","operator":"diff","environment":"same","display":"same","hardware":"same","region":"same","drawing":"same"},{"pair":"L03","earlier":"ap","later":"bn","elapsed_s":"71","later_marker":"fresh","address":"diff","operator":"diff","environment":"same","display":"same","hardware":"same","region":"same","drawing":"same"},{"pair":"L03","earlier":"ap","later":"bp","elapsed_s":"122","later_marker":"fresh","address":"diff","operator":"diff","environment":"same","display":"same","hardware":"same","region":"same","drawing":"same"}],"outcomes":{"five":["both","both"],"four":["both","both"],"three":["both","both"]},"different_flags":{"five":[[],[]],"four":[[],[]],"three":[[],[]]},"same_version":false,"same_region":true},{"pair":"L04","listed_ios":"18","first_model":"iPhone 16","second_model":"iPhone 16e","visits":{"an":{"pair":"L04","visit":"an","reported_ios":"18.5","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"ap":{"pair":"L04","visit":"ap","reported_ios":"18.5","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"bn":{"pair":"L04","visit":"bn","reported_ios":"18.5","marker":"present","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"bp":{"pair":"L04","visit":"bp","reported_ios":"18.5","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"}},"comparisons":[{"pair":"L04","earlier":"an","later":"ap","elapsed_s":"40","later_marker":"fresh","address":"same","operator":"same","environment":"same","display":"diff","hardware":"same","region":"same","drawing":"diff"},{"pair":"L04","earlier":"bn","later":"bp","elapsed_s":"38","later_marker":"fresh","address":"same","operator":"same","environment":"same","display":"same","hardware":"same","region":"same","drawing":"diff"},{"pair":"L04","earlier":"an","later":"bn","elapsed_s":"129","later_marker":"present","address":"diff","operator":"same","environment":"same","display":"diff","hardware":"same","region":"same","drawing":"same"},{"pair":"L04","earlier":"an","later":"bp","elapsed_s":"167","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"diff","hardware":"same","region":"same","drawing":"diff"},{"pair":"L04","earlier":"ap","later":"bn","elapsed_s":"89","later_marker":"present","address":"diff","operator":"same","environment":"same","display":"diff","hardware":"same","region":"same","drawing":"diff"},{"pair":"L04","earlier":"ap","later":"bp","elapsed_s":"127","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"diff","hardware":"same","region":"same","drawing":"diff"}],"outcomes":{"five":["neither","neither"],"four":["neither","own"],"three":["both","both"]},"different_flags":{"five":[[],["display"]],"four":[[],["display"]],"three":[[],[]]},"same_version":true,"same_region":true},{"pair":"L05","listed_ios":"17","first_model":"iPhone 15","second_model":"iPhone 15 Pro","visits":{"an":{"pair":"L05","visit":"an","reported_ios":"17.3","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"ap":{"pair":"L05","visit":"ap","reported_ios":"17.3","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"bn":{"pair":"L05","visit":"bn","reported_ios":"17.5","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"bp":{"pair":"L05","visit":"bp","reported_ios":"17.5","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"}},"comparisons":[{"pair":"L05","earlier":"an","later":"ap","elapsed_s":"39","later_marker":"fresh","address":"same","operator":"same","environment":"same","display":"diff","hardware":"same","region":"same","drawing":"diff"},{"pair":"L05","earlier":"bn","later":"bp","elapsed_s":"39","later_marker":"fresh","address":"same","operator":"same","environment":"same","display":"diff","hardware":"same","region":"same","drawing":"diff"},{"pair":"L05","earlier":"an","later":"bn","elapsed_s":"110","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"same","hardware":"same","region":"diff","drawing":"same"},{"pair":"L05","earlier":"an","later":"bp","elapsed_s":"149","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"diff","hardware":"same","region":"diff","drawing":"diff"},{"pair":"L05","earlier":"ap","later":"bn","elapsed_s":"71","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"diff","hardware":"same","region":"diff","drawing":"diff"},{"pair":"L05","earlier":"ap","later":"bp","elapsed_s":"110","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"same","hardware":"same","region":"diff","drawing":"diff"}],"outcomes":{"five":["neither","neither"],"four":["neither","neither"],"three":["own","own"]},"different_flags":{"five":[["region"],["region"]],"four":[["region"],["region"]],"three":[["region"],["region"]]},"same_version":false,"same_region":false},{"pair":"L06","listed_ios":"17","first_model":"iPhone 15 Plus","second_model":"iPhone 15 Pro Max","visits":{"an":{"pair":"L06","visit":"an","reported_ios":"17.1","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"ap":{"pair":"L06","visit":"ap","reported_ios":"17.1","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"bn":{"pair":"L06","visit":"bn","reported_ios":"17.1","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"bp":{"pair":"L06","visit":"bp","reported_ios":"17.1","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"}},"comparisons":[{"pair":"L06","earlier":"an","later":"ap","elapsed_s":"50","later_marker":"fresh","address":"same","operator":"same","environment":"same","display":"diff","hardware":"same","region":"same","drawing":"diff"},{"pair":"L06","earlier":"bn","later":"bp","elapsed_s":"42","later_marker":"fresh","address":"same","operator":"same","environment":"same","display":"diff","hardware":"same","region":"same","drawing":"diff"},{"pair":"L06","earlier":"an","later":"bn","elapsed_s":"113","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"same","hardware":"same","region":"same","drawing":"same"},{"pair":"L06","earlier":"an","later":"bp","elapsed_s":"155","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"diff","hardware":"same","region":"same","drawing":"diff"},{"pair":"L06","earlier":"ap","later":"bn","elapsed_s":"63","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"diff","hardware":"same","region":"same","drawing":"diff"},{"pair":"L06","earlier":"ap","later":"bp","elapsed_s":"105","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"same","hardware":"same","region":"same","drawing":"diff"}],"outcomes":{"five":["neither","neither"],"four":["neither","neither"],"three":["both","both"]},"different_flags":{"five":[[],[]],"four":[[],[]],"three":[[],[]]},"same_version":true,"same_region":true},{"pair":"L07","listed_ios":"18","first_model":"iPhone 13 Pro Max","second_model":"iPhone 16 Plus","visits":{"an":{"pair":"L07","visit":"an","reported_ios":"18.0","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"ap":{"pair":"L07","visit":"ap","reported_ios":"18.0","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"bn":{"pair":"L07","visit":"bn","reported_ios":"18.6","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"bp":{"pair":"L07","visit":"bp","reported_ios":"18.6","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"}},"comparisons":[{"pair":"L07","earlier":"an","later":"ap","elapsed_s":"46","later_marker":"fresh","address":"same","operator":"same","environment":"same","display":"diff","hardware":"same","region":"same","drawing":"diff"},{"pair":"L07","earlier":"bn","later":"bp","elapsed_s":"43","later_marker":"fresh","address":"same","operator":"same","environment":"same","display":"diff","hardware":"same","region":"same","drawing":"diff"},{"pair":"L07","earlier":"an","later":"bn","elapsed_s":"97","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"diff","hardware":"same","region":"diff","drawing":"same"},{"pair":"L07","earlier":"an","later":"bp","elapsed_s":"140","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"diff","hardware":"same","region":"diff","drawing":"diff"},{"pair":"L07","earlier":"ap","later":"bn","elapsed_s":"51","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"diff","hardware":"same","region":"diff","drawing":"diff"},{"pair":"L07","earlier":"ap","later":"bp","elapsed_s":"94","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"same","hardware":"same","region":"diff","drawing":"diff"}],"outcomes":{"five":["neither","neither"],"four":["neither","neither"],"three":["own","own"]},"different_flags":{"five":[["region"],["region"]],"four":[["region"],["region"]],"three":[["region"],["region"]]},"same_version":false,"same_region":false},{"pair":"L08","listed_ios":"16","first_model":"iPhone 14 Plus","second_model":"iPhone 14 Pro Max","visits":{"an":{"pair":"L08","visit":"an","reported_ios":"16.0","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"ap":{"pair":"L08","visit":"ap","reported_ios":"16.0","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"bn":{"pair":"L08","visit":"bn","reported_ios":"16.0","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"bp":{"pair":"L08","visit":"bp","reported_ios":"16.0","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"}},"comparisons":[{"pair":"L08","earlier":"an","later":"ap","elapsed_s":"50","later_marker":"fresh","address":"same","operator":"same","environment":"same","display":"same","hardware":"same","region":"same","drawing":"same"},{"pair":"L08","earlier":"bn","later":"bp","elapsed_s":"49","later_marker":"fresh","address":"same","operator":"same","environment":"same","display":"same","hardware":"same","region":"same","drawing":"same"},{"pair":"L08","earlier":"an","later":"bn","elapsed_s":"114","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"diff","hardware":"same","region":"same","drawing":"same"},{"pair":"L08","earlier":"an","later":"bp","elapsed_s":"163","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"diff","hardware":"same","region":"same","drawing":"same"},{"pair":"L08","earlier":"ap","later":"bn","elapsed_s":"64","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"diff","hardware":"same","region":"same","drawing":"same"},{"pair":"L08","earlier":"ap","later":"bp","elapsed_s":"113","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"diff","hardware":"same","region":"same","drawing":"same"}],"outcomes":{"five":["own","own"],"four":["own","own"],"three":["both","both"]},"different_flags":{"five":[["display"],["display"]],"four":[["display"],["display"]],"three":[[],[]]},"same_version":true,"same_region":true}],"summary":{"five":{"outcomes":{"own":2,"both":2,"other":0,"neither":10,"incomplete":2},"same_flags":[7,14],"separators":{"display":3,"region":4},"controls":[4,15],"other_alone":[2,15],"start_pairs":[3,7],"return_pairs":[1,8]},"four":{"outcomes":{"own":5,"both":3,"other":0,"neither":8,"incomplete":0},"same_flags":[7,16],"separators":{"region":6,"display":3},"controls":[8,16],"other_alone":[3,16],"start_pairs":[3,8],"return_pairs":[2,8]},"three":{"outcomes":{"own":6,"both":10,"other":0,"neither":0,"incomplete":0},"same_flags":[10,16],"separators":{"region":6},"controls":[16,16],"other_alone":[10,16],"start_pairs":[5,8],"return_pairs":[5,8]}},"private":{"scheduled":3,"pairs":[{"pair":"P01","listed_ios":"16","first_model":"iPhone 13","second_model":"iPhone 14","visits":{"an":{"pair":"P01","visit":"an","reported_ios":"16.3","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"ap":{"pair":"P01","visit":"ap","reported_ios":"16.3","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"bn":{"pair":"P01","visit":"bn","reported_ios":"16.5","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"bp":{"pair":"P01","visit":"bp","reported_ios":"16.5","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"}},"comparisons":[{"pair":"P01","earlier":"an","later":"ap","elapsed_s":"45","later_marker":"fresh","address":"same","operator":"same","environment":"same","display":"same","hardware":"same","region":"same","drawing":"same"},{"pair":"P01","earlier":"bn","later":"bp","elapsed_s":"53","later_marker":"fresh","address":"same","operator":"same","environment":"same","display":"same","hardware":"same","region":"same","drawing":"same"},{"pair":"P01","earlier":"an","later":"bn","elapsed_s":"136","later_marker":"fresh","address":"diff","operator":"diff","environment":"same","display":"same","hardware":"same","region":"same","drawing":"same"},{"pair":"P01","earlier":"an","later":"bp","elapsed_s":"189","later_marker":"fresh","address":"diff","operator":"diff","environment":"same","display":"same","hardware":"same","region":"same","drawing":"same"},{"pair":"P01","earlier":"ap","later":"bn","elapsed_s":"91","later_marker":"fresh","address":"diff","operator":"diff","environment":"same","display":"same","hardware":"same","region":"same","drawing":"same"},{"pair":"P01","earlier":"ap","later":"bp","elapsed_s":"144","later_marker":"fresh","address":"diff","operator":"diff","environment":"same","display":"same","hardware":"same","region":"same","drawing":"same"}],"outcomes":{"five":["both","both"],"four":["both","both"],"three":["both","both"]},"different_flags":{"five":[[],[]],"four":[[],[]],"three":[[],[]]},"same_version":false,"same_region":true},{"pair":"P02","listed_ios":"17","first_model":"iPhone 15 Plus","second_model":"iPhone 15 Pro Max","visits":{"an":{"pair":"P02","visit":"an","reported_ios":"17.1","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"ap":{"pair":"P02","visit":"ap","reported_ios":"17.1","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"bn":{"pair":"P02","visit":"bn","reported_ios":"17.3","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"bp":{"pair":"P02","visit":"bp","reported_ios":"17.3","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"}},"comparisons":[{"pair":"P02","earlier":"an","later":"ap","elapsed_s":"47","later_marker":"fresh","address":"same","operator":"same","environment":"same","display":"same","hardware":"same","region":"same","drawing":"diff"},{"pair":"P02","earlier":"bn","later":"bp","elapsed_s":"48","later_marker":"fresh","address":"same","operator":"same","environment":"same","display":"same","hardware":"same","region":"same","drawing":"diff"},{"pair":"P02","earlier":"an","later":"bn","elapsed_s":"127","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"same","hardware":"same","region":"same","drawing":"diff"},{"pair":"P02","earlier":"an","later":"bp","elapsed_s":"175","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"same","hardware":"same","region":"same","drawing":"diff"},{"pair":"P02","earlier":"ap","later":"bn","elapsed_s":"80","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"same","hardware":"same","region":"same","drawing":"diff"},{"pair":"P02","earlier":"ap","later":"bp","elapsed_s":"128","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"same","hardware":"same","region":"same","drawing":"diff"}],"outcomes":{"five":["neither","neither"],"four":["both","both"],"three":["both","both"]},"different_flags":{"five":[[],[]],"four":[[],[]],"three":[[],[]]},"same_version":false,"same_region":true},{"pair":"P03","listed_ios":"18","first_model":"iPhone 16","second_model":"iPhone 16e","visits":{"an":{"pair":"P03","visit":"an","reported_ios":"18.6","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"ap":{"pair":"P03","visit":"ap","reported_ios":"18.6","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"bn":{"pair":"P03","visit":"bn","reported_ios":"18.5","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"},"bp":{"pair":"P03","visit":"bp","reported_ios":"18.5","marker":"fresh","drawing":"included","session_ended":"yes","tickets_cleared":"yes"}},"comparisons":[{"pair":"P03","earlier":"an","later":"ap","elapsed_s":"45","later_marker":"fresh","address":"same","operator":"same","environment":"same","display":"same","hardware":"same","region":"same","drawing":"diff"},{"pair":"P03","earlier":"bn","later":"bp","elapsed_s":"47","later_marker":"fresh","address":"same","operator":"same","environment":"same","display":"same","hardware":"same","region":"same","drawing":"diff"},{"pair":"P03","earlier":"an","later":"bn","elapsed_s":"125","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"diff","hardware":"same","region":"same","drawing":"diff"},{"pair":"P03","earlier":"an","later":"bp","elapsed_s":"172","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"diff","hardware":"same","region":"same","drawing":"diff"},{"pair":"P03","earlier":"ap","later":"bn","elapsed_s":"80","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"diff","hardware":"same","region":"same","drawing":"diff"},{"pair":"P03","earlier":"ap","later":"bp","elapsed_s":"127","later_marker":"fresh","address":"diff","operator":"same","environment":"same","display":"diff","hardware":"same","region":"same","drawing":"diff"}],"outcomes":{"five":["neither","neither"],"four":["own","own"],"three":["both","both"]},"different_flags":{"five":[["display"],["display"]],"four":[["display"],["display"]],"three":[[],[]]},"same_version":false,"same_region":true}],"summary":{"five":{"outcomes":{"own":0,"both":2,"other":0,"neither":4,"incomplete":0},"same_flags":[4,6],"separators":{"display":2},"controls":[2,6],"other_alone":[2,6],"start_pairs":[1,3],"return_pairs":[1,3]},"four":{"outcomes":{"own":2,"both":4,"other":0,"neither":0,"incomplete":0},"same_flags":[4,6],"separators":{"display":2},"controls":[6,6],"other_alone":[4,6],"start_pairs":[2,3],"return_pairs":[2,3]},"three":{"outcomes":{"own":0,"both":6,"other":0,"neither":0,"incomplete":0},"same_flags":[6,6],"separators":{},"controls":[6,6],"other_alone":[6,6],"start_pairs":[3,3],"return_pairs":[3,3]}}}}</script>
+<script>
+const get = id => document.getElementById(id)
+const studies = JSON.parse(get('observations').textContent)
+let data = studies
+const groups = ['environment','display','hardware','region','drawing']
+const rules = {five:groups,four:groups.slice(0,4),three:['environment','hardware','region']}
+const labels = {own:'Own only',both:'Both phones',other:'Other only',neither:'Neither',incomplete:'Incomplete'}
+const models = {a:'first_model',b:'second_model'}
+let names = {}
+const edges = p => Object.fromEntries(p.comparisons.map(row => [row.earlier+row.later,row]))
+const locationFlag = p => edges(p).anbn.region
+let policy = 'four'
+const phone = (p,index) => {
+  const outcome=p.outcomes[policy][index==='a'?0:1]
+  return '<b>'+p[models[index]]+'</b><small>iOS '+p.visits[index+'n'].reported_ios+'</small>'+
+         '<span class="pill '+outcome+'">'+labels[outcome]+'</span>'
+}
+function details(){
+  const p=data.pairs.find(item=>item.pair===get('selected').value)
+  get('inspect').hidden=!p
+  document.querySelectorAll('#pairs tr').forEach(row=>row.classList.toggle('current',row.dataset.pair===p?.pair))
+  if(!p)return
+  get('detail-title').textContent='A · '+p.first_model+'   /   B · '+p.second_model
+  const markers=Object.values(p.visits).filter(v=>v.marker==='fresh').length
+  const notice=p.same_version?'Same reported iOS version.':'Different reported iOS point releases.'
+  get('pair-note').textContent=notice+' '+markers+'/4 fresh markers. '+(Object.values(p.visits).some(v=>v.drawing==='skipped')?'A drawing was skipped.':'')
+  get('details').innerHTML=['anap','bnbp','anbn','anbp','apbn','apbp'].map(key=>{
+    const row=edges(p)[key]
+    return '<tr><td>'+names[row.earlier]+' ↔ '+names[row.later]+'</td><td>'+row.elapsed_s+'</td>'+
+      groups.map(group=>'<td class="'+(rules[policy].includes(group)?row[group]:'muted')+'">'+
+        ({same:'Same',diff:'Different',unpaired:'Missing'})[row[group]]+'</td>').join('')+'</tr>'
+  }).join('')
+}
+function displayReview(pairs){
+  get('display-review').hidden=!pairs.length
+  const ratio=(hits,total)=>hits+'/'+total
+  const outcomes=pairs.flatMap(p=>p.outcomes.three.map((base,i)=>{
+    const strict=p.outcomes.four[i]
+    return [strict,base==='both'?strict:base]
+  }))
+  get('correct-change').textContent=[0,1].map(i=>
+    ratio(outcomes.filter(row=>row[i]==='own').length,outcomes.length)).join(' → ')
+  // With the true start removed there can be no tie to trigger a display check.
+  const other=pairs.flatMap(p=>['anbp','apbn'].map(k=>edges(p)[k]))
+  get('other-change').textContent=['four','three'].map(key=>
+    ratio(other.filter(row=>rules[key].every(g=>row[g]==='same')).length,other.length)).join(' → ')
+}
+function refresh(){
+  const extra=get('study').value==='private' && Boolean(studies.private)
+  data=extra ? studies.private : studies
+  names=extra ? {an:'A start',ap:'A return',bn:'B start',bp:'B return'} :
+    {an:'A normal',ap:'A private',bn:'B normal',bp:'B private'}
+  get('followup').hidden=!extra
+  get('coverage').textContent=data.pairs.length+' of '+data.scheduled+' pairs complete · '+(4*data.pairs.length)+' visits · iOS 16–18'
+  const filter = get('region').value
+  const pairs = data.pairs.filter(p=>(filter==='any' || locationFlag(p)===filter) &&
+    (!get('point').checked || p.same_version) &&
+    (!get('fresh').checked || Object.values(p.visits).every(v=>v.marker==='fresh')))
+  displayReview(pairs)
+  const decisions=pairs.flatMap(p=>p.outcomes[policy])
+  const flags=pairs.flatMap(p=>p.different_flags[policy]).filter(row=>row!==null)
+  get('flag-count').textContent=flags.filter(row=>row.length===0).length+'/'+flags.length
+  const keys=Object.keys(labels)
+  const counts=Object.fromEntries(keys.map(k=>[k,decisions.filter(d=>d===k).length]))
+  Object.keys(rules).forEach(k=>get(k).setAttribute('aria-pressed',String(k===policy)))
+  get('title').textContent=(extra?'Two private starts':'Two normal starts')+' · '+decisions.length+' private returns'
+  get('numbers').innerHTML=keys.map(k=>'<div class="'+k+'"><b id="'+k+'">'+counts[k]+'</b><span>'+labels[k]+'</span></div>').join('')
+  get('bar').innerHTML=keys.filter(k=>counts[k]).map(k=>'<span class="'+k+'" style="flex:'+counts[k]+'"></span>').join('')
+  get('interpretation').textContent=decisions.length
+    ? 'Only the correct phone agreed on '+counts.own+' of '+decisions.length+' visits. Both phones agreed on '+counts.both+'.'
+    : 'No pairs meet this filter.'
+  for (const [id,positions] of [['stable',['anap','bnbp']],['new',['anbp','apbn']]]){
+    const rows=pairs.flatMap(p=>positions.map(pos=>edges(p)[pos]))
+      .filter(row=>rules[policy].every(g=>row[g]!=='unpaired'))
+    get(id).textContent=rows.filter(row=>rules[policy].every(g=>row[g]==='same')).length+'/'+rows.length
+  }
+  get('pairs').innerHTML=pairs.map(p=>'<tr data-pair="'+p.pair+'"><td><button type="button">'+p.pair+'</button></td><td>'+
+    phone(p,'a')+'</td><td>'+phone(p,'b')+'</td><td>'+({same:'Same',diff:'Different',unpaired:'Missing'})[locationFlag(p)]+'</td></tr>').join('')
+  const previous=get('selected').value
+  get('selected').innerHTML=pairs.map(p=>'<option>'+p.pair+'</option>').join('')
+  if(pairs.some(p=>p.pair===previous))get('selected').value=previous
+  details()
+}
+get('wave-label').hidden=!studies.private
+get('study').addEventListener('change',()=>get('reset').click())
+get('selected').addEventListener('change',details)
+get('region').addEventListener('change',refresh)
+for (const id of ['point','fresh'])get(id).addEventListener('change',refresh)
+get('reset').addEventListener('click',()=>{
+  get('point').checked=false
+  get('fresh').checked=false
+  get('region').value='any'
+  refresh()
+})
+Object.keys(rules).forEach(k=>get(k).addEventListener('click',()=>{policy=k;refresh()}))
+get('pairs').addEventListener('click',e=>{
+  if(!e.target.closest('button'))return
+  get('selected').value=e.target.closest('tr').dataset.pair
+  details()
+  get('inspect').scrollIntoView({block:'nearest'})
+})
+refresh()
+</script>
+</body>
+</html>

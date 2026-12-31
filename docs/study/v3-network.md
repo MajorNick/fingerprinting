@@ -6,6 +6,51 @@ checks whether the operator has evidence for the scheduled network conditions.
 Neither command recognizes a browser, estimates false links or changes a policy.
 Recognition stays off.
 
+## Hosted V3 follow-up
+
+[Offline run sheet](../../output/safari-ip-check.html) · [Printable PDF](../../output/pdf/safari-ip-check.pdf) · [V3 operator](../../ops/lab-codes/v3.html) · [V3 results](v3-safari/results.md)
+
+This is a new proposed experiment. All eight original and four exploratory
+V3 returns had the same public IP as their respective starts. No controlled
+change was observed. The interactive examples use hypothetical flags.
+
+Use an uninterrupted, supervised iPhone with Wi-Fi and cellular service.
+Leave Safari protections and Private Relay unchanged. The study measures
+the address visible at Cloudflare. [Apple explains how Private Relay can
+share an outward address](https://developer.apple.com/icloud/prepare-your-network-for-icloud-private-relay/).
+On BrowserStack Live, [IP Location requires a qualifying multi-user plan
+and restarts the device](https://www.browserstack.com/docs/live/device-settings/change-location).
+[SIM devices lack mobile data](https://www.browserstack.com/docs/live/device-settings/sim).
+
+Follow the [hosted V3 procedure](v3-safari/protocol.md) for consent, issuance,
+fresh tabs and deletion. For this separate experiment, change connections
+according to the run sheet. Use the **three-ticket V3 comparison query**
+from the operator tab. Aim for 360 and 600 seconds from the accepted start.
+The generic check below accepts intervals up to 1,800 seconds. The hosted
+codes expire together 900 seconds after insertion, including setup time.
+Check acceptance, timing and order in D1 before reviewing the flags offline.
+
+### Read the paired results
+
+1. Record both assignments before each booking. An observed switch to cellular
+   with `edge=diff` qualifies even with `net=same`. A return to the original
+   Wi-Fi with `edge=diff` is a deviation in the control condition. Keep its
+   assigned slot. Missing proof stays unverified. A failed visit stays failed.
+2. Count scheduled, verified, unverified, deviating and failed attempts by
+   starting mode and assigned condition. The four-phone rehearsal schedules
+   two attempts per condition. Each phone supplies one paired comparison.
+3. For each reading with both returns verified and available, count phones
+   agreeing with the start on both connections, only Wi-Fi, only cellular
+   or neither. Report missing comparisons separately. Split by starting mode
+   and show the order. If differences recur on cellular, repeat with cellular
+   as the starting network in a separate, preassigned wave to distinguish
+   the network type from the act of switching.
+4. These flags measure stability. To evaluate identification, use the
+   [independently labelled field pilot](../research/field-protocol.md).
+   Include similar, physically distinct iPhones and never-enrolled phones.
+   Keep network evidence outside the score. A hosted booking cannot be
+   reconstructed into a pool of competing enrollments from the saved flags.
+
 ## Reproduce the lab results
 
 Run `python3 -m ops.safari` from the project root. The command validates the

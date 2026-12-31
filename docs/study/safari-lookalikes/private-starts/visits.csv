@@ -1,0 +1,13 @@
+pair,visit,reported_ios,marker,drawing,session_ended,tickets_cleared
+P01,a1,16.3,fresh,included,yes,yes
+P01,a2,16.3,fresh,included,yes,yes
+P01,b1,16.5,fresh,included,yes,yes
+P01,b2,16.5,fresh,included,yes,yes
+P02,a1,17.1,fresh,included,yes,yes
+P02,a2,17.1,fresh,included,yes,yes
+P02,b1,17.3,fresh,included,yes,yes
+P02,b2,17.3,fresh,included,yes,yes
+P03,a1,18.6,fresh,included,yes,yes
+P03,a2,18.6,fresh,included,yes,yes
+P03,b1,18.5,fresh,included,yes,yes
+P03,b2,18.5,fresh,included,yes,yes
