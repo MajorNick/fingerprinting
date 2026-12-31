@@ -1,0 +1,3 @@
+slot,manufacturer,model,android,browser,launch,mode,role
+E01,Samsung,Galaxy S25,15.0,Chrome,direct,normal,seed
+E02,Samsung,Galaxy S25,15.0,Chrome,direct,normal,first_read_then_control
