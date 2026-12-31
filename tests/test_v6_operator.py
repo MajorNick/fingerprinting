@@ -381,8 +381,6 @@ class Operator(unittest.TestCase):
                 self.assertTrue(self.run_op("status")["blocked"])
                 self.assertFalse(self.run_op("status")["checkpoint_due"])
                 self.assertBlocked(self.run_op, "checkpoint", verified=True)
-            with patch("ops.v6.ledger.policy", side_effect=OSError):
-                self.assertEqual(self.run_op("sql", kind="audit")["availability"], "policy_changed")
             self.demo.now = self.read()["deadline"]
             expired = self.run_op("status")
             self.assertIsNone(expired["next"])
@@ -392,6 +390,38 @@ class Operator(unittest.TestCase):
             self.run_op("retire")
             self.demo.cleanup()
             self.assertTrue(self.run_op("status")["retired"])
+
+    def test_checkpoint_cleanup_commits_once_with_an_unavailable_or_malformed_policy(self):
+        from contextlib import closing
+        from ops.v6.demo import Demo
+        for schedule in (None, "{", "{}", '{"android":null}'):
+            with self.subTest(schedule=schedule), tempfile.TemporaryDirectory() as root, \
+                    tempfile.TemporaryDirectory() as folder, closing(Demo(Path(folder))) as demo:
+                demo.prepare()
+                demo.booking()
+                demo.cleanup()
+                demo.booking()
+                self.assertEqual(demo.op("status")["finished_bookings"], 1)
+                path = Path(root)/"configs/v6/schedule.json"
+                if schedule is not None:
+                    path.parent.mkdir(parents=True)
+                    path.write_text(schedule)
+                with patch("ops.v6.protocol.ROOT", Path(root)), \
+                        patch("ops.v6.ledger.adjudicate", side_effect=AssertionError):
+                    demo.sql("cleanup")
+                    zero = demo.snapshot()
+                    self.assertEqual(zero["counts"], [0]*5)
+                    status = demo.op("verify-cleanup", snapshot=zero)
+                    self.assertEqual(status["finished_bookings"], 2)
+                    self.assertEqual(status["availability"], "policy_changed")
+                    self.assertTrue(status["blocked"])
+                    self.assertFalse(status["checkpoint_due"])
+                    self.assertIsNone(status["next"])
+                    self.assertBlocked(demo.op, "verify-cleanup", snapshot=zero)
+                    self.assertBlocked(demo.op, "checkpoint", verified=True)
+                    self.assertBlocked(demo.begin)
+                    self.assertEqual(demo.snapshot()["counts"], [0]*5)
+                    self.assertEqual(demo.op("status"), status)
 
     def test_checkpoint_cannot_attest_to_a_flow_that_never_ran(self):
         for slot in ("B01", "B05"):

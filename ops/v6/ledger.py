@@ -78,6 +78,14 @@ def _next(state):
     return None
 
 
+def _policy_matches(state):
+    # A missing or malformed schedule must block collection but still allow status and removal.
+    try:
+        return state["policy"] == policy(state["panel"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
 def _checkpoint_status(state, now):
     """Only disclose aggregate availability at settled Android booking boundaries."""
     if state["panel"] != "android":
@@ -93,12 +101,7 @@ def _checkpoint_status(state, now):
         return dict(summary, availability="stopped", primary_still_possible=False)
     if state["cursor"] < 2:
         return summary
-    try:
-        current = state["policy"] == policy(state["panel"])
-    except (OSError, ValueError):
-        # Status and scoped removal must remain available without a valid local policy.
-        current = False
-    if not current:
+    if not _policy_matches(state):
         return dict(summary, availability="policy_changed")
 
     # Pad the fixed suffix solely for the adjudicator. Only the settled prefix
@@ -450,7 +453,7 @@ def operate(home, action, packet, *, now=None, mock_release=None):
             removing = action in ("retire", "withdraw", "recover", "verify-cleanup") or (
                 action == "sql" and packet.get("kind") in ("cleanup", "audit", "revoke"))
             if not removing:
-                require(state["deadline"] > now and state["policy"] == policy(state["panel"]))
+                require(state["deadline"] > now and _policy_matches(state))
                 require(state["phase"] not in TERMINATING)
                 if action not in ("uncertain", "reconcile", "skip", "import-booking"):
                     require(not _marker_unknown(state) and (not state["pause"] or action in ("resume", "close")))
