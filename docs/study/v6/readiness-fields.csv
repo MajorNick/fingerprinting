@@ -1,0 +1,127 @@
+operation,examples,field,occurrences,values_and_counts
+added,all eight,bands.*.methods.*.attempts_unknown,48,0 × 46 | 1 × 2
+added,all eight,bands.*.methods.*.cases.*.comparison,204,"""complete"" × 159 | ""reduced"" × 15 | ""unavailable"" × 30"
+added,all eight,bands.*.methods.*.cases.*.issued,204,false × 26 | true × 178
+added,all eight,bands.*.methods.*.cases.*.pool_resolved,204,true × 204
+added,all eight,bands.*.methods.*.comparisons.complete.accuracy,48,0.0 × 14 | 0.14285714285714285 × 4 | 0.25 × 4 | 0.8571428571428571 × 1 | 0.875 × 1 | 1.0 × 2 | null × 22
+added,all eight,bands.*.methods.*.comparisons.complete.correct,48,0 × 36 | 1 × 4 | 2 × 4 | 6 × 1 | 7 × 2 | 8 × 1
+added,all eight,bands.*.methods.*.comparisons.complete.queries,48,0 × 22 | 3 × 8 | 7 × 9 | 8 × 9
+added,all eight,bands.*.methods.*.comparisons.complete.unknown,48,0 × 24 | 1 × 2 | 3 × 8 | 6 × 8 | 7 × 3 | 8 × 3
+added,all eight,bands.*.methods.*.comparisons.complete.wrong,48,0 × 48
+added,all eight,bands.*.methods.*.comparisons.reduced.accuracy,48,0.0 × 1 | 1.0 × 3 | null × 44
+added,all eight,bands.*.methods.*.comparisons.reduced.correct,48,0 × 45 | 1 × 1 | 6 × 1 | 7 × 1
+added,all eight,bands.*.methods.*.comparisons.reduced.queries,48,0 × 44 | 1 × 2 | 6 × 1 | 7 × 1
+added,all eight,bands.*.methods.*.comparisons.reduced.unknown,48,0 × 47 | 1 × 1
+added,all eight,bands.*.methods.*.comparisons.reduced.wrong,48,0 × 48
+added,all eight,bands.*.methods.*.issued,48,0 × 16 | 1 × 4 | 3 × 8 | 7 × 10 | 8 × 10
+added,all eight,coverage.attempts_unknown,8,0 × 7 | 1 × 1
+added,all eight,coverage.issued,8,18 × 2 | 48 × 5 | 6 × 1
+added,six Android,decision.wrong_counts.*.both_wrong,18,0 × 18
+added,six Android,decision.wrong_counts.*.c4,18,0 × 13 | 1 × 1 | 8 × 4
+added,six Android,decision.wrong_counts.*.new_wrong,18,0 × 17 | 2 × 1
+added,six Android,decision.wrong_counts.*.residual_wrong,18,0 × 17 | 2 × 1
+added,six Android,decision.wrong_counts.*.wrong_avoided,18,0 × 13 | 1 × 1 | 8 × 4
+added,six Android,former_singletons.*.C4.comparison,18,"""complete"" × 15 | ""unavailable"" × 3"
+added,six Android,former_singletons.*.C4.issued,18,false × 3 | true × 15
+added,six Android,former_singletons.*.C4.pool_resolved,18,true × 18
+added,six Android,former_singletons.*.C4M.comparison,18,"""complete"" × 12 | ""reduced"" × 3 | ""unavailable"" × 3"
+added,six Android,former_singletons.*.C4M.issued,18,false × 3 | true × 15
+added,six Android,former_singletons.*.C4M.pool_resolved,18,true × 18
+added,all eight,positions.*.issued,324,false × 42 | true × 282
+added,all eight,views.*.methods.*.attempts_unknown,220,0 × 211 | 1 × 9
+added,all eight,views.*.methods.*.cases.*.comparison,1236,"""complete"" × 991 | ""reduced"" × 69 | ""unavailable"" × 176"
+added,all eight,views.*.methods.*.cases.*.issued,1236,false × 158 | true × 1078
+added,all eight,views.*.methods.*.cases.*.pool_resolved,1236,false × 43 | true × 1193
+added,all eight,views.*.methods.*.comparisons.complete.accuracy,220,0.0 × 137 | 0.06666666666666667 × 2 | 0.16666666666666666 × 2 | 0.2 × 28 | 0.5 × 1 | 0.5333333333333333 × 4 | 0.6 × 1 | 0.8666666666666667 × 1 | 0.9333333333333333 × 1 | 1.0 × 12 | null × 31
+added,all eight,views.*.methods.*.comparisons.complete.correct,220,0 × 168 | 1 × 31 | 13 × 1 | 14 × 1 | 15 × 2 | 3 × 6 | 5 × 7 | 8 × 4
+added,all eight,views.*.methods.*.comparisons.complete.queries,220,0 × 31 | 1 × 60 | 15 × 36 | 2 × 24 | 3 × 9 | 5 × 44 | 6 × 16
+added,all eight,views.*.methods.*.comparisons.complete.unknown,220,0 × 54 | 1 × 58 | 12 × 4 | 13 × 2 | 14 × 2 | 15 × 12 | 2 × 17 | 3 × 10 | 4 × 24 | 5 × 14 | 6 × 11 | 7 × 12
+added,all eight,views.*.methods.*.comparisons.complete.wrong,220,0 × 199 | 2 × 11 | 6 × 2 | 8 × 8
+added,all eight,views.*.methods.*.comparisons.reduced.accuracy,220,0.0 × 10 | 1.0 × 5 | null × 205
+added,all eight,views.*.methods.*.comparisons.reduced.correct,220,0 × 215 | 1 × 2 | 13 × 2 | 3 × 1
+added,all eight,views.*.methods.*.comparisons.reduced.queries,220,0 × 205 | 1 × 7 | 13 × 4 | 2 × 2 | 3 × 2
+added,all eight,views.*.methods.*.comparisons.reduced.unknown,220,0 × 212 | 1 × 4 | 13 × 2 | 2 × 1 | 3 × 1
+added,all eight,views.*.methods.*.comparisons.reduced.wrong,220,0 × 218 | 1 × 1 | 2 × 1
+added,all eight,views.*.methods.*.issued,220,0 × 17 | 1 × 57 | 15 × 40 | 2 × 35 | 3 × 10 | 5 × 45 | 6 × 16
+changed,android/interrupted,bands.unbanded.methods.C4.attempted,1,1 → 0 × 1
+changed,android/interrupted,bands.unbanded.methods.C4.cases.B05-P.attempted,1,true → null × 1
+changed,android/interrupted,bands.unbanded.methods.C4.selected_per_attempt,1,0.0 → null × 1
+changed,android/interrupted,bands.unbanded.methods.C4M.attempted,1,1 → 0 × 1
+changed,android/interrupted,bands.unbanded.methods.C4M.cases.B05-P.attempted,1,true → null × 1
+changed,android/interrupted,bands.unbanded.methods.C4M.selected_per_attempt,1,0.0 → null × 1
+changed,android/interrupted,coverage.attempted,1,6 → 5 × 1
+changed,android/interrupted,description,1,"""A booking ends early. No later position is substituted."" → ""The second booking ends after issue of the private ticket. Whether checks began is unknown. Later positions stay untouched."" × 1"
+changed,android/interrupted,positions.B05-P.attempted,1,true → null × 1
+changed,android/interrupted,views.chronological.methods.C4.attempted,1,2 → 1 × 1
+changed,android/interrupted,views.chronological.methods.C4.cases.B02-P.intended,1,1 → 3 × 1
+changed,android/interrupted,views.chronological.methods.C4.cases.B03-P.intended,1,6 → 8 × 1
+changed,android/interrupted,views.chronological.methods.C4.cases.B05-P.attempted,1,true → null × 1
+changed,android/interrupted,views.chronological.methods.C4.cases.B05-P.gallery_complete,1,true → false × 1
+changed,android/interrupted,views.chronological.methods.C4.cases.B05-P.intended,1,0 → 2 × 1
+changed,android/interrupted,views.chronological.methods.C4.cases.B06-P.intended,1,4 → 6 × 1
+changed,android/interrupted,views.chronological.methods.C4.cases.B09-P.intended,1,11 → 13 × 1
+changed,android/interrupted,views.chronological.methods.C4.cases.B17-P.intended,1,5 → 7 × 1
+changed,android/interrupted,views.chronological.methods.C4.cases.B18-P.intended,1,7 → 9 × 1
+changed,android/interrupted,views.chronological.methods.C4.cases.B19-P.intended,1,8 → 10 × 1
+changed,android/interrupted,views.chronological.methods.C4.cases.B20-P.intended,1,12 → 14 × 1
+changed,android/interrupted,views.chronological.methods.C4.cases.B21-P.intended,1,13 → 15 × 1
+changed,android/interrupted,views.chronological.methods.C4.cases.B25-P.intended,1,2 → 4 × 1
+changed,android/interrupted,views.chronological.methods.C4.cases.B26-P.intended,1,3 → 5 × 1
+changed,android/interrupted,views.chronological.methods.C4.cases.B28-P.intended,1,9 → 11 × 1
+changed,android/interrupted,views.chronological.methods.C4.cases.B29-P.intended,1,10 → 12 × 1
+changed,android/interrupted,views.chronological.methods.C4.selected_per_attempt,1,0.5 → null × 1
+changed,android/interrupted,views.chronological.methods.C4.unresolved,1,0 → 14 × 1
+changed,android/interrupted,views.chronological.methods.C4M.attempted,1,2 → 1 × 1
+changed,android/interrupted,views.chronological.methods.C4M.cases.B02-P.intended,1,1 → 3 × 1
+changed,android/interrupted,views.chronological.methods.C4M.cases.B03-P.intended,1,6 → 8 × 1
+changed,android/interrupted,views.chronological.methods.C4M.cases.B05-P.attempted,1,true → null × 1
+changed,android/interrupted,views.chronological.methods.C4M.cases.B05-P.gallery_complete,1,true → false × 1
+changed,android/interrupted,views.chronological.methods.C4M.cases.B05-P.intended,1,0 → 2 × 1
+changed,android/interrupted,views.chronological.methods.C4M.cases.B06-P.intended,1,4 → 6 × 1
+changed,android/interrupted,views.chronological.methods.C4M.cases.B09-P.intended,1,11 → 13 × 1
+changed,android/interrupted,views.chronological.methods.C4M.cases.B17-P.intended,1,5 → 7 × 1
+changed,android/interrupted,views.chronological.methods.C4M.cases.B18-P.intended,1,7 → 9 × 1
+changed,android/interrupted,views.chronological.methods.C4M.cases.B19-P.intended,1,8 → 10 × 1
+changed,android/interrupted,views.chronological.methods.C4M.cases.B20-P.intended,1,12 → 14 × 1
+changed,android/interrupted,views.chronological.methods.C4M.cases.B21-P.intended,1,13 → 15 × 1
+changed,android/interrupted,views.chronological.methods.C4M.cases.B25-P.intended,1,2 → 4 × 1
+changed,android/interrupted,views.chronological.methods.C4M.cases.B26-P.intended,1,3 → 5 × 1
+changed,android/interrupted,views.chronological.methods.C4M.cases.B28-P.intended,1,9 → 11 × 1
+changed,android/interrupted,views.chronological.methods.C4M.cases.B29-P.intended,1,10 → 12 × 1
+changed,android/interrupted,views.chronological.methods.C4M.selected_per_attempt,1,0.5 → null × 1
+changed,android/interrupted,views.chronological.methods.C4M.unresolved,1,0 → 14 × 1
+changed,android/interrupted,views.fold_A_returns.methods.C4.attempted,1,2 → 1 × 1
+changed,android/interrupted,views.fold_A_returns.methods.C4.cases.B05-P.attempted,1,true → null × 1
+changed,android/interrupted,views.fold_A_returns.methods.C4.selected_per_attempt,1,0.0 → null × 1
+changed,android/interrupted,views.fold_A_returns.methods.C4M.attempted,1,2 → 1 × 1
+changed,android/interrupted,views.fold_A_returns.methods.C4M.cases.B05-P.attempted,1,true → null × 1
+changed,android/interrupted,views.fold_A_returns.methods.C4M.selected_per_attempt,1,0.5 → null × 1
+changed,android/interrupted,views.fold_A_returns.methods.FS4.attempted,1,2 → 1 × 1
+changed,android/interrupted,views.fold_A_returns.methods.FS4.cases.B05-P.attempted,1,true → null × 1
+changed,android/interrupted,views.fold_A_returns.methods.FS4.selected_per_attempt,1,0.0 → null × 1
+changed,android/interrupted,views.fold_A_withheld.methods.C4.unresolved,1,0 → 1 × 1
+changed,android/interrupted,views.fold_A_withheld.methods.C4M.unresolved,1,0 → 1 × 1
+changed,android/interrupted,views.fold_A_withheld.methods.FS4.unresolved,1,0 → 1 × 1
+changed,android/interrupted,views.fold_B_withheld.methods.C4.unresolved,1,0 → 1 × 1
+changed,android/interrupted,views.fold_B_withheld.methods.C4M.unresolved,1,0 → 1 × 1
+changed,android/interrupted,views.fold_B_withheld.methods.FS4.unresolved,1,0 → 1 × 1
+changed,android/interrupted,views.fold_C_withheld.methods.C4.unresolved,1,0 → 1 × 1
+changed,android/interrupted,views.fold_C_withheld.methods.C4M.unresolved,1,0 → 1 × 1
+changed,android/interrupted,views.fold_C_withheld.methods.FS4.unresolved,1,0 → 1 × 1
+changed,android/interrupted,views.full.methods.C4.attempted,1,2 → 1 × 1
+changed,android/interrupted,views.full.methods.C4.cases.B05-P.attempted,1,true → null × 1
+changed,android/interrupted,views.full.methods.C4.selected_per_attempt,1,0.0 → null × 1
+changed,android/interrupted,views.full.methods.C4M.attempted,1,2 → 1 × 1
+changed,android/interrupted,views.full.methods.C4M.cases.B05-P.attempted,1,true → null × 1
+changed,android/interrupted,views.full.methods.C4M.selected_per_attempt,1,0.5 → null × 1
+changed,android/interrupted,views.remove_own.methods.C4.attempted,1,2 → 1 × 1
+changed,android/interrupted,views.remove_own.methods.C4.cases.B05-P.attempted,1,true → null × 1
+changed,android/interrupted,views.remove_own.methods.C4.selected_per_attempt,1,0.5 → null × 1
+changed,android/interrupted,views.remove_own.methods.C4M.attempted,1,2 → 1 × 1
+changed,android/interrupted,views.remove_own.methods.C4M.cases.B05-P.attempted,1,true → null × 1
+changed,android/interrupted,views.remove_own.methods.C4M.selected_per_attempt,1,0.0 → null × 1
+changed,android/interrupted,views.withheld.methods.C4.unresolved,1,0 → 3 × 1
+changed,android/interrupted,views.withheld.methods.C4M.unresolved,1,0 → 3 × 1
+new fixture,android/reduced-gallery,*,4802,all fields new
+new fixture,android/retained-errors,*,4793,all fields new
+new fixture,android/three-symbol,*,4801,all fields new

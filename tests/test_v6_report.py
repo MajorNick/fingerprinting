@@ -85,3 +85,27 @@ class Report(unittest.TestCase):
                 sample["serving_enabled"] = True
             with self.subTest(attack=attack), self.assertRaises(ValueError):
                 validate(data)
+
+    def test_diagnostic_controls_and_unknown_activity_are_in_the_reviewed_release(self):
+        from ops.v6.report import public, validate
+        data = public()
+        examples = data["examples"]
+        self.assertEqual(len(examples), 11)
+        controls = {"android/reduced-gallery", "android/three-symbol", "android/retained-errors"}
+        self.assertTrue(controls <= examples.keys())
+        self.assertTrue(all(examples[k]["recommendation"] == "simulation_only" for k in controls))
+        interrupted = examples["android/interrupted"]["positions"]["B05-P"]
+        self.assertIs(interrupted["issued"], True)
+        self.assertIsNone(interrupted["attempted"])
+        reduced = examples["android/reduced-gallery"]["views"]["full"]["methods"]["C4"]
+        self.assertEqual(reduced["comparisons"]["complete"]["queries"], 0)
+        self.assertIsNone(reduced["comparisons"]["complete"]["accuracy"])
+        validate(data)
+        for row, field, value in ((interrupted, "attempted", False),
+                                  (reduced["cases"]["B05-P"], "comparison", "complete"),
+                                  (reduced["comparisons"]["complete"], "accuracy", 1)):
+            with self.subTest(field=field):
+                before, row[field] = row[field], value
+                with self.assertRaises(ValueError):
+                    validate(data)
+                row[field] = before

@@ -12,9 +12,10 @@ from .rehearsal import rehearse
 
 EXAMPLES = ("android/complete", "android/hidden-harm", "android/missing-rival",
             "android/interrupted", "android/unstable", "android/all-tied",
+            "android/three-symbol", "android/reduced-gallery", "android/retained-errors",
             "safari-normal/display-drift", "safari-private/all-tied")
-# Review changes to input positions, pair directions and named examples before replacing this pin.
-_PUBLIC_RELEASE = "46e1fa10b250ea44ad07f5abc1e953191c68f58348b31e9252c35217197bf94e"
+# Recount before replacing this pin. See docs/study/v6/readiness.md for the reviewed changes.
+_PUBLIC_RELEASE = "36f222ea811d009cde9d642b434cb58df1dac11fd5b08b9b9a2fbf720f84d1af"
 
 
 def public():

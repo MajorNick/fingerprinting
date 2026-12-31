@@ -3,11 +3,13 @@ const byId = id => document.getElementById(id);
 const data = JSON.parse(byId("source").textContent);
 const entries = Object.entries;
 const panelNames = { android:"Android Chrome", "safari-normal":"Safari · normal start", "safari-private":"Safari · private start" };
-const labels = { full:"Full gallery", remove_own:"Remove own start", chronological:"Earlier starts only",
+const labels = { full:"All planned starts", remove_own:"Remove own start", chronological:"Earlier starts only",
   enrollment_removal:"Enrollment removal", withheld:"Withheld models", "30–299":"30–299 seconds",
   "300–600":"300–600 seconds", unbanded:"Unbanded returns" };
 const scenarios = {
   "android/complete":"Android · Stable split", "android/hidden-harm":"Android · Hidden harm",
+  "android/three-symbol":"Android · Three invented symbols", "android/reduced-gallery":"Android · Reduced gallery",
+  "android/retained-errors":"Android · Shared errors",
   "android/missing-rival":"Android · Missing rival", "android/interrupted":"Android · Interruption",
   "android/unstable":"Android · Unstable split", "android/all-tied":"Android · All tied",
   "safari-normal/display-drift":"Safari normal · Display drift", "safari-private/all-tied":"Safari private · All tied",
@@ -19,6 +21,7 @@ const list = items => items.length ? items.join(", ") : "—";
 const tally = counts => list(entries(counts).map(([k,n]) => words(k)+" "+n));
 const rate = n => n == null ? "—" : (100*n).toFixed(1)+"%";
 const fraction = (a,b) => a+"/"+b;
+const stage = value => value == null ? "Unknown" : value ? "Yes" : "No";
 const esc = value => String(value).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
 const fill = (id, html) => { byId(id).innerHTML = html; };
 const options = (id, names) => byId(id).replaceChildren(...entries(names).map(([v,title]) => new Option(title,v)));
@@ -98,7 +101,8 @@ function supervised() {
 }
 function interpretations(r) {
   const c=r.coverage, d=r.decision;
-  const metrics=[[fraction(c.attempted,c.planned),"Attempts"],[c.eligible,"Eligible visits"],[c.comparable,"Complete C4"]];
+  const metrics=[[fraction(c.issued,c.planned),"Issued positions"],[c.attempted,"Known attempts"],
+    [c.attempts_unknown,"Attempt unknown"],[c.eligible,"Eligible visits"],[c.comparable,"Complete C4"]];
   if (d) metrics.push([c.enhanced_comparable,"Complete C4M"]);
   metrics.push([c.excluded,"Excluded"],[c.unresolved,"Unresolved"]);
   const general = '<div class="box"><p class="tag">Synthetic · '+panelNames[r.panel]+'</p><p>'+esc(r.description)+
@@ -108,13 +112,26 @@ function interpretations(r) {
     (r.complete?"complete":"incomplete")+' · <code>'+r.recommendation+'</code></p>';
   if (!d) return general+
     "<p>C4 requires all four groups. C3 drops display to explain what changes. Neither sensitivity analysis nor a tie justifies a new rule.</p></div>";
-  const alerts = entries(d.new_wrong).map(([k,v])=>[labels[k],list(v),list(d.residual_wrong[k])]);
+  const scopes = ["full","remove_own","withheld"];
+  const alerts = scopes.map(k=>{
+    const {c4,new_wrong,wrong_avoided,both_wrong,residual_wrong} = d.wrong_counts[k];
+    const n = r.views[k].methods.C4.planned;
+    return [labels[k],fraction(c4,n),new_wrong,wrong_avoided,both_wrong,fraction(residual_wrong,n)];
+  });
+  const errors = scopes.filter(k=>d.wrong_counts[k].residual_wrong||d.wrong_counts[k].c4);
+  const links = errors.length ? table("Wrong links by visit",["Primary search","New with C4M","Avoided","All wrong with C4M"],
+    errors.map(k=>[labels[k],list(d.new_wrong[k]),list(r.views[k].changes["C4-C4M"].wrong_avoided),
+      list(d.residual_wrong[k])])) : "";
+  const incomplete = !r.views.full.methods.C4M.complete_gallery;
   return general+'<h3>Illustrated decision · <code>'+d.illustration+"</code></h3>"+
-    "<p>"+r.pairs.both_unique+" of "+r.pairs.planned+" historical pairs split, repeat and give two correct full-gallery selections. "+
+    (incomplete ? '<p class="callout">Some starts were missing or unreadable. Pair counts and gains include reduced-gallery diagnostics.</p>' : "")+
+    "<p>"+r.pairs.both_unique+" of "+r.pairs.planned+" historical pairs split, repeat and give two correct choices "+
+    (incomplete?"among readable starts. ":"against all 15 starts. ")+
     "Net change in correct returns "+(d.net_correct>0?"+":"")+d.net_correct+".</p>"+
     note("Blocking reasons — "+(d.reasons.map(words).join(", ")||"none")+" · Correct selections lost — "+(d.lost_correct.join(", ")||"none"))+
-    table("Feature checks",["Primary search","New wrong with C4M","All wrong with C4M"],alerts)+
-    note("C4 requires all four groups. C4M also requires an available, matching major. A matching rival with a missing major forces abstention. Even the best invented result cannot recommend a real run.")+"</div>";
+    table("Feature checks",["Primary search","C4 wrong","New wrong","Avoided","Wrong with both","C4M wrong"],alerts)+
+    note("Wrong choices use all planned queries. C4M totals include both new and repeated errors. A replication decision only calls for another experiment.")+
+    links+note("C4 requires all four groups. C4M also requires an available, matching major. A matching rival with a missing major forces abstention.")+"</div>";
 }
 
 function fitInfo(fold) {
@@ -125,6 +142,21 @@ function fitInfo(fold) {
     (fold.available ? table("Unweighted FS4 training counts",["Group","Same agree","Same differ","Other agree","Other differ"],
       entries(fold.support).map(([k,v])=>[caps(k),...v.same,...v.different])) : "<p>Training fold unavailable.</p>");
 }
+function comparisonCard([name, result], absent) {
+  const {planned, comparable, comparisons:{complete,reduced}} = result;
+  const width = count => planned ? 100*count/planned : 0;
+  const outcomes = part => part.queries ?
+    "<small>"+part.correct+" correct · "+part.wrong+" wrong · "+part.unknown+" abstained</small>" : "";
+  return '<article aria-label="'+esc(name)+' comparison coverage"><h3>'+esc(name)+'</h3>'+
+    '<p>'+fraction(comparable,planned)+' comparable queries</p>'+
+    '<div class="coverage-track" aria-hidden="true"><span style="width:'+width(complete.queries)+'%"></span>'+
+    '<span style="width:'+width(reduced.queries)+'%"></span></div>'+
+    '<p><strong>'+fraction(complete.queries,planned)+' complete</strong>'+outcomes(complete)+'</p>'+
+    '<p>'+(absent ? "Full-set wrong links "+(complete.queries?fraction(complete.wrong,complete.queries):"—") :
+      "Full-set accuracy "+rate(complete.accuracy))+'</p>'+
+    '<p><strong class="reduced">'+fraction(reduced.queries,planned)+' reduced</strong>'+outcomes(reduced)+'</p></article>';
+}
+
 function replay() {
   const r=data.examples[byId("scenario").value], name=byId("scope").value;
   const view=r.views[name]||r.bands[name];
@@ -134,33 +166,39 @@ function replay() {
     return;
   }
   const methods=entries(view.methods);
+  const absent=name==="remove_own"||name==="enrollment_removal"||name.endsWith("withheld")||name.endsWith("_rival");
   const keys=planned(r.panel).map(p=>p.id).filter(id=>id in view.methods.C4.cases);
   const guidelines = {
-    full:"Private returns against all planned starts. Later bookings may supply rivals.",
+    full:"Private returns use the planned set of starts. Later bookings may supply rivals.",
     remove_own:"Search each private return after removing its own start. Any selection is wrong.",
     enrollment_removal:"Search the enrollment itself after removing its own start. These are start-only comparisons.",
     chronological:"Only starts accepted strictly before each private return qualify. A one-candidate search says little about discrimination.",
     withheld:"Private-only probes use earlier frozen starts. They supply no independent evidence of a new device.",
   };
   const help=guidelines[name]||(r.bands[name]?
-    "A subset of full-gallery return queries. All rivals remain in the pool. Unbanded includes missing or out-of-window returns.":
+    "A subset of private returns with the same planned rivals. Unbanded includes missing or out-of-window returns.":
     name.startsWith("fold")?"Five held-out starts. Compare all three rules on the same queries. Training folds overlap.":
     name.endsWith("rival")?"Search only the paired rival. Every selection is wrong.":
     name.endsWith("chronological")?"The second booking’s private return can use both earlier starts.":"Search each return against both starts in this pair.");
   const caseText = (v) => (v.selected ? v.outcome+" → "+v.selected : v.outcome+" · "+words(v.reason))+
-    " ("+v.readable+" readable)";
-  let html=note(help)+table("Search results",["Rule","Planned","Tried","Eligible","Comparable","Correct","Wrong","Unknown","Excluded","Full pool"],
-    methods.map(([m,v])=>[m,v.planned,v.attempted,v.eligible,v.comparable,v.correct,v.wrong,v.unknown,v.excluded,
-      v.planned?v.complete_gallery?"Yes":"No":"—"]))+
+    " ("+v.readable+" readable)"+(!v.pool_resolved ? " · time unresolved" :
+      v.comparison==="reduced" ? " · reduced" : "");
+  let html=note(help)+(keys.length?'<div class="comparisons">'+methods.map(m=>comparisonCard(m,absent)).join("")+'</div>'+
+    note("Green marks comparable queries with every intended reference readable. Stripes mark reduced-gallery diagnostics. The rest could not be compared. "+
+      (absent?"The original is absent. Every selection is a wrong link. ":"Full-set accuracy uses only complete comparisons. ")+
+      "A dash means no denominator."):"")+
+    '<h3>All planned searches</h3>'+note("Totals include reduced galleries. An attempt begins with consented storage checks or measurement.")+
+    table("Search results",["Rule","Planned","Issued","Tried","Attempt unknown","Eligible","Correct","Wrong","Unknown","Excluded"],
+      methods.map(([m,v])=>[m,v.planned,v.issued,v.attempted,v.attempts_unknown,v.eligible,v.correct,v.wrong,v.unknown,v.excluded]))+
     table("Reasons for unknown outcomes",["Rule","Unknown by reason","Missing","Unresolved"],
       methods.map(([m,v])=>[m,tally(v.reasons),v.missing,v.unresolved]))+
     details("Compare rates and coverage",table("Search rates",["Rule","Correct","Wrong","Unknown","Wrong / selected",
-      "Selected / tried","Selected / comparable","Coverage"],methods.map(([m,v])=>[m,...[v.correct_rate,
+      "Selected / tried","Selected / comparable","Query coverage"],methods.map(([m,v])=>[m,...[v.correct_rate,
         v.wrong_rate,v.unknown_rate,v.wrong_per_selected,v.selected_per_attempt,v.selected_per_comparable,v.coverage].map(rate)]))+
-      note("Correct, wrong and unknown use eligible queries. Coverage uses all planned queries. A dash indicates no denominator."))+
-    '<h3>Individual searches</h3>'+note("Pool shows actual versus intended starts. Exact rules count complete reference keys. FS4 counts rivals with at least three jointly fitted groups for the query.")+
+      note("Correct, wrong and unknown use all eligible queries. Query coverage uses all planned queries. A dash indicates an unknown or empty denominator."))+
+    '<h3>Individual searches</h3>'+note("Each pool shows present versus intended starts. Exact rules count complete reference keys. FS4 counts rivals with at least three jointly fitted groups for the query.")+
     (!keys.length?"<p>No queries match this replay.</p>":"")+
-    table("Per-query outcomes",["Visit","Pool",...methods.map(([m])=>m)],keys.map(id=>{
+    table("Per-query outcomes",["Visit","Present / intended",...methods.map(([m])=>m)],keys.map(id=>{
       const q=view.methods.C4.cases[id];
       return [id,fraction(q.actual,q.intended),...methods.map(([,v])=>caseText(v.cases[id]))];
     }),"case-table");
@@ -177,15 +215,17 @@ function replay() {
 function pairInfo(r) {
   if (r.pairs) {
     const p=r.pairs;
+    const pool=r.views.full.methods.C4M.complete_gallery?"all 15 starts":"the reduced gallery";
     return "<h2>Ten historical collisions</h2>"+
-      note(p.reproduced+" reproduced · "+p.assessable+" assessable · "+p.both_unique+" split and repeated with both uniquely correct in the full pool.")+
+      note(p.reproduced+" reproduced · "+p.assessable+" assessable · "+p.both_unique+" split and repeated with both uniquely correct against "+pool+".")+
       table("Pair classifications",["Pair","Classification","Both uniquely correct after split"],
         entries(p.items).map(([k,v])=>[k,words(v.category),v.category==="split_and_repeated"?v.both_unique?"Yes":"No":"—"]),"pair-table")+
       table("All seven classifications",["Classification","All historical pairs","Assessable collisions"],
         entries(p.counts).map(([k,n])=>[caps(k),fraction(n,p.planned),k in p.assessable_counts&&p.assessable?
           fraction(p.assessable_counts[k],p.assessable):"—"]))+
-      "<h3>Former singletons</h3>"+table("Full-gallery controls",["Slot","C4","C4M"],
-        entries(r.former_singletons).map(([s,v])=>[s,...[v.C4,v.C4M].map(c=>c.outcome+" · "+words(c.reason))]))+
+      "<h3>Former singletons</h3>"+table("Retrospective controls",["Slot","C4","C4M"],
+        entries(r.former_singletons).map(([s,v])=>[s,...[v.C4,v.C4M].map(c=>c.outcome+" · "+words(c.reason)+
+          (c.comparison==="reduced"?" · reduced":""))]))+
       note("New baseline collisions — "+list(r.new_collisions.map(pair=>pair.join("/"))));
   }
   const rows=entries(r.differences).flatMap(([q,others])=>entries(others).map(([ref,fields])=>{
@@ -216,11 +256,11 @@ function evidence(r) {
     "<h3>Which part changed</h3>"+table("Component splits",["Group","Visits","First / second","First only","Second only","Both"],split)+
     table("Component availability",["Component","All positions by status"],entries(r.availability).map(([k,v])=>[k,tally(v)]))+
     "<h2>Every planned position</h2>"+note("Simulated only. Time bands cover elapsed seconds from the start to the private return.")+
-    table("Synthetic dispositions",["Visit","Disposition","Phase","Visibility","Band","Version option","Missing fields"],
+    table("Synthetic dispositions",["Visit","Issued","Attempted","Disposition","Phase","Visibility","Band","Version option","Missing fields"],
       planned(r.panel).map(({id})=>{
         const v=r.positions[id], missing={...v.missing};
         if(!r.pairs) delete missing.androidMajor;
-        return [id,words(v.status),words(v.phase||"—"),v.visibility||"—",v.band||"—",words(v.option),
+        return [id,stage(v.issued),stage(v.attempted),words(v.status),words(v.phase||"—"),v.visibility||"—",v.band||"—",words(v.option),
           list(entries(missing).map(([k,v])=>k+" · "+v))];
       }),"sim-positions");
 }

@@ -59,6 +59,15 @@ select { display:block; margin-top:.35rem; color:var(--ink); font:1rem system-ui
 .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr)); gap:.75rem; margin:1.4rem 0; }
 .stats div { background:var(--faint); padding:1rem; border-radius:7px; font-size:.9rem; color:var(--soft); }
 .stats b { display:block; color:var(--teal); font:normal 2rem Georgia,serif; margin-bottom:.27rem; }
+.comparisons { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)); gap:1rem; margin:1rem 0; }
+.comparisons article { padding:1rem; border:1px solid var(--rule); border-radius:10px; background:var(--white); }
+.comparisons h3 { margin:0; color:var(--teal); }
+.comparisons p { margin:.4rem 0 0; }
+.comparisons small { display:block; color:var(--soft); font-size:.88rem; }
+.coverage-track { display:flex; height:.5rem; border-radius:.25rem; overflow:hidden; background:var(--faint); margin:.8rem 0; }
+.coverage-track span { background:var(--teal); }
+.coverage-track span + span { background:repeating-linear-gradient(135deg,#e7b34d,#e7b34d 3px,#ffe3a0 3px,#ffe3a0 6px); }
+.comparisons .reduced { color:#804609; }
 .scroll { border:1px solid var(--rule); border-radius:8px; margin:.9rem 0 1.3rem; overflow-x:auto; background:var(--white); }
 table { border-collapse:collapse; text-align:left; width:100%; font-size:.9rem; line-height:1.4; }
 td, th { padding:.68rem .82rem; vertical-align:top; border-bottom:1px solid #e1e8df; }
