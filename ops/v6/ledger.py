@@ -12,7 +12,7 @@ from ops.v5.storage import decode, publish
 from study.v6 import limits
 from study.v6.types import STORAGE, closed
 from . import intake, storage
-from .adjudicate import ABSENT, adjudicate, check_context, matches_device_version
+from .adjudicate import ABSENT, adjudicate, check_context, matches_device_version, strictly_ordered
 from .protocol import digest, manifest, policy
 
 ACTIONS = ("prepare", "verify-intake", "begin", "unavailable", "issue", "sql", "verify-issue", "reveal", "bindings",
@@ -78,20 +78,70 @@ def _next(state):
     return None
 
 
-def _checkpoint_due(state):
-    return (state["panel"] == "android" and state["cursor"] == 2 and state["checkpoint"] is None
-            and state["phase"] == "idle" and not state["interrupted"] and not _marker_unknown(state))
+def _checkpoint_status(state, now):
+    """Only disclose aggregate availability at settled Android booking boundaries."""
+    if state["panel"] != "android":
+        return dict(checkpoint_due=False, checkpoint_bookings=None)
+    checkpoint = state["checkpoint"]
+    diagnostics = bool(checkpoint and checkpoint.get("diagnostics_only") and not state["interrupted"])
+    summary = dict(availability="pending", checkpoint_due=False, checkpoint_bookings=None,
+                   finalized_positions=None, strict_core_comparable=None, strict_enhanced_comparable=None,
+                   max_possible_enhanced=None, primary_still_possible=None, diagnostics_only=diagnostics)
+    if state["phase"] not in ("idle", "closed", "evaluated") or state["deletion_due"] or intake.pending(state):
+        return summary
+    if _marker_unknown(state) or state["interrupted"] or now >= state["deadline"] or state["declared_incomplete"]:
+        return dict(summary, availability="stopped", primary_still_possible=False)
+    if state["cursor"] < 2:
+        return summary
+    try:
+        current = state["policy"] == policy(state["panel"])
+    except (OSError, ValueError):
+        # Status and scoped removal must remain available without a valid local policy.
+        current = False
+    if not current:
+        return dict(summary, availability="policy_changed")
+
+    # Pad the fixed suffix solely for the adjudicator. Only the settled prefix
+    # counts as finalized, including skips and whole unavailable bookings.
+    planned = state["planned"]
+    finalized = sum(len(r["visits"]) for r in state["schedule"][:state["cursor"]])
+    rows = {p: state["records"][p] if i < finalized else dict(status="not_attempted")
+            for i, p in enumerate(planned)}
+    args = (state["panel"], rows, state["release"]["build"], state["binding"])
+    if checkpoint is None:
+        visits = adjudicate(*args, diagnostic=True)
+        completed = sum("cleared" in state["bookings"][r["slot"]] and
+                        all(visits[r["slot"]+"-"+step].status == "accepted" for step in "SRP")
+                        for r in state["schedule"][:2])
+    else:
+        completed = checkpoint["completed"]
+    strict = adjudicate(*args)
+    core = [v.reading for v in strict.values() if v.reading and v.reading.complete]
+    enhanced = sum(r.major is not None for r in core)
+    maximum = enhanced + len(planned) - finalized
+    possible = maximum == len(planned) and strictly_ordered(strict)
+    due = (state["phase"] == "idle" and not state["pause"] and _current(state) is not None
+           and (checkpoint is None or not possible and not diagnostics))
+    return dict(summary, availability="ready", checkpoint_due=due, checkpoint_bookings=completed,
+                finalized_positions=finalized, strict_core_comparable=len(core),
+                strict_enhanced_comparable=enhanced, max_possible_enhanced=maximum,
+                primary_still_possible=possible)
 
 
-def _checkpoint_bookings(state):
-    """Count exercised visit flows only. Do not compare readings or require the optional hint."""
-    if not _checkpoint_due(state):
-        return None
-    rows = {p: state["records"].get(p, dict(status="not_attempted")) for p in state["planned"]}
-    visits = adjudicate(state["panel"], rows, state["release"]["build"], state["binding"], diagnostic=True)
-    return sum("cleared" in state["bookings"][r["slot"]] and
-               all(visits[r["slot"]+"-"+step].status == "accepted" for step in "SRP")
-               for r in state["schedule"][:2])
+def _checkpoint(state, packet, now):
+    summary = _checkpoint_status(state, now)
+    require(summary["checkpoint_due"] and summary["checkpoint_bookings"])
+    first = state["checkpoint"] is None
+    fields = ["verified"] if first else []
+    if not summary["primary_still_possible"]:
+        fields.append("diagnostics_only")
+    closed(packet, fields)
+    require(all(value is True for value in packet.values()))
+    if first:
+        state["checkpoint"] = dict(at=now, bookings=digest(state["bookings"]),
+                                   completed=summary["checkpoint_bookings"])
+    if packet.get("diagnostics_only"):
+        state["checkpoint"]["diagnostics_only"] = dict(at=now, finalized_positions=summary["finalized_positions"])
 
 
 def _marker_unknown(state):
@@ -105,7 +155,7 @@ def _status(state, now):
     ticket_expired = phase in ("issued", "ready") and now >= state["issues"][-1]["ticket"]["valid_until"]
     recovery = []
     marker_unknown = _marker_unknown(state)
-    completed = _checkpoint_bookings(state)
+    checkpoint = _checkpoint_status(state, now)
     if phase == "setup" and not expired and not marker_unknown:
         recovery.append("Audit the empty dedicated intake and run verify-intake before starting.")
     if phase in ("cleanup", *TERMINATING):
@@ -127,11 +177,17 @@ def _status(state, now):
         recovery.append("Withdrawal. Settle the active booking, skip remaining visits, import and clear. Do not resume.")
     elif state["pause"]:
         recovery.append("Paused. Reconcile, skip remaining visits, import and clear before resume or incomplete close.")
-    if completed == 0:
-        recovery.append("Neither booking demonstrated the full visit flow. Close incomplete or retire.")
-    elif completed:
-        recovery.append("Verify consent, storage, native mode, receipts, cleanup and catalog return. Run checkpoint.")
-    if state["interrupted"] and phase == "idle" and not marker_unknown:
+    if checkpoint.get("availability") == "policy_changed":
+        recovery.append("The study policy changed. Stop and retire.")
+    if checkpoint["checkpoint_due"]:
+        if not checkpoint["checkpoint_bookings"]:
+            recovery.append("Neither booking demonstrated the full visit flow. Close incomplete or retire.")
+        elif not checkpoint["primary_still_possible"]:
+            recovery.append("Full comparison impossible. Close incomplete or run checkpoint to continue "
+                            "for diagnostics only. Keep all 48 positions. Never repeat a measurement.")
+        else:
+            recovery.append("Verify consent, storage, native mode, receipts, cleanup and catalog return. Run checkpoint.")
+    if state["interrupted"] and phase == "idle" and not marker_unknown and not expired:
         recovery.append("Collection ended. Close incomplete for a partial review or retire.")
     blocked = bool(recovery) or ticket_expired
     if not expired and ticket_expired:
@@ -140,11 +196,11 @@ def _status(state, now):
         recovery.append("Use the saved issue statement, audit, then verify-issue before reveal.")
     elif not expired and not marker_unknown and not state["pause"] and not revoking and phase == "ready":
         recovery.append("After entry, audit then reconcile. Use uncertain immediately for any lost delivery.")
-    return dict(panel=state["panel"], source=state["source"], phase=phase, next=None if marker_unknown else _next(state),
+    stopped = marker_unknown or expired or checkpoint.get("availability") in ("stopped", "policy_changed")
+    return dict(panel=state["panel"], source=state["source"], phase=phase, next=None if stopped else _next(state),
                 planned=len(state["planned"]), reconciled=len(state["records"]),
                 finished_bookings=state["cursor"], expired=expired, blocked=blocked,
-                recovery=recovery, checkpoint_due=_checkpoint_due(state), checkpoint_bookings=completed,
-                deadline=state["deadline"],
+                recovery=recovery, deadline=state["deadline"], **checkpoint,
                 gallery_frozen=state["gallery"] is not None, paused=state["pause"] is not None,
                 outstanding=len(intake.pending(state)), **limits())
 
@@ -161,7 +217,7 @@ def _start(state, packet, now, unavailable):
     plan = _current(state)
     require(state["phase"] == "idle" and plan and packet.get("slot") == plan["slot"])
     require(plan["visits"] != "H" or state["gallery"] is not None)
-    require(not state["interrupted"] and not intake.pending(state) and not _checkpoint_due(state))
+    require(not state["interrupted"] and not intake.pending(state))
     require(not _marker_unknown(state))
     slot = plan["slot"]
     if unavailable:
@@ -398,6 +454,10 @@ def operate(home, action, packet, *, now=None, mock_release=None):
                 require(state["phase"] not in TERMINATING)
                 if action not in ("uncertain", "reconcile", "skip", "import-booking"):
                     require(not _marker_unknown(state) and (not state["pause"] or action in ("resume", "close")))
+            if (action in ("begin", "unavailable", "freeze-gallery") and state["panel"] == "android"
+                    and state["cursor"] >= 2):
+                checkpoint = _checkpoint_status(state, now)
+                require(checkpoint["availability"] == "ready" and not checkpoint["checkpoint_due"])
             if action in ("reveal", "bindings"):
                 closed(packet, ())
                 _display(state, action)
@@ -461,11 +521,7 @@ def operate(home, action, packet, *, now=None, mock_release=None):
             elif action == "import-booking":
                 _import(state, packet, now)
             elif action == "checkpoint":
-                closed(packet, ("verified",))
-                require(packet["verified"] is True and _checkpoint_due(state) and not intake.pending(state))
-                count = _checkpoint_bookings(state)
-                require(count)
-                state["checkpoint"] = dict(at=now, bookings=digest(state["bookings"]), completed=count)
+                _checkpoint(state, packet, now)
             elif action == "freeze-gallery":
                 closed(packet, ())
                 require(state["phase"] == "idle" and state["panel"] == "android" and state["cursor"] == 15

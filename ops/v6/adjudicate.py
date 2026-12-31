@@ -91,6 +91,12 @@ def _status(rows, results, plan, step, context, at, limited, diagnostic):
     return "accepted"
 
 
+def strictly_ordered(visits):
+    # Compare server times in adjudicated schedule order, including across bookings.
+    times = [v.at for v in visits.values() if v.at is not None]
+    return all(a < b for a, b in zip(times, times[1:]))
+
+
 def adjudicate(panel, rows, build, scope, *, diagnostic=False):
     planned = positions(panel)
     closed(rows, planned)

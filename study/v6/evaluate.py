@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import secrets
 from types import MappingProxyType
 
-from ops.v6.adjudicate import adjudicate
+from ops.v6.adjudicate import adjudicate, strictly_ordered
 from ops.v6.protocol import PAIRS, schedule
 from study.types import Decision
 from . import limits
@@ -171,12 +171,6 @@ def _views(plan, visits, anchors, android):
     return views, folds
 
 
-def _order(visits):
-    # Same-second cross-booking order cannot be rescued by dictionary or ticket order.
-    times = [v.at for v in visits.values() if v.at is not None]
-    return all(a < b for a, b in zip(times, times[1:]))
-
-
 def evaluate(panel, rows, build, scope, *, source):
     check(source in ("synthetic", "supervised"))
     android = panel == "android"
@@ -187,11 +181,12 @@ def evaluate(panel, rows, build, scope, *, source):
     views, folds = _views(plan, visits, anchors, android)
     pool = {s: visits[s+"-S"].reading for s in anchors}
     galleries = {m: enrollment(pool, m) for m in (("C4", "C4M") if android else ("C4", "C3"))}
-    baseline = counts["comparable"] == len(visits) and _order(visits)
+    ordered = strictly_ordered(visits)
+    baseline = counts["comparable"] == len(visits) and ordered
     complete = baseline and (not android or all(v.reading.major for v in visits.values()))
     result = dict(panel=panel, source=source, live="not_run" if source == "synthetic" else "supervised",
                   software_verification="local_consistency_checked", **limits(), complete=complete,
-                  baseline_complete=baseline, ordered=_order(visits), enrollment=galleries,
+                  baseline_complete=baseline, ordered=ordered, enrollment=galleries,
                   coverage=counts, positions=positions, availability=states, views=views,
                   bands=_bands(views["full"], positions),
                   stability=stability(visits, anchors, android), recommendation="exploratory_only")

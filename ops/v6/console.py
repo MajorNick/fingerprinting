@@ -108,8 +108,17 @@ def form(home, action, ask=question):
                     contexts_closed=confirm("Test contexts closed"), catalog=confirm("Back at catalog"),
                     snapshot=proof())
     if action == "checkpoint":
-        return dict(verified=confirm("First two bookings reviewed for consent, storage, native mode, "
-                                     "receipts, scoped cleanup and catalog return"))
+        from .ledger import operate
+        status = operate(home, "status", {})
+        require(status["checkpoint_due"] and status["checkpoint_bookings"])
+        packet = {}
+        if status["finished_bookings"] == 2:
+            packet["verified"] = confirm("First two bookings reviewed for consent, storage, native mode, "
+                                         "receipts, scoped cleanup and catalog return")
+        if not status["primary_still_possible"] and packet.get("verified", True):
+            packet["diagnostics_only"] = confirm("Full comparison impossible. Continue for diagnostics only "
+                                                 "with all 48 positions and no replacement measurements")
+        return packet
     if action == "pause":
         return dict(reason=ask("Pause reason (infrastructure, private_unavailable, clock or interruption)"))
     if action == "resume":

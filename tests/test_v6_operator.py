@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import sys
 import unittest
+from unittest.mock import patch
 
 
 
@@ -204,10 +205,200 @@ class Operator(unittest.TestCase):
         self.assertEqual(self.run_op("status")["next"], "B01-R")
         self.assertNotRegex(json.dumps(self.run_op("status")), r"[a-f0-9]{32}")
 
+    def checkpoint_pair(self):
+        for _ in range(2):
+            self.demo.booking()
+            self.demo.cleanup()
+        return self.run_op("status")
+
+    def assertAvailability(self, status, bookings, core, enhanced, maximum, possible, finalized=6):
+        self.assertEqual(status["availability"], "ready")
+        self.assertEqual(status["checkpoint_bookings"], bookings)
+        self.assertEqual(status["finalized_positions"], finalized)
+        self.assertEqual(status["strict_core_comparable"], core)
+        self.assertEqual(status["strict_enhanced_comparable"], enhanced)
+        self.assertEqual(status["max_possible_enhanced"], maximum)
+        self.assertIs(status["primary_still_possible"], possible)
+        self.assertEqual(status["planned"], 48)
+        self.assertEqual(status["qualification"], "blocked")
+        self.assertIs(status["serving_enabled"], False)
+
+    def assertPending(self, status):
+        self.assertEqual(status["availability"], "pending")
+        for field in ("checkpoint_bookings", "finalized_positions", "strict_core_comparable",
+                      "strict_enhanced_comparable", "max_possible_enhanced", "primary_still_possible"):
+            self.assertIsNone(status[field])
+        self.assertFalse(status["checkpoint_due"])
+
+    def test_checkpoint_blocked_majors_require_explicit_diagnostics_only(self):
+        from ops.v6.console import form
+        for row in self.demo.rows.values():
+            row["observation"]["fields"]["androidMajor"] = dict(status="blocked")
+        status = self.checkpoint_pair()
+        self.assertBlocked(self.run_op, "checkpoint", verified=True)
+        self.assertAvailability(status, 2, 6, 0, 42, False)
+        self.assertIn("diagnostics", " ".join(status["recovery"]))
+        self.assertBlocked(self.run_op, "checkpoint", diagnostics_only=True)
+        self.assertBlocked(self.run_op, "checkpoint", verified=True, diagnostics_only=1)
+        self.assertBlocked(self.demo.begin)
+        replies = iter(["yes", "no"])
+        packet = form(self.home, "checkpoint", lambda label: next(replies))
+        self.assertBlocked(self.run_op, "checkpoint", **packet)
+        self.assertFalse(self.run_op("status")["diagnostics_only"])
+        packet = form(self.home, "checkpoint", lambda label: "yes")
+        self.assertEqual(packet, dict(verified=True, diagnostics_only=True))
+        self.run_op("checkpoint", **packet)
+        self.assertTrue(self.run_op("status")["diagnostics_only"])
+        self.demo.booking()
+        self.demo.cleanup()
+        self.assertFalse(self.run_op("status")["checkpoint_due"])
+        self.assertFalse((self.home/"analysis.json").exists())
+
+    def test_checkpoint_single_decline_preserves_core_coverage(self):
+        from ops.v6.ledger import _status
+        row = self.demo.rows["B05-P"]
+        row["consent"]["androidMajor"] = False
+        row["observation"]["fields"]["androidMajor"] = dict(status="skipped")
+        status = self.checkpoint_pair()
+        self.assertAvailability(status, 2, 6, 5, 47, False)
+        state = self.read()
+        row = state["records"]["B05-P"]
+        row["consent"]["androidMajor"] = True
+        row["observation"]["fields"]["androidMajor"] = dict(status="blocked")
+        self.assertEqual(_status(state, self.demo.now), status)
+        self.assertBlocked(self.run_op, "checkpoint", verified=True)
+        self.run_op("checkpoint", verified=True, diagnostics_only=True)
+        self.assertEqual(self.run_op("status")["next"], "B02-S")
+
+    def test_checkpoint_limited_private_visit_is_operational_only(self):
+        self.demo.rows["B05-P"]["quality"]["storage"]["cache"] = "unavailable"
+        self.assertAvailability(self.checkpoint_pair(), 2, 5, 5, 47, False)
+
+    def test_checkpoint_missing_reload_keeps_partial_return(self):
+        self.demo.booking()
+        self.demo.cleanup()
+        self.demo.begin()
+        for step in "SRP":
+            if step == "R":
+                self.run_op("skip", status="not_attempted")
+            else:
+                self.demo.issue()
+                self.demo.submit()
+                self.demo.accept()
+        self.demo.import_booking()
+        self.demo.cleanup()
+        self.assertAvailability(self.run_op("status"), 1, 5, 5, 47, False)
+
+    def test_checkpoint_late_return_and_reversed_or_tied_clocks(self):
+        from ops.v6.ledger import _status
+        self.checkpoint_pair()
+        for position, reference, delta, bookings, comparable in (
+            ("B05-P", "B05-S", 601, 1, 5),
+            ("B05-P", "B05-R", 0, 1, 5),
+            ("B05-R", "B05-S", -1, 1, 4),
+            ("B05-S", "B01-P", 0, 2, 6),
+            ("B05-S", "B01-P", -1, 2, 6),
+        ):
+            with self.subTest(position=position, delta=delta):
+                state = self.read()
+                rows = state["records"]
+                rows[position]["at"] = rows[reference]["at"] + delta
+                status = _status(state, self.demo.now)
+                self.assertAvailability(status, bookings, comparable, comparable, 42+comparable, False)
+
+    def test_checkpoint_is_blind_to_values_and_class_frequencies(self):
+        from ops.v6.ledger import _status
+        from secrets import token_hex
+        with patch("study.v6.evaluate.seal", side_effect=AssertionError), \
+                patch("study.v6.evaluate.exact", side_effect=AssertionError):
+            status = self.checkpoint_pair()
+            self.assertAvailability(status, 2, 6, 6, 48, True)
+            state = self.read()
+            del state["classes"]
+            for row in state["records"].values():
+                for field in row["observation"]["fields"].values():
+                    if field["status"] == "available":
+                        field["token"] = token_hex(32)
+            self.assertEqual(_status(state, self.demo.now), status)
+        self.assertNotRegex(json.dumps(status), r"B01|B05|[0-9a-f]{32}|selected|score|androidMajor|opted|declined")
+
+    def test_checkpoint_waits_for_both_cleared_bookings(self):
+        self.assertPending(self.run_op("status"))
+        self.demo.booking()
+        self.demo.cleanup()
+        self.assertPending(self.run_op("status"))
+        self.demo.booking(imported=False)
+        self.assertPending(self.run_op("status"))
+        self.demo.import_booking()
+        self.assertPending(self.run_op("status"))
+        self.assertBlocked(self.run_op, "checkpoint", verified=True, diagnostics_only=True)
+        self.sql("cleanup")
+        self.assertPending(self.run_op("status"))
+        self.run_op("verify-cleanup", snapshot=self.demo.snapshot())
+        self.assertAvailability(self.run_op("status"), 2, 6, 6, 48, True)
+
+    def test_first_loss_after_review_requires_one_later_diagnostic_decision(self):
+        from ops.v6.console import form
+        self.checkpoint_pair()
+        self.run_op("checkpoint", verified=True)
+        original = self.read()["checkpoint"]
+        self.demo.rows["B02-S"]["observation"]["fields"]["touch"] = dict(status="blocked")
+        self.demo.booking()
+        self.assertPending(self.run_op("status"))
+        self.demo.cleanup()
+        status = self.run_op("status")
+        self.assertAvailability(status, 2, 8, 8, 47, False, finalized=9)
+        self.assertTrue(status["checkpoint_due"])
+        self.assertTrue(status["blocked"])
+        self.assertBlocked(self.demo.begin)
+        self.assertBlocked(self.run_op, "unavailable", slot="B25", actual=None, catalog=True, reason="launch_failed")
+        self.assertBlocked(self.run_op, "checkpoint", verified=True)
+        replies = iter(["yes"])
+        packet = form(self.home, "checkpoint", lambda label: next(replies))
+        self.assertEqual(packet, dict(diagnostics_only=True))
+        self.run_op("checkpoint", **packet)
+        self.assertFalse(self.run_op("status")["blocked"])
+        self.assertTrue(self.run_op("status")["diagnostics_only"])
+        self.assertEqual(self.read()["checkpoint"]["at"], original["at"])
+        self.assertEqual(self.read()["checkpoint"]["bookings"], original["bookings"])
+        self.demo.begin()
+
+    def test_checkpoint_recovery_cannot_restore_feasibility_after_zero_audit(self):
+        self.checkpoint_pair()
+        self.assertPending(self.run_op("recover"))
+        self.demo.cleanup()
+        status = self.run_op("status")
+        self.assertEqual(status["availability"], "stopped")
+        self.assertIs(status["primary_still_possible"], False)
+        self.assertIsNone(status["checkpoint_bookings"])
+        self.assertFalse(status["checkpoint_due"])
+        self.assertBlocked(self.run_op, "checkpoint", verified=True, diagnostics_only=True)
+
+    def test_checkpoint_stops_on_expiry_and_policy_change(self):
+        self.checkpoint_pair()
+        with patch("ops.v6.ledger.adjudicate", side_effect=AssertionError):
+            with patch("ops.v6.ledger.policy", return_value="changed"):
+                self.assertTrue(self.run_op("status")["blocked"])
+                self.assertFalse(self.run_op("status")["checkpoint_due"])
+                self.assertBlocked(self.run_op, "checkpoint", verified=True)
+            with patch("ops.v6.ledger.policy", side_effect=OSError):
+                self.assertEqual(self.run_op("sql", kind="audit")["availability"], "policy_changed")
+            self.demo.now = self.read()["deadline"]
+            expired = self.run_op("status")
+            self.assertIsNone(expired["next"])
+            self.assertIs(expired["primary_still_possible"], False)
+            self.assertFalse(expired["checkpoint_due"])
+            self.assertBlocked(self.run_op, "checkpoint", verified=True)
+            self.run_op("retire")
+            self.demo.cleanup()
+            self.assertTrue(self.run_op("status")["retired"])
+
     def test_checkpoint_cannot_attest_to_a_flow_that_never_ran(self):
         for slot in ("B01", "B05"):
             self.run_op("unavailable", slot=slot, actual=None, catalog=True, reason="launch_failed")
+        self.assertAvailability(self.run_op("status"), 0, 0, 0, 42, False)
         self.assertBlocked(self.run_op, "checkpoint", verified=True)
+        self.assertBlocked(self.run_op, "checkpoint", verified=True, diagnostics_only=True)
         self.assertBlocked(self.demo.begin)
         self.run_op("close", incomplete=True)
         self.assertFalse(self.run_op("evaluate")["complete"])
@@ -216,8 +407,9 @@ class Operator(unittest.TestCase):
         self.run_op("unavailable", slot="B01", actual=None, catalog=True, reason="unavailable_configuration")
         self.demo.booking()
         self.demo.cleanup()
-        self.assertEqual(self.run_op("status")["checkpoint_bookings"], 1)
-        self.run_op("checkpoint", verified=True)
+        self.assertAvailability(self.run_op("status"), 1, 3, 3, 45, False)
+        self.assertBlocked(self.run_op, "checkpoint", verified=True)
+        self.run_op("checkpoint", verified=True, diagnostics_only=True)
         self.demo.begin()
         self.assertEqual(self.run_op("status")["next"], "B02-S")
         self.assertEqual(self.read()["records"]["B01-S"]["status"], "unavailable_configuration")
@@ -554,9 +746,11 @@ class Operator(unittest.TestCase):
         self.demo.cleanup()
         self.demo.booking(imported=False)
         self.demo.import_booking(marker_cleanup="unverified")
+        self.assertPending(self.run_op("status"))
         self.demo.cleanup()
         self.assertEqual(self.demo.snapshot()["counts"], [0]*5)
         self.assertBlocked(self.run_op, "checkpoint", verified=True)
+        self.assertBlocked(self.run_op, "checkpoint", verified=True, diagnostics_only=True)
         with self.subTest(stage="before withdrawal"):
             self.assertMarkerStop(self.run_op("status"))
         self.run_op("withdraw", slot="B05")
@@ -573,7 +767,10 @@ class Operator(unittest.TestCase):
         self.assertFalse((self.home/"analysis.json").exists())
         self.assertTrue(status["blocked"])
         self.assertFalse(status["checkpoint_due"])
+        self.assertEqual(status["availability"], "stopped")
+        self.assertIs(status["primary_still_possible"], False)
         self.assertIsNone(status["checkpoint_bookings"])
+        self.assertIsNone(status["strict_enhanced_comparable"])
         self.assertIsNone(status["next"])
         guidance = " ".join(status["recovery"])
         self.assertIn("marker", guidance)
@@ -608,8 +805,13 @@ class Operator(unittest.TestCase):
         self.demo.import_booking(marker_cleanup="closed")
         self.demo.cleanup()
         self.assertEqual(self.read()["bookings"]["B05"]["marker_cleanup"], "closed")
-        self.run_op("withdraw", slot="B05")
+        self.assertPending(self.run_op("withdraw", slot="B05"))
         self.demo.cleanup()
+        status = self.run_op("status")
+        self.assertIs(status["primary_still_possible"], False)
+        self.assertFalse(status["checkpoint_due"])
+        self.assertIsNone(status["strict_enhanced_comparable"])
+        self.assertBlocked(self.run_op, "checkpoint", verified=True, diagnostics_only=True)
         self.run_op("close", incomplete=True)
         self.assertFalse(self.run_op("evaluate")["complete"])
         report = json.loads((self.home/"analysis.json").read_text())
@@ -630,16 +832,22 @@ class Operator(unittest.TestCase):
         self.assertFalse((self.home/"analysis.json").exists())
 
     def test_checkpoint_before_third_booking_verifies_first_two_without_scoring(self):
+        from ops.v6.console import form
         self.assertBlocked(self.run_op, "checkpoint", verified=True)
         for _ in range(2):
             self.demo.booking()
             self.demo.cleanup()
         state = self.run_op("status")
         self.assertTrue(state["checkpoint_due"])
+        self.assertAvailability(state, 2, 6, 6, 48, True)
+        self.assertBlocked(self.run_op, "checkpoint", verified=True, diagnostics_only=True)
         self.assertBlocked(self.demo.begin)
         self.assertBlocked(self.run_op, "evaluate")
         self.assertBlocked(self.run_op, "checkpoint", verified=False)
-        self.run_op("checkpoint", verified=True)
+        replies = iter(["yes"])
+        packet = form(self.home, "checkpoint", lambda label: next(replies))
+        self.assertEqual(packet, dict(verified=True))
+        self.run_op("checkpoint", **packet)
         self.assertBlocked(self.run_op, "checkpoint", verified=True)
         self.demo.begin()
         self.assertEqual(self.run_op("status")["next"], "B02-S")
@@ -778,7 +986,6 @@ class Operator(unittest.TestCase):
 
     def test_private_prepare_requires_matching_module_schema_and_separate_authorization(self):
         from hashlib import sha256
-        from unittest.mock import patch
         from ops.v6.ledger import operate
         with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as folder:
             home = Path(directory)
