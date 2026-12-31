@@ -54,10 +54,11 @@ def load(home):
     return state
 
 
-def commit(home, state):
+def commit(home, state, *, preserve_sql=False):
     guard = read(home/"guard.json") if (home/"guard.json").exists() else None
     state.update(previous=guard, generation=guard["generation"]+1 if guard else 1)
-    remove(home/"operation.sql")
+    if not preserve_sql:
+        remove(home/"operation.sql")
     publish(home/"ledger.json", state)
     require(read(home/"ledger.json") == state)
     publish(home/"guard.json", _stamp(state))

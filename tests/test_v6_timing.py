@@ -146,6 +146,136 @@ class ReturnWindow(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.op("reveal")
 
+    def test_rollback_between_status_calls_cannot_reopen_or_extend_a_ready_ticket(self):
+        self.start()
+        self.after(30)
+        self.demo.issue()
+        # A delayed transfer can still have won before the operator saw the hold.
+        self.demo.submit()
+        self.after(585)
+        snapshot = self.demo.snapshot()
+        statement = (self.home/"operation.sql").read_bytes()
+        held = self.after(601)
+        status = self.after(590)
+        self.assertTrue(status["blocked"])
+        self.assertEqual(status["return_window"]["state"], "clock_conflict")
+        for field in ("ticket_remaining_seconds", "retention_remaining_seconds"):
+            self.assertEqual(status[field], held[field])
+        self.assertTrue((self.home/"operation.sql").read_bytes() == statement)
+        with patch("ops.v6.ledger._display") as display, self.assertRaises(ValueError):
+            self.op("reveal")
+        display.assert_not_called()
+        # The saved snapshot predates the status calls and remains valid.
+        self.demo.accept(snapshot=snapshot)
+        self.assertFalse("last_observed" in self.read())
+        self.assertEqual(self.finish()["status"], "accepted")
+
+    def test_rollback_with_a_verified_late_audit_allows_only_the_missed_return(self):
+        self.start()
+        held = self.after(630)
+        self.after(615)
+        status = self.op("check-window", snapshot=self.demo.snapshot())
+        self.assertTrue(status["blocked"])
+        self.assertEqual(status["retention_remaining_seconds"], held["retention_remaining_seconds"])
+        self.assertEqual(status["return_window"]["state"], "closed")
+        self.assertIn("missed_window", " ".join(status["recovery"]))
+        with self.assertRaises(ValueError):
+            self.op("issue")
+        self.op("skip", status="missed_window")
+        self.assertFalse(self.finish()["attempted"])
+
+    def test_rollback_cannot_reopen_an_expired_panel_even_after_withdrawal(self):
+        self.start()
+        self.demo.now = self.read()["deadline"]
+        self.assertTrue(self.op("status")["expired"])
+        self.assertTrue(self.after(590)["expired"])
+        with self.assertRaises(ValueError):
+            self.op("skip", status="not_attempted")
+        with self.assertRaises(ValueError):
+            self.op("check-window", snapshot=self.demo.snapshot())
+        self.op("withdraw", slot="B01")
+        self.demo.cleanup()
+        status = self.op("status")
+        self.assertTrue(status["expired"])
+        self.assertEqual(status["retention_remaining_seconds"], 0)
+        with self.assertRaises(ValueError):
+            self.op("close", incomplete=True)
+        self.op("retire")
+        self.demo.cleanup()
+        self.assertTrue(self.op("status")["retired"])
+
+    def test_rollback_before_issue_keeps_audit_and_withdrawal_available(self):
+        self.start()
+        self.after(601)
+        self.demo.now = self.started+590
+        with self.assertRaises(ValueError):
+            self.op("issue")
+        with self.assertRaises(ValueError):
+            self.op("skip", status="missed_window")
+        status = self.op("check-window", snapshot=self.demo.snapshot())
+        self.assertTrue(status["blocked"])
+        self.assertEqual(status["return_window"]["verified_elapsed_seconds"], 590)
+        self.op("withdraw", slot="B01")
+        self.assertFalse("last_observed" in self.read())
+        self.demo.cleanup()
+
+    def test_rollback_from_reveal_and_sql_status_is_also_detected(self):
+        self.start()
+        self.after(30)
+        self.demo.issue()
+        self.demo.now = self.started + 150
+        with patch("ops.v6.ledger._display"):
+            revealed = self.op("reveal")
+        status = self.after(140)
+        self.assertTrue(status["blocked"])
+        self.assertEqual(status["ticket_remaining_seconds"], revealed["ticket_remaining_seconds"])
+        self.demo.now = self.started + 601
+        self.op("sql", kind="audit")
+        status = self.after(590)
+        self.assertTrue(status["blocked"])
+        self.op("retire")
+        self.assertFalse("last_observed" in self.read())
+        self.demo.cleanup()
+
+    def test_reload_used_the_last_second_requires_later_authoritative_proof(self):
+        self.start(reload=False)
+        self.after(585)
+        self.demo.issue()
+        self.demo.submit()
+        self.demo.accept()
+        status = self.op("status")
+        self.assertEqual(status["return_window"]["verified_elapsed_seconds"], 600)
+        self.assertEqual(status["return_window"]["state"], "check_required")
+        self.assertIsNone(status["return_window"]["estimated_wait_seconds"])
+        self.assertTrue(status["blocked"])
+        self.assertIn("check-window", " ".join(status["recovery"]))
+        self.assertIn("reload", " ".join(status["recovery"]))
+        with self.assertRaises(ValueError):
+            self.op("issue")
+        with self.assertRaises(ValueError):
+            self.op("skip", status="missed_window")
+        self.after(601)
+        self.op("check-window", snapshot=self.demo.snapshot())
+        self.op("skip", status="missed_window")
+        self.assertFalse(self.finish()["attempted"])
+
+    def test_same_second_as_reload_is_too_early_but_second_600_remains_available(self):
+        self.start(reload=False)
+        self.after(584)
+        self.demo.issue()
+        self.demo.submit()
+        self.demo.accept()
+        self.demo.issue()
+        status = self.op("status")
+        self.assertEqual(status["return_window"]["estimated_wait_seconds"], 1)
+        self.assertTrue(status["blocked"])
+        with patch("ops.v6.ledger._display") as display:
+            with self.assertRaises(ValueError):
+                self.op("reveal")
+            self.assertFalse(self.after(600)["blocked"])
+            self.op("reveal")
+            display.assert_called_once()
+
     def test_audit_refresh_requires_a_current_complete_snapshot(self):
         self.start()
         self.after(601)
@@ -279,7 +409,7 @@ class ReturnWindow(unittest.TestCase):
             status = operate(self.home, "reveal", {})
             self.assertEqual(wait.call_args.args[-1], 0.25)
             self.assertTrue(status["blocked"])
-        self.after(601)
+        self.assertTrue(self.after(600)["blocked"])
         with patch("ops.v6.ledger._display") as display, self.assertRaises(ValueError):
             self.op("reveal")
         display.assert_not_called()

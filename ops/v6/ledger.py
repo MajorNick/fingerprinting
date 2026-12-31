@@ -152,19 +152,35 @@ def _marker_unknown(state):
     return state.get("marker_cleanup_unverified") is not False
 
 
+def _observe(home, state, now):
+    # Keep the latest operator clock across processes. Reading status or a code
+    # must not invalidate a pending audit, advance its freshness bound or erase SQL.
+    latest = timing.latest(state)
+    if now <= latest or latest >= state["deadline"]:
+        return
+    if now >= state["deadline"]:
+        # The panel stop outlives withdrawal of any individual booking.
+        state["deadline_reached"] = True
+        state.pop("last_observed", None)
+    elif (state["phase"] in ("booking", "issued", "ready", "uncertain")
+          and not state["interrupted"] and _next(state)):
+        state["last_observed"] = now
+    else:
+        return
+    storage.commit(home, state, preserve_sql=True)
+
+
 def _status(state, now):
     phase = state["phase"]
-    expired = now >= state["deadline"]
+    as_of = max(now, timing.latest(state))
+    expired = as_of >= state["deadline"]
     window = timing.window(state, now)
-    as_of = max(now, state["updated"])
     ticket_remaining = None
     if phase in ("issued", "ready", "uncertain"):
         ticket_remaining = max(0, state["issues"][-1]["ticket"]["valid_until"] - as_of)
     recovery = []
-    if now < as_of and phase in ("booking", "issued", "ready", "uncertain"):
-        recovery.append("Local clock moved backwards. Stop and verify clock agreement before continuing.")
     marker_unknown = _marker_unknown(state)
-    checkpoint = _checkpoint_status(state, now)
+    checkpoint = _checkpoint_status(state, as_of)
     if phase == "setup" and not expired and not marker_unknown:
         recovery.append("Audit the empty dedicated intake and run verify-intake before starting.")
     if phase in ("cleanup", *TERMINATING):
@@ -205,6 +221,9 @@ def _status(state, now):
         recovery.append("Expired ticket. Check delivery, revoke if unused, then audit and reconcile.")
     elif not blocked:
         blocked, guidance = timing.guidance(window, position, phase)
+        if now < as_of and phase in ("booking", "issued", "ready", "uncertain"):
+            blocked = True
+            recovery.append("Local clock moved backwards. Verify clock agreement before new invitations.")
         if guidance:
             recovery.append(guidance)
         if not blocked and phase == "issued":
@@ -312,6 +331,9 @@ def _reconcile(state, packet, now):
         require(all(i.get("receipt") != match["receipt"] for i in state["issues"]))
         if p.endswith("-S") and not state["interrupted"]:
             state["return_clock"] = dict(start=match["record"]["at"], audit=snapshot["at"])
+        elif p.endswith("-R") and "return_clock" in state:
+            clock = state["return_clock"]
+            clock["after_reload"] = match["record"]["at"] - clock["start"] + 1
         item.update(state="accepted", receipt=match["receipt"], seal=digest(match["record"]),
                     context=context, delivery=packet["delivery"])
     else:
@@ -468,8 +490,10 @@ def operate(home, action, packet, *, now=None, mock_release=None):
                 if action == "retire":
                     storage.discard(home)
                 return dict(retired=True, **limits())
+            if action in ("status", "issue", "reveal", "sql"):
+                closed(packet, ("kind",) if action == "sql" else ())
+                _observe(home, state, now)
             if action == "status":
-                closed(packet, ())
                 return _status(state, now)
             require(now >= state["updated"])
             if state["phase"] == "setup":
@@ -482,7 +506,7 @@ def operate(home, action, packet, *, now=None, mock_release=None):
             removing = action in ("retire", "withdraw", "recover", "verify-cleanup") or (
                 action == "sql" and packet.get("kind") in ("cleanup", "audit", "revoke"))
             if not removing:
-                require(state["deadline"] > now and _policy_matches(state))
+                require(state["deadline"] > max(now, timing.latest(state)) and _policy_matches(state))
                 require(state["phase"] not in TERMINATING)
                 if action not in ("uncertain", "reconcile", "skip", "import-booking"):
                     require(not _marker_unknown(state) and (not state["pause"] or action in ("resume", "close")))
@@ -491,7 +515,6 @@ def operate(home, action, packet, *, now=None, mock_release=None):
                 checkpoint = _checkpoint_status(state, now)
                 require(checkpoint["availability"] == "ready" and not checkpoint["checkpoint_due"])
             if action in ("reveal", "bindings"):
-                closed(packet, ())
                 until = state["deadline"]
                 if action == "reveal":
                     require(state["phase"] == "ready" and state["code"])
@@ -499,10 +522,14 @@ def operate(home, action, packet, *, now=None, mock_release=None):
                     until = min(item["ticket"]["valid_until"],
                                 timing.invitation_limit(state, item["position"], now, reveal=True))
                     require(now < until)
+                else:
+                    closed(packet, ())
                 _display(state, action, now, until)
-                return _status(state, int(time.time()) if live_clock else now)
+                if live_clock:
+                    now = int(time.time())
+                    _observe(home, state, now)
+                return _status(state, now)
             if action == "sql":
-                closed(packet, ("kind",))
                 statement = intake.sql(state, packet["kind"])
                 if packet["kind"] == "issue":
                     item = state["issues"][-1]
@@ -532,7 +559,6 @@ def operate(home, action, packet, *, now=None, mock_release=None):
             elif action in ("begin", "unavailable"):
                 _start(state, packet, now, action == "unavailable")
             elif action == "issue":
-                closed(packet, ())
                 _issue(state, now)
             elif action == "verify-issue":
                 closed(packet, ("snapshot",))
@@ -598,6 +624,8 @@ def operate(home, action, packet, *, now=None, mock_release=None):
                 state["pause"] = None
             else:
                 raise ValueError("Unknown operation")
+        if now >= state.get("last_observed", 0) or state["interrupted"] or not _next(state):
+            state.pop("last_observed", None)
         state.update(updated=now, proof=secrets.token_hex(16))
         storage.commit(home, state)
         return dict(_status(state, now), **result)
