@@ -63,8 +63,9 @@ export class StorageStop extends Error {
 }
 
 export async function preflight(profile: Profile, signal: AbortSignal, check: () => void,
-                                confirm: () => Promise<boolean>, onMarker: () => void) {
+                                confirm: () => Promise<boolean>, onMarker: () => void, onChecks?: () => void) {
   check();
+  onChecks?.();
   const result = await inspect(signal);
   check();
   const initial = profile.marker === "fresh" ? "empty" : "expected_marker_only";

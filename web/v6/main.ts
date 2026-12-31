@@ -1,6 +1,6 @@
 import { InvalidCode, visit, WrongNotice } from "./collect";
 import { removeMarker, StorageStop } from "./preflight";
-import { hex32, type Consent } from "./types";
+import { hex32, stores, type Consent } from "./types";
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const input = (id: string) => el<HTMLInputElement>(id);
@@ -9,6 +9,7 @@ const profile = el<HTMLSelectElement>("profile");
 const build = document.querySelector<HTMLMetaElement>('meta[name="release"]')!.content;
 el("stamp").textContent = "Release " + build.slice(0, 12);
 let active: AbortController | undefined;
+let checksStarted = false;
 let sending = false;
 let owned = false;
 let choice: Consent | undefined;
@@ -21,7 +22,7 @@ function show(id: string, focus = true) {
 function reset(android = true) {
   active?.abort();
   active = choice = undefined;
-  owned = sending = false;
+  owned = sending = checksStarted = false;
   profile.value = android ? "android" : "safari";
   el("option").hidden = !android;
   for (const id of ["basic", "optional", "own"]) input(id).checked = false;
@@ -48,6 +49,19 @@ function finish(title: string, text: string) {
 
 function uncertain() {
   finish("Delivery uncertain", "Stop and ask the operator to check the ledger. Do not submit again. To withdraw, tell them now.");
+}
+
+function storageMessage({reason, checks}: StorageStop) {
+  const names = {cookies:"cookies", local:"local storage", session:"session storage",
+    indexedDB:"IndexedDB", cache:"Cache Storage", serviceWorker:"service workers"};
+  const affected = (state: "unavailable" | "unexpected") =>
+    stores.filter(name => checks[name] === state).map(name => names[name]).join(", ");
+  const unexpected = affected("unexpected");
+  const unavailable = affected("unavailable");
+  return (reason === "marker" ? "We could not verify the study marker in cookies. " : "")
+    + (unexpected ? `We found unexpected data in ${unexpected}. ` : "")
+    + (unavailable ? `Checks for ${unavailable} were unavailable. ` : "")
+    + "Tell the operator. Do not clear storage or repeat this visit.";
 }
 
 function confirmLimited(signal: AbortSignal): Promise<boolean> {
@@ -80,7 +94,8 @@ button("continue").onclick = () => {
 button("decline").onclick = () => finish("Visit declined", "No study checks or submission were made.");
 button("cancel").onclick = () => {
   if (sending) uncertain();
-  else finish("Visit cancelled", "No visit was submitted. Tell the operator this attempt ended.");
+  else finish("Visit cancelled", "No visit was submitted. Tell the operator you cancelled "
+    + (checksStarted ? "after" : "before") + " storage checks began.");
 };
 
 el("entry").onsubmit = async event => {
@@ -91,12 +106,13 @@ el("entry").onsubmit = async event => {
   const {signal} = request;
   input("code").value = "";
   input("code").disabled = button("submit").hidden = true;
-  el("progress").textContent = "Checking code and storage…";
+  el("progress").textContent = "Checking code…";
   button("cancel").focus();
   try {
     const result = await visit(ticket, choice, {
       build, android:profile.value === "android", signal,
       confirmLimited:() => confirmLimited(signal),
+      onChecks:() => { checksStarted = true; el("progress").textContent = "Checking storage…"; },
       onMarker:() => { owned = true; el("progress").textContent = "Taking readings…"; },
       onSending:() => { sending = true; el("progress").textContent = "Sending once…"; },
     });
@@ -104,8 +120,9 @@ el("entry").onsubmit = async event => {
     el("receipt").textContent = result.receipt;
     el("proof").hidden = false;
     const note = result.limited ? "Limited visibility. " : "";
-    finish("Visit received", note + (result.phase === "complete" ? "" : "Some readings were unavailable. ")
-      + "Show the receipt to the operator. Keep the marker until the operator finishes the controls.");
+    finish("Visit received", note + (result.unavailable ? "Some requested readings were unavailable. " : "")
+      + "This receipt confirms delivery only. Show it to the operator. Do not repeat this visit. "
+      + "Keep the marker until the operator finishes the checks.");
   } catch (error) {
     if (active !== request) return;
     if (sending) return uncertain();
@@ -114,10 +131,7 @@ el("entry").onsubmit = async event => {
       el("notice").textContent = "This code needs the browser shown below. Check the notice and choose again.";
       show("choice");
     } else if (error instanceof StorageStop) {
-      const issues = Object.entries(error.checks).filter(([,v]) => v === "unexpected" || v === "unavailable")
-        .map(([k,v]) => k+" "+v).join(", ");
-      finish("Storage check stopped", (issues || "Marker state could not be verified") +
-        ". Tell the operator. Do not clear storage or repeat this visit.");
+      finish("Storage check stopped", storageMessage(error));
     } else if (error instanceof InvalidCode && !owned) {
       finish("Code not confirmed", "The code may be invalid, expired, already used or for another release. Ask the operator to check.");
     } else {

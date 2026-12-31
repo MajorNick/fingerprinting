@@ -14,23 +14,30 @@ test.use({offline:true, serviceWorkers:"block"});
 let build: string, assets: Record<string,string>;
 test.beforeAll(async()=>{({build,assets}=await release(host));});
 
-async function harness(page: Page, profile: Record<string,unknown> = {}, wait?: Promise<void>) {
+const majorCases = ["blocked","unsupported","absent","available","skipped"] as const;
+
+type Controls = {major?: typeof majorCases[number], waitForMeasure?: Promise<void>, waitForCheck?: Promise<void>};
+
+async function harness(page: Page, profile: Record<string,unknown> = {}, controls: Controls = {}) {
   const log: string[] = [], unexpected: string[] = [], visits: any[] = [];
   const info = {build, nonce, android:true, marker:"fresh", limited:false,
                 expires:Math.floor(Date.now()/1000)+500,...profile};
   await observeReads(page);
-  await page.addInitScript(()=>{
+  await page.addInitScript(major=>{
     Object.defineProperty(navigator, "userAgentData", {get() {
       Reflect.get(window, "reads").push("androidApi");
+      if(major==="unsupported") return undefined;
       return {platform:"Android", getHighEntropyValues:async(keys:string[])=>{
         Reflect.get(window, "reads").push("request."+keys.join("."));
+        if(major==="blocked") throw new DOMException("private-canary","NotAllowedError");
+        if(major==="absent") return {};
         return {platformVersion:"14.1.0"};
       }};
     }});
     Object.defineProperty(navigator,"serviceWorker",{value:{controller:null,getRegistrations:async()=>[]}});
     Object.defineProperty(indexedDB,"databases",{value:async()=>[],configurable:true});
     Object.defineProperty(window,"caches",{value:{keys:async()=>[]}});
-  });
+  },controls.major ?? "available");
   page.on("pageerror",e=>unexpected.push(e.name));
   page.on("console",m=>{if([code,receipt,nonce,"private-canary"].some(k=>m.text().includes(k)))unexpected.push("secret");});
   await page.context().route("**/*",async route=>{
@@ -42,13 +49,14 @@ async function harness(page: Page, profile: Record<string,unknown> = {}, wait?: 
         if(!(path==="/v6/check"?validCode:validVisit)(req.postDataJSON())) unexpected.push("wire schema");
       }
       if(req.method()==="GET" && assets[path]){
-        if(path.includes("measure-")){log.push("measure");await wait;}
+        if(path.includes("measure-")){log.push("measure");await controls.waitForMeasure;}
         return route.fulfill({headers,contentType:path==="/v6"?"text/html":path.endsWith(".css")?"text/css":"text/javascript",
           body:assets[path]});
       }
       if(req.method()==="POST" && path==="/v6/check"){
         log.push("check");
         if(req.postDataJSON().ticket!==code)return route.fulfill({status:403});
+        await controls.waitForCheck;
         return route.fulfill({json:info});
       }
       if(req.method()==="POST" && path==="/v6/visits"){
@@ -132,22 +140,95 @@ test("code check precedes import, reload reconsents, explicit cleanup removes on
   expect(unexpected).toEqual([]);
 });
 
+for(const stage of ["before","during"]){
+  test("cancel "+stage+" storage checks reports whether they began and stops further reads",async({page})=>{
+    let release!:()=>void;
+    const gate=new Promise<void>(resolve=>{release=resolve;});
+    const {log,unexpected}=await harness(page,{},{waitForCheck:stage==="before"?gate:undefined});
+    if(stage==="during") await page.evaluate(()=>Object.defineProperty(indexedDB,"databases",{
+      value:()=>new Promise(resolve=>Reflect.set(window,"finishCheck",()=>resolve([]))),
+    }));
+    await send(page);
+    await expect.poll(()=>log).toContain("check");
+    if(stage==="during") await page.waitForFunction(()=>Reflect.has(window,"finishCheck"));
+    const before=await page.evaluate(()=>Reflect.get(window,"reads"));
+    expect(before).toEqual(stage==="before"?[]:["cookie"]);
+    await page.locator("#cancel").click();
+    release();
+    if(stage==="during") await page.evaluate(()=>Reflect.get(window,"finishCheck")());
+    await page.waitForLoadState("networkidle");
+    expect(await page.evaluate(()=>Reflect.get(window,"reads"))).toEqual(before);
+    expect(await page.context().cookies()).toEqual([]);
+    expect(log).toEqual(["check"]);
+    expect(unexpected).toEqual([]);
+    const message=await page.locator("#message").innerText();
+    expect(message).toMatch(stage==="before"?/before storage checks began/i:/after storage checks began/i);
+  });
+}
+
 for(const action of ["cancel","exit"]){
   test(action+" during delayed lazy import prevents late reads or submissions",async({page})=>{
     let release!:()=>void;
     const gate = new Promise<void>(resolve=>{release=resolve;});
-    const {log,unexpected}=await harness(page,{},gate);
+    const {log,unexpected}=await harness(page,{},{waitForMeasure:gate});
     await send(page);
     await expect.poll(()=>log).toContain("measure");
+    const before=await page.evaluate(()=>Reflect.get(window,"reads"));
     if(action==="cancel") await page.locator("#cancel").click();
     else await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent("pagehide")));
     release();
     await page.waitForLoadState("networkidle");
-    expect(await page.evaluate(()=>Reflect.get(window,"reads"))).not.toContain("platform");
+    expect(before).not.toContain("platform");
+    expect(await page.evaluate(()=>Reflect.get(window,"reads"))).toEqual(before);
     expect(log).toEqual(["check","measure"]);
     expect(unexpected).toEqual([]);
   });
 }
+
+for(const major of majorCases){
+  test("on-time "+major+" major gets a delivery-only receipt",async({page})=>{
+    await page.setViewportSize({width:320,height:780});
+    const {log,unexpected,visits}=await harness(page,{},{major});
+    if(major!=="skipped") await page.locator("#optional").check();
+    await send(page);
+    await expect(page.locator("#result")).toContainText(/received/i);
+    expect(log).toEqual(["check","measure","visit"]);
+    expect(visits[0].quality.phase).toBe("complete");
+    expect(visits[0].observation.fields.androidMajor.status).toBe(major);
+    const message=await page.locator("#message").innerText();
+    expect(/unavailable/i.test(message)).toBe(major!=="available" && major!=="skipped");
+    expect(message).toMatch(/confirms delivery only/i);
+    expect(message).toMatch(/do not repeat/i);
+    expect(message).not.toMatch(/Android|major|optional|skipped|private-canary|14\.1\.0/i);
+    await expect(page.locator("#receipt")).toBeHidden();
+    await expect(page.locator("#submit")).toBeHidden();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    expect(unexpected).toEqual([]);
+  });
+}
+
+test("missing reload marker and unavailable IndexedDB both appear in the storage stop",async({page})=>{
+  await page.setViewportSize({width:320,height:780});
+  const {log,unexpected}=await harness(page,{marker:"reload",limited:true});
+  await page.evaluate(()=>Object.defineProperty(indexedDB,"databases",{value:async()=>{
+    throw new DOMException("private-canary","SecurityError");
+  }}));
+  await send(page);
+  await expect(page.locator("#result")).toContainText(/storage check stopped/i);
+  expect(log).toEqual(["check"]);
+  expect(await page.evaluate(()=>Reflect.get(window,"reads"))).toEqual(["cookie"]);
+  expect(await page.context().cookies()).toEqual([]);
+  await expect(page.locator("#cleanup")).toBeHidden();
+  await expect(page.locator("#confirm")).toBeHidden();
+  const message=await page.locator("#message").innerText();
+  expect(message).toMatch(/marker/i);
+  expect(message).toMatch(/cookies/i);
+  expect(message).toMatch(/IndexedDB/i);
+  expect(message).toMatch(/unavailable/i);
+  expect(message).not.toMatch(/private-canary|SecurityError|fieldbook_v6_control/i);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  expect(unexpected).toEqual([]);
+});
 
 test("pre-existing state is untouched and never reclassified as clean",async({page})=>{
   const {log,unexpected}=await harness(page);

@@ -13,7 +13,9 @@ async function androidMajor(check: () => void) {
   const request = data.getHighEntropyValues;
   if (typeof request !== "function") missing(undefined);
   check();
-  const text = (await request.call(data, ["platformVersion"]))?.platformVersion;
+  const hints = await request.call(data, ["platformVersion"]);
+  check();
+  const text = hints?.platformVersion;
   check();
   if (typeof text !== "string" || !/^[0-9]+(?:\.[0-9]+)*$/.test(text)) missing(null);
   const first = Number(text.split(".", 1)[0]);

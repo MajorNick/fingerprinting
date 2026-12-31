@@ -56,15 +56,17 @@ afterEach(()=>{vi.unstubAllGlobals();vi.useRealTimers();vi.restoreAllMocks();});
 test("no storage or measurement on bad format, cancelled, failed check, mismatched release or consent",async()=>{
   const abort=controller();abort.abort();
   const no = server();
-  await expect(visit(ticket,{...consent,accepted:false} as any,options())).rejects.toThrow();
-  await expect(visit(ticket.toUpperCase()+"x",consent,options())).rejects.toThrow();
-  await expect(visit(ticket,consent,options({signal:abort.signal}))).rejects.toThrow();
+  const onChecks=vi.fn();
+  await expect(visit(ticket,{...consent,accepted:false} as any,options({onChecks}))).rejects.toThrow();
+  await expect(visit(ticket.toUpperCase()+"x",consent,options({onChecks}))).rejects.toThrow();
+  await expect(visit(ticket,consent,options({signal:abort.signal,onChecks}))).rejects.toThrow();
   expect(no).toHaveLength(0);
   for(const profile of [{expires:0},{build:"e".repeat(64)},{nonce:"oops"},{android:false},{other:true},{}]){
     const calls=server(profile,Object.keys(profile).length?200:403);
-    await expect(visit(ticket,consent,options())).rejects.toThrow();
+    await expect(visit(ticket,consent,options({onChecks}))).rejects.toThrow();
     expect(calls).toEqual([{path:"/v6/check",body:{ticket}}]);
   }
+  expect(onChecks).not.toHaveBeenCalled();
   expect([...reads,...writes]).toEqual([]);
 });
 
@@ -127,6 +129,45 @@ test("blocked getter, missing or disallowed hint, optional refusal leave other e
   await visit(ticket,{...consent,androidMajor:false},options());
   expect(requests[1].body.observation.fields.androidMajor).toEqual({status:"skipped"});
   expect(hint).toHaveBeenCalledTimes(1);
+});
+
+test.each(["blocked","unsupported","absent","available","skipped"])(
+  "on-time %s major only warns locally for unavailable requested readings",async status=>{
+    if(status==="blocked") hint.mockRejectedValueOnce(new DOMException("private-canary","NotAllowedError"));
+    if(status==="unsupported") api.userAgentData=undefined;
+    if(status==="absent") hint.mockResolvedValueOnce({});
+    const requests=server();
+    const result=await visit(ticket,{...consent,androidMajor:status!=="skipped"},options());
+    const body=requests[1].body;
+    expect(body.observation.fields.androidMajor.status).toBe(status);
+    expect(body.quality.phase).toBe("complete");
+    expect(Object.keys(body).sort()).toEqual(["build","consent","observation","quality","ticket"]);
+    expect(result.unavailable).toBe(status!=="available" && status!=="skipped");
+    expect(hint).toHaveBeenCalledTimes(["skipped","unsupported"].includes(status)?0:1);
+  });
+
+test("a blocked basic reading still warns when the major is skipped",async()=>{
+  Object.defineProperty(api,"vendor",{get(){throw new DOMException("private-canary","SecurityError");}});
+  server();
+  const result=await visit(ticket,{...consent,androidMajor:false},options());
+  expect(result.unavailable).toBe(true);
+  expect(hint).not.toHaveBeenCalled();
+});
+
+test("missing reload marker and unavailable IndexedDB stop before measurement or submission",async()=>{
+  vi.stubGlobal("indexedDB",{});
+  const requests=server({marker:"reload",limited:true});
+  const confirmLimited=vi.fn(async()=>true);
+  const onChecks=vi.fn();
+  await expect(visit(ticket,consent,options({confirmLimited,onChecks}))).rejects.toMatchObject({
+    reason:"marker",checks:{cookies:"empty",indexedDB:"unavailable"},
+  });
+  expect(onChecks).toHaveBeenCalledOnce();
+  expect(confirmLimited).not.toHaveBeenCalled();
+  expect(requests.map(r=>r.path)).toEqual(["/v6/check"]);
+  expect(reads).toEqual(["cookie"]);
+  expect(writes).toEqual([]);
+  expect(hint).not.toHaveBeenCalled();
 });
 
 test("reload requires a sole, exact marker and never replaces it",async()=>{
@@ -213,10 +254,28 @@ test("deadline covers import, preserves completed fields and freezes late promis
   expect(result.observation.fields.androidMajor).toEqual({status:"timeout"});
 });
 
+test("cancellation prevents reading a late Android hint or delivering an observation",async()=>{
+  const abort=controller();
+  const requests=server();
+  const late=deferred<object>();
+  hint.mockReturnValueOnce(late.promise);
+  const pending=visit(ticket,consent,options({signal:abort.signal}));
+  await vi.waitFor(()=>expect(hint).toHaveBeenCalledOnce());
+  abort.abort();
+  await expect(pending).rejects.toThrow();
+  const readVersion=vi.fn(()=>"14");
+  late.resolve(Object.defineProperty({},"platformVersion",{get:readVersion}));
+  await new Promise(resolve=>realTimeout(resolve,0));
+  expect(readVersion).not.toHaveBeenCalled();
+  expect(requests.map(r=>r.path)).toEqual(["/v6/check"]);
+});
+
 test("cancellation after marker write prevents late delivery",async()=>{
   const signal=controller();
   const requests=server();
   await expect(visit(ticket,consent,options({signal:signal.signal,onMarker:()=>signal.abort()}))).rejects.toThrow();
+  expect(reads).toEqual(["cookie","cookie","cookie"]);
+  expect(hint).not.toHaveBeenCalled();
   expect(requests.map(r=>r.path)).toEqual(["/v6/check"]);
 });
 

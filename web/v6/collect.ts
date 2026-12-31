@@ -7,6 +7,7 @@ export type Options = {
   android: boolean;
   signal: AbortSignal;
   confirmLimited: () => Promise<boolean>;
+  onChecks?: () => void;
   onMarker: () => void;
   onSending: () => void;
 };
@@ -77,7 +78,7 @@ export async function visit(ticket: string, consent: Consent, options: Options) 
     signal.throwIfAborted();
     if (remaining() <= 0) throw new InvalidCode();
   };
-  const storage = await preflight(profile, signal, check, options.confirmLimited, options.onMarker);
+  const storage = await preflight(profile, signal, check, options.confirmLimited, options.onMarker, options.onChecks);
   check();
   const active = new AbortController();
   const abort = () => active.abort();
@@ -92,7 +93,10 @@ export async function visit(ticket: string, consent: Consent, options: Options) 
     if (!exact(result, ["receipt"]) || typeof result.receipt !== "string"
         || !hex32.test(result.receipt) || result.receipt === ticket) throw new Unconfirmed();
     signal.throwIfAborted();
-    return {receipt:result.receipt, phase, limited:Object.values(storage).includes("unavailable")};
+    const unavailable = Object.values(observation.fields).some(
+      part => part.status !== "available" && part.status !== "skipped",
+    );
+    return {receipt:result.receipt, phase, unavailable, limited:Object.values(storage).includes("unavailable")};
   } finally {
     clearTimeout(timer);
     signal.removeEventListener("abort", abort);
