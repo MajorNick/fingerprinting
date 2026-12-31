@@ -156,13 +156,16 @@ test("new harms and errors shared by both methods stay beside the decision", asy
 
 test("unrun panels preserve the empty withheld filter and every planned row", async ({ page }) => {
   await page.goto(url + "#supervised");
+  const supervised = page.locator("#supervised");
+  await expect(supervised.getByText("Unverified marker cleanup requires retirement, even after withdrawal.")).toBeVisible();
+  await expect(supervised.getByText("Pause for a shared failure or repeated private restrictions.")).toBeVisible();
   const positions = page.locator("#planned tbody tr");
   await expect(positions).toHaveCount(48);
   await page.getByLabel("Visit type").selectOption("H");
   await expect(positions).toHaveCount(3);
   await page.getByLabel("Panel", { exact: true }).selectOption("safari-private");
   await expect(positions).toHaveCount(0);
-  await expect(page.locator("#supervised")).toContainText("No planned visits");
+  await expect(supervised).toContainText("No planned visits");
   await page.getByLabel("Visit type").selectOption("all");
   await expect(positions).toHaveCount(18);
   await expect(positions.last()).toContainText("SP06-P");
