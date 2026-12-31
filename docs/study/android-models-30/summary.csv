@@ -1,0 +1,13 @@
+pool,planned,complete,fresh,singletons_full,tied_full,distinct,singletons,tied_members,tied_classes,largest_class,pairs,equal_pairs
+All,30,30,30,18,12,23,18,12,5,4,435,10
+Android 13,10,10,10,6,4,10,10,0,0,1,45,0
+Android 14,10,10,10,6,4,9,8,2,1,2,45,1
+Android 15,10,10,10,6,4,10,10,0,0,1,45,0
+Samsung,9,9,9,3,6,5,3,6,2,4,36,7
+Google,6,6,6,5,1,6,6,0,0,1,15,0
+OnePlus,3,3,3,3,0,3,3,0,0,1,3,0
+Motorola,3,3,3,3,0,3,3,0,0,1,3,0
+Xiaomi,3,3,3,3,0,3,3,0,0,1,3,0
+Vivo,2,2,2,1,1,2,2,0,0,1,1,0
+Oppo,2,2,2,0,2,1,0,2,1,2,1,1
+Realme,2,2,2,0,2,1,0,2,1,2,1,1

@@ -1,0 +1,31 @@
+slot,bookings,live_model,android,browser,mode,persistence,cookies,local_storage,session_storage,indexeddb,cache_storage,service_workers,marker,groups_available,consent,drawing,display_parts,joined,marker_removed,catalog_return,removed,local_cleared,tied_with
+B01,1,Galaxy S25,15.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,B05
+B02,1,Pixel 9,15.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,
+B03,1,Galaxy S24,14.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,
+B04,1,Pixel 8,14.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,
+B05,2,Galaxy S23,13.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,B01
+B06,1,Pixel 7,13.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,B17
+B07,1,OnePlus 13R,15.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,
+B08,1,OnePlus 12R,14.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,
+B09,1,OnePlus 11R,13.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,
+B10,1,Edge 40 Neo,13.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,
+B11,1,Edge 50 Fusion,14.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,
+B12,1,Edge 60 Fusion,15.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,
+B13,1,Redmi Note 14 Pro 5G,15.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,
+B14,1,Redmi Note 13 Pro 5G,14.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,
+B15,1,Redmi Note 12 4G,13.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,
+B16,1,Vivo Y100,13.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,
+B17,1,Vivo V30,14.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,B06
+B18,1,Oppo Reno 8T 5G,14.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,B19
+B19,1,Oppo F29,15.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,B18
+B20,1,Realme P3,15.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,B21
+B21,1,Realme 11X 5G,13.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,B20
+B22,1,Pixel 7 Pro,13.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,
+B23,1,Pixel 8 Pro,14.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,
+B24,1,Pixel 9 Pro,15.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,
+B25,1,Galaxy S25 Ultra,15.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,B26 B28 B29
+B26,1,Galaxy S24 Ultra,14.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,B25 B28 B29
+B27,1,Galaxy S23 Ultra,13.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,
+B28,1,Galaxy A34,13.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,B25 B26 B29
+B29,1,Galaxy A35,14.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,B25 B26 B28
+B30,1,Galaxy A16 5G,15.0,Chrome,normal,off,empty,empty,empty,empty,empty,empty,fresh,4,study-v1,skipped,omitted,yes,yes,yes,yes,yes,

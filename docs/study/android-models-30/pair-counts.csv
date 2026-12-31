@@ -1,0 +1,10 @@
+android,manufacturer,pairs,equal_pairs
+all,all,435,10
+all,same,63,9
+all,different,372,1
+same,all,135,1
+same,same,12,1
+same,different,123,0
+different,all,300,9
+different,same,51,8
+different,different,249,1
