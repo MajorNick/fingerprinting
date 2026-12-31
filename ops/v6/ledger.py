@@ -62,7 +62,7 @@ def _prepare(packet, now, mock_release):
                  started=now, deadline=deadline, phase="setup", cursor=0, bookings={}, issues=[], records={},
                  classes={}, code=None, gallery=None, closed=None, pause=None, interrupted=False,
                  checkpoint=None, declared_incomplete=False, installation=None, binding=None,
-                 cycle=None, deletion_due=False)
+                 cycle=None, deletion_due=False, marker_cleanup_unverified=False)
     return state
 
 
@@ -80,7 +80,7 @@ def _next(state):
 
 def _checkpoint_due(state):
     return (state["panel"] == "android" and state["cursor"] == 2 and state["checkpoint"] is None
-            and state["phase"] == "idle" and not state["interrupted"])
+            and state["phase"] == "idle" and not state["interrupted"] and not _marker_unknown(state))
 
 
 def _checkpoint_bookings(state):
@@ -95,7 +95,8 @@ def _checkpoint_bookings(state):
 
 
 def _marker_unknown(state):
-    return any(b.get("marker_cleanup") == "unverified" for b in state["bookings"].values())
+    # Older policies lack this panel-wide proof. Keep deletion and retirement available.
+    return state.get("marker_cleanup_unverified") is not False
 
 
 def _status(state, now):
@@ -103,8 +104,9 @@ def _status(state, now):
     expired = now >= state["deadline"]
     ticket_expired = phase in ("issued", "ready") and now >= state["issues"][-1]["ticket"]["valid_until"]
     recovery = []
+    marker_unknown = _marker_unknown(state)
     completed = _checkpoint_bookings(state)
-    if phase == "setup" and not expired:
+    if phase == "setup" and not expired and not marker_unknown:
         recovery.append("Audit the empty dedicated intake and run verify-intake before starting.")
     if phase in ("cleanup", *TERMINATING):
         recovery.append("Run scoped sql --kind cleanup, then a fresh audit and verify-cleanup for five zeros.")
@@ -116,11 +118,12 @@ def _status(state, now):
             recovery.append("Receipt mismatch. Compare the displayed receipt with a fresh audit or stop. Do not mark lost.")
         else:
             recovery.append("Stop measurement. Audit and reconcile the redemption, or revoke and audit non-use.")
-    if _marker_unknown(state):
-        recovery.append("Unverified marker cleanup. Stop collection, finish scoped deletion and retire.")
     if expired:
         recovery.append("Expired. Stop, retire and verify scoped removal. Never resume.")
-    if state["pause"] and state["interrupted"]:
+    if marker_unknown:
+        if phase != "retiring":
+            recovery.append("Unverified marker cleanup. Stop collection and retire without analysis.")
+    elif state["pause"] and state["interrupted"]:
         recovery.append("Withdrawal. Settle the active booking, skip remaining visits, import and clear. Do not resume.")
     elif state["pause"]:
         recovery.append("Paused. Reconcile, skip remaining visits, import and clear before resume or incomplete close.")
@@ -128,16 +131,16 @@ def _status(state, now):
         recovery.append("Neither booking demonstrated the full visit flow. Close incomplete or retire.")
     elif completed:
         recovery.append("Verify consent, storage, native mode, receipts, cleanup and catalog return. Run checkpoint.")
-    if state["interrupted"] and phase == "idle":
+    if state["interrupted"] and phase == "idle" and not marker_unknown:
         recovery.append("Collection ended. Close incomplete for a partial review or retire.")
     blocked = bool(recovery) or ticket_expired
     if not expired and ticket_expired:
         recovery.append("Expired ticket. Check delivery, revoke if unused, then audit and reconcile.")
-    elif not expired and not state["pause"] and not revoking and phase == "issued":
+    elif not expired and not marker_unknown and not state["pause"] and not revoking and phase == "issued":
         recovery.append("Use the saved issue statement, audit, then verify-issue before reveal.")
-    elif not expired and not state["pause"] and not revoking and phase == "ready":
+    elif not expired and not marker_unknown and not state["pause"] and not revoking and phase == "ready":
         recovery.append("After entry, audit then reconcile. Use uncertain immediately for any lost delivery.")
-    return dict(panel=state["panel"], source=state["source"], phase=phase, next=_next(state),
+    return dict(panel=state["panel"], source=state["source"], phase=phase, next=None if marker_unknown else _next(state),
                 planned=len(state["planned"]), reconciled=len(state["records"]),
                 finished_bookings=state["cursor"], expired=expired, blocked=blocked,
                 recovery=recovery, checkpoint_due=_checkpoint_due(state), checkpoint_bookings=completed,
@@ -273,6 +276,9 @@ def _import(state, packet, now):
     booking = state["bookings"][slot]
     booking.update(catalog=True, contexts_closed=True, marker_cleanup=packet["marker_cleanup"],
                    imported=digest({s:state["records"][slot+"-"+s] for s in plan["visits"]}))
+    # Withdrawal erases the booking. A database audit cannot establish browser cleanup.
+    if packet["marker_cleanup"] == "unverified":
+        state["marker_cleanup_unverified"] = True
     _pause_on_restriction(state)
     state["phase"] = "cleanup"
 
@@ -288,7 +294,7 @@ def _gallery(state):
 def _seal(state):
     return digest({k: state[k] for k in ("wave", "source", "policy", "release", "schedule", "planned",
                                          "gallery", "issues", "bookings", "records", "binding", "installation",
-                                         "checkpoint", "declared_incomplete")})
+                                         "checkpoint", "declared_incomplete", "marker_cleanup_unverified")})
 
 
 def _close(state, packet):
@@ -307,6 +313,7 @@ def _close(state, packet):
 
 def _report(home, state):
     from study.v6.evaluate import evaluate
+    require(not _marker_unknown(state))
     require(state["phase"] in ("closed", "evaluated") and _seal(state) == state["closed"])
     result = evaluate(state["panel"], state["records"], state["release"]["build"],
                       state["binding"], source=state["source"])
@@ -388,8 +395,9 @@ def operate(home, action, packet, *, now=None, mock_release=None):
                 action == "sql" and packet.get("kind") in ("cleanup", "audit", "revoke"))
             if not removing:
                 require(state["deadline"] > now and state["policy"] == policy(state["panel"]))
-                require(state["phase"] not in TERMINATING and (not state["pause"] or action in
-                        ("resume", "close", "uncertain", "reconcile", "skip", "import-booking")))
+                require(state["phase"] not in TERMINATING)
+                if action not in ("uncertain", "reconcile", "skip", "import-booking"):
+                    require(not _marker_unknown(state) and (not state["pause"] or action in ("resume", "close")))
             if action in ("reveal", "bindings"):
                 closed(packet, ())
                 _display(state, action)
@@ -454,8 +462,7 @@ def operate(home, action, packet, *, now=None, mock_release=None):
                 _import(state, packet, now)
             elif action == "checkpoint":
                 closed(packet, ("verified",))
-                require(packet["verified"] is True and _checkpoint_due(state) and not _marker_unknown(state)
-                        and not intake.pending(state))
+                require(packet["verified"] is True and _checkpoint_due(state) and not intake.pending(state))
                 count = _checkpoint_bookings(state)
                 require(count)
                 state["checkpoint"] = dict(at=now, bookings=digest(state["bookings"]), completed=count)

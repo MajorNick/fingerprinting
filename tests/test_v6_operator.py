@@ -549,6 +549,86 @@ class Operator(unittest.TestCase):
         self.demo.cleanup()
         self.assertTrue(self.run_op("status")["retired"])
 
+    def withdraw_after_unverified_cleanup(self):
+        self.demo.booking()
+        self.demo.cleanup()
+        self.demo.booking(imported=False)
+        self.demo.import_booking(marker_cleanup="unverified")
+        self.demo.cleanup()
+        self.assertEqual(self.demo.snapshot()["counts"], [0]*5)
+        self.assertBlocked(self.run_op, "checkpoint", verified=True)
+        with self.subTest(stage="before withdrawal"):
+            self.assertMarkerStop(self.run_op("status"))
+        self.run_op("withdraw", slot="B05")
+        state = self.read()
+        self.assertEqual(state["bookings"]["B05"], dict(withdrawn=True))
+        for step in "SRP":
+            self.assertEqual(state["records"]["B05-"+step], dict(status="withdrawn"))
+        self.assertIn("observation", state["records"]["B01-S"])
+        self.demo.cleanup()
+
+    def assertMarkerStop(self, status):
+        self.assertBlocked(self.run_op, "close", incomplete=True)
+        self.assertBlocked(self.run_op, "evaluate")
+        self.assertFalse((self.home/"analysis.json").exists())
+        self.assertTrue(status["blocked"])
+        self.assertFalse(status["checkpoint_due"])
+        self.assertIsNone(status["checkpoint_bookings"])
+        self.assertIsNone(status["next"])
+        guidance = " ".join(status["recovery"])
+        self.assertIn("marker", guidance)
+        self.assertIn("retire", guidance)
+        self.assertNotRegex(guidance, r"checkpoint|resume|[Cc]lose incomplete")
+
+    def test_withdrawal_cannot_clear_an_unverified_marker_for_survivors(self):
+        self.withdraw_after_unverified_cleanup()
+        self.assertMarkerStop(self.run_op("status"))
+        stale = self.demo.snapshot()
+        retiring = self.run_op("retire")
+        self.assertIn("verify-cleanup", " ".join(retiring["recovery"]))
+        self.assertBlocked(self.run_op, "verify-cleanup", snapshot=stale)
+        self.demo.cleanup()
+        self.assertTrue(self.run_op("status")["retired"])
+        self.assertEqual({f.name for f in self.home.iterdir()}, {"guard.json"})
+
+    def test_unverified_marker_survives_restart_and_recovery_after_withdrawal(self):
+        self.withdraw_after_unverified_cleanup()
+        restarted = subprocess.run([sys.executable, "-m", "ops.v6", "status"],
+                                   env=dict(os.environ, FIELDBOOK_V6_HOME=str(self.home)),
+                                   capture_output=True, text=True, check=True)
+        self.assertMarkerStop(json.loads(restarted.stdout))
+        self.run_op("recover")
+        self.demo.cleanup()
+        self.assertMarkerStop(self.run_op("status"))
+
+    def test_withdrawal_after_confirmed_closure_permits_incomplete_review(self):
+        self.demo.booking()
+        self.demo.cleanup()
+        self.demo.booking(imported=False)
+        self.demo.import_booking(marker_cleanup="closed")
+        self.demo.cleanup()
+        self.assertEqual(self.read()["bookings"]["B05"]["marker_cleanup"], "closed")
+        self.run_op("withdraw", slot="B05")
+        self.demo.cleanup()
+        self.run_op("close", incomplete=True)
+        self.assertFalse(self.run_op("evaluate")["complete"])
+        report = json.loads((self.home/"analysis.json").read_text())
+        self.assertEqual(report["booking_review"]["B01"]["marker_cleanup"], "removed")
+        self.assertEqual(report["coverage"]["dispositions"]["withdrawn"], 3)
+        self.assertEqual(report["positions"]["B01-S"]["status"], "accepted")
+
+    def test_sealed_unverified_marker_independently_blocks_evaluation(self):
+        from ops.v6.ledger import _report, _seal
+        self.demo.booking()
+        self.demo.cleanup()
+        self.run_op("close", incomplete=True)
+        state = self.read()
+        state["marker_cleanup_unverified"] = True
+        self.assertNotEqual(_seal(state), state["closed"])
+        state["closed"] = _seal(state)
+        self.assertBlocked(_report, self.home, state)
+        self.assertFalse((self.home/"analysis.json").exists())
+
     def test_checkpoint_before_third_booking_verifies_first_two_without_scoring(self):
         self.assertBlocked(self.run_op, "checkpoint", verified=True)
         for _ in range(2):
