@@ -98,7 +98,13 @@ test("synthetic B01 and B05 cross HTTP and D1, clear the original intake and gat
         // Space real Worker acceptances across whole seconds, including between bookings.
         const wait=Math.max(lastPost+1100,step==="P"?started+31000:0)-Date.now();
         if(wait>0)await delay(wait);
-        cli("issue");
+        const issued=cli("issue");
+        expect(issued.ticket_remaining_seconds).toBe(900);
+        expect(issued.retention_remaining_seconds).toBeGreaterThan(issued.ticket_remaining_seconds);
+        if (step==="P") {
+          expect(issued.return_window.state).toBe("open");
+          expect(issued.return_window.estimated_remaining_seconds).toBeLessThanOrEqual(570);
+        }
         await (await statement("issue")).run();
         cli("verify-issue",{snapshot:await audit()});
         const {code:ticket}=await read("ledger.json");
@@ -156,7 +162,8 @@ test("synthetic B01 and B05 cross HTTP and D1, clear the original intake and gat
     expect(summary.qualification).toBe("blocked");
     expect(summary.serving_enabled).toBe(false);
     expect(summary.recommendation).toBe("simulation_only");
-    expect(summary.coverage).toMatchObject({planned:48,comparable:6,dispositions:{accepted:6,not_attempted:42}});
+    expect(summary.coverage).toMatchObject({planned:48,issued:6,attempted:6,comparable:6,
+      dispositions:{accepted:6,not_attempted:42}});
     expect(summary.ordered).toBe(true);
     for(const {slot,version} of bookings){
       expect(summary.booking_review[slot]).toMatchObject({cleared:true,actual_version:version,elapsed_seconds:elapsed.get(slot)});
