@@ -65,7 +65,7 @@ def _method(method, visits, pools, model):
         else:
             readable = sum(bool(x.key(method)) for x in candidates.values())
         cases[p] = dict(actual=len(candidates), intended=intended, readable=readable,
-                        gallery_complete=readable == intended, issued=visit.issued, attempted=visit.attempted,
+                        pool_resolved=blocked is None, issued=visit.issued, attempted=visit.attempted,
                         selected=None, reason=visit.status, outcome="excluded")
         if not visit.eligible:
             continue
@@ -130,11 +130,16 @@ def _timed(slots, visits, queries, *, all_required=False):
     pools = {}
     for p in queries:
         at = visits[p].at
-        candidates, tied = earlier(times, at) if at is not None else ([], False)
+        if at is None:
+            # Preserve the scheduled size without inferring which starts actually preceded this visit.
+            planned = len(slots) if all_required else slots.index(p.split("-")[0]) + 1
+            pools[p] = ([], planned, "clock_unresolved")
+            continue
+        candidates, tied = earlier(times, at)
         intended = len(slots) if all_required else len(candidates) + sum(
             t is None and slots.index(s) <= slots.index(p.split("-")[0]) for s, t in times.items())
         blocked = "clock_unresolved" if tied else None
-        if all_required and any(t is not None and at is not None and t > at for t in times.values()):
+        if all_required and any(t is not None and t > at for t in times.values()):
             blocked = "future_reference"
         pools[p] = (candidates, intended, blocked)
     return pools

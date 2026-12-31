@@ -47,6 +47,10 @@ def assess(views, pairs, complete, synthetic):
     new = {s: changes[s]["new_wrong"] for s in scopes}
     residual = {s: sorted(p for p, item in views[s]["methods"]["C4M"]["cases"].items()
                           if item["outcome"] == "wrong") for s in scopes}
+    wrong_counts = {s: dict(c4=views[s]["methods"]["C4"]["wrong"], new_wrong=len(new[s]),
+                            wrong_avoided=changes[s]["counts"]["wrong_avoided"],
+                            both_wrong=changes[s]["matrix"].get("wrong to wrong", 0),
+                            residual_wrong=len(residual[s])) for s in scopes}
     lost = changes["full"]["lost_correct"]
     gain = views["full"]["methods"]["C4M"]["correct"] - views["full"]["methods"]["C4"]["correct"]
     reasons = []
@@ -67,4 +71,5 @@ def assess(views, pairs, complete, synthetic):
             reasons.append("no_net_gain")
         result = "do_not_advance" if reasons else "replicate_feature"
     return dict(illustration=result if synthetic else None, recommendation="simulation_only" if synthetic else result,
-                new_wrong=new, residual_wrong=residual, lost_correct=lost, net_correct=gain, reasons=reasons)
+                new_wrong=new, residual_wrong=residual, wrong_counts=wrong_counts,
+                lost_correct=lost, net_correct=gain, reasons=reasons)

@@ -31,6 +31,10 @@ def enrollment(pool, method):
                 comparable_pairs=comb(complete, 2), planned_pairs=comb(n, 2), collisions=collisions)
 
 
+def _comparable(case):
+    return case["outcome"] != "excluded" and case["reason"] in ("unique", "tie", "no_match", "threshold", "margin")
+
+
 def transitions(before, after):
     reconcile(before, after, after)
     changes = {key: [] for key in ("gained_correct", "lost_correct", "new_wrong", "wrong_avoided",
@@ -48,8 +52,7 @@ def transitions(before, after):
             ("newly_unknown", a in ("correct", "wrong") and b == "unknown"),
             ("unknown_to_choice", a == "unknown" and b in ("correct", "wrong")),
             ("changed_wrong", a == b == "wrong" and left["selected"] != right["selected"]),
-            ("unavailable", any(r["outcome"] == "excluded" or r["reason"] not in
-                                ("unique", "tie", "no_match", "threshold", "margin") for r in (left, right))),
+            ("unavailable", not (_comparable(left) and _comparable(right))),
         ):
             if flag:
                 changes[name].append(key)
@@ -63,7 +66,23 @@ def _activity(rows):
                 attempts_unknown=sum(row["issued"] is True and row["attempted"] is None for row in rows))
 
 
+def _comparison(case):
+    complete = case["pool_resolved"] and case["actual"] == case["readable"] == case["intended"] > 0
+    kind = "unavailable"
+    if _comparable(case):
+        kind = "complete" if complete else "reduced"
+    return dict(case, gallery_complete=complete, comparison=kind)
+
+
+def _breakdown(cases, kind):
+    counts = Counter(c["outcome"] for c in cases.values() if c["comparison"] == kind)
+    total = counts.total()
+    return dict(queries=total, correct=counts["correct"], wrong=counts["wrong"], unknown=counts["unknown"],
+                accuracy=rate(counts["correct"], total))
+
+
 def summarize(cases):
+    cases = {p: _comparison(case) for p, case in cases.items()}
     for case in cases.values():
         check("issued" in case and "attempted" in case)
         check_stage(case["reason"], case["issued"], case["attempted"])
@@ -74,19 +93,19 @@ def summarize(cases):
     planned, selected = len(cases), correct+wrong
     eligible = planned-counts["excluded"]
     activity = _activity(cases.values())
-    comparable = sum(c["reason"] in ("unique", "tie", "no_match", "threshold", "margin")
-                     and c["outcome"] != "excluded" for c in cases.values())
+    comparisons = {kind: _breakdown(cases, kind) for kind in ("complete", "reduced")}
+    comparable = sum(part["queries"] for part in comparisons.values())
     check(selected+unknown == eligible <= activity["attempted"] <= activity["issued"] <= planned
           and selected <= comparable)
     per_attempt = None if activity["attempts_unknown"] else rate(selected, activity["attempted"])
     return dict(planned=planned, **activity, eligible=eligible, comparable=comparable,
                 missing=planned-comparable, excluded=planned-eligible,
-                unresolved=sum(c["reason"] == "clock_unresolved" for c in cases.values()),
+                unresolved=sum(c["reason"] == "clock_unresolved" or not c["pool_resolved"] for c in cases.values()),
                 correct=correct, wrong=wrong, unknown=unknown, reasons=dict(reasons),
                 selected=selected, correct_rate=rate(correct, eligible), wrong_rate=rate(wrong, eligible),
                 unknown_rate=rate(unknown, eligible), wrong_per_selected=rate(wrong, selected),
                 selected_per_attempt=per_attempt, selected_per_comparable=rate(selected, comparable),
-                coverage=rate(comparable, planned), complete_gallery=bool(cases) and
+                coverage=rate(comparable, planned), comparisons=comparisons, complete_gallery=bool(cases) and
                 all(c["gallery_complete"] for c in cases.values()), cases=cases)
 
 

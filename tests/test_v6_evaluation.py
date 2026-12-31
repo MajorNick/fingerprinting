@@ -9,6 +9,151 @@ import unittest
 from unittest.mock import patch
 
 
+class ComparisonTests(unittest.TestCase):
+    def test_unreadable_genuine_and_rival_leave_the_wrong_link_visible(self):
+        from ops.v6.rehearsal import rehearse, run, sample
+        rows = sample("android", "complete")
+        before = run("android", rows)["views"]["full"]["methods"]["C4"]
+        rows["B05-S"]["observation"]["fields"]["depth"] = dict(status="unsupported")
+        data = run("android", rows)
+        full = data["views"]["full"]["methods"]["C4"]
+        self.assertEqual((full["planned"], full["comparable"], full["coverage"]), (15, 15, 1))
+        for query, outcome in (("B01-P", "correct"), ("B05-P", "wrong")):
+            self.assertEqual(before["cases"][query]["reason"], "tie")
+            case = full["cases"][query]
+            self.assertEqual((case["actual"], case["intended"], case["readable"]), (15, 15, 14))
+            self.assertEqual((case["outcome"], case["selected"]), (outcome, "B01"))
+            self.assertEqual(case["comparison"], "reduced")
+        self.assertEqual(full["comparisons"]["complete"],
+                         dict(queries=0, correct=0, wrong=0, unknown=0, accuracy=None))
+        self.assertEqual(full["comparisons"]["reduced"],
+                         dict(queries=15, correct=4, wrong=1, unknown=10, accuracy=4/15))
+        self.assertEqual(before["comparisons"]["complete"]["accuracy"], 3/15)
+        self.assertEqual(data["decision"]["illustration"], "inconclusive")
+        self.assertEqual(rehearse("android", "reduced-gallery")["views"], data["views"])
+
+    def test_missing_query_time_retains_planned_pool_and_blocks_completion(self):
+        from ops.v6.rehearsal import run, sample
+        for panel, query, scope, size in (
+            ("android", "B05-P", "chronological", 2),
+            ("android", "B10-H", "withheld", 15),
+            ("android", "B10-H", "fold_A_withheld", 5),
+            ("safari-private", "SP02-P", "pair_1_chronological", 2),
+        ):
+            rows = sample(panel, "complete")
+            rows[query] = dict(status="interrupted", issued=True, attempted=None)
+            for name, method in run(panel, rows)["views"][scope]["methods"].items():
+                with self.subTest(panel=panel, query=query, scope=scope, method=name):
+                    case = method["cases"][query]
+                    self.assertFalse(case["gallery_complete"])
+                    self.assertFalse(case["pool_resolved"])
+                    self.assertEqual((case["actual"], case["readable"], case["intended"]), (0, 0, size))
+                    self.assertEqual((case["reason"], case["comparison"]), ("interrupted", "unavailable"))
+                    self.assertFalse(method["complete_gallery"])
+                    self.assertEqual(method["comparisons"]["complete"]["queries"], method["planned"]-1)
+
+    def test_observed_order_and_blocked_clocks(self):
+        from ops.v6.rehearsal import run, sample
+        rows = sample("android", "complete")
+        rows["B05-S"]["at"] = rows["B01-P"]["at"] - 1
+        case = run("android", rows)["views"]["chronological"]["methods"]["C4"]["cases"]["B01-P"]
+        self.assertEqual((case["actual"], case["intended"], case["reason"]), (2, 2, "tie"))
+        rows["B05-S"]["at"] += 1
+        case = run("android", rows)["views"]["chronological"]["methods"]["C4"]["cases"]["B01-P"]
+        self.assertEqual(case["reason"], "clock_unresolved")
+        self.assertFalse(case["gallery_complete"])
+        self.assertFalse(case["pool_resolved"])
+        self.assertEqual(case["comparison"], "unavailable")
+
+    def test_reduced_and_complete_counts_follow_method_and_scope(self):
+        from ops.v6.rehearsal import run, sample
+        rows = sample("android", "complete")
+        rows["B05-S"]["observation"]["fields"]["depth"] = dict(status="unsupported")
+        views = run("android", rows)["views"]
+        for scope, name, complete, reduced in (
+            ("remove_own", "C4", 1, 14), ("enrollment_removal", "C4", 0, 14),
+            ("withheld", "C4M", 0, 3), ("fold_A_withheld", "C4", 0, 1),
+            ("fold_A_returns", "C4", 0, 5), ("fold_A_returns", "FS4", 5, 0),
+            ("fold_B_returns", "C4", 5, 0),
+        ):
+            with self.subTest(scope=scope, method=name):
+                method = views[scope]["methods"][name]
+                parts = method["comparisons"]
+                self.assertEqual(parts["complete"]["queries"], complete)
+                self.assertEqual(parts["reduced"]["queries"], reduced)
+                self.assertEqual(complete+reduced, method["comparable"])
+        removal = views["remove_own"]["methods"]["C4"]
+        self.assertEqual(removal["cases"]["B05-P"]["comparison"], "complete")
+        self.assertEqual(removal["comparisons"]["complete"]["wrong"], 1)
+        self.assertEqual(removal["comparisons"]["reduced"]["wrong"], 6)
+        rows["B05-S"] = dict(status="collection_failed", issued=True, attempted=True)
+        views = run("android", rows)["views"]
+        for scope in ("fold_A_returns", "fold_A_withheld"):
+            fs = views[scope]["methods"]["FS4"]
+            self.assertEqual(fs["comparable"], 0)
+            self.assertEqual({c["comparison"] for c in fs["cases"].values()}, {"unavailable"})
+        self.assertEqual(views["withheld"]["methods"]["C4"]["cases"]["B10-H"]["actual"], 14)
+
+    def test_safari_and_missing_major_pair_the_same_queries_across_different_pools(self):
+        from ops.v6.rehearsal import rehearse, run, sample
+        rows = sample("safari-normal", "complete")
+        rows["SN02-S"]["observation"]["fields"]["depth"] = dict(status="unsupported")
+        views = run("safari-normal", rows)["views"]
+        for scope, complete, reduced in (("full", 0, 6), ("pair_1", 0, 2), ("pair_1_rival", 1, 1),
+                                         ("pair_1_chronological", 0, 1)):
+            a, b = (views[scope]["methods"][k] for k in ("C4", "C3"))
+            self.assertEqual(a["cases"].keys(), b["cases"].keys())
+            self.assertEqual(a["comparisons"]["complete"]["queries"], complete)
+            self.assertEqual(a["comparisons"]["reduced"]["queries"], reduced)
+            self.assertEqual(b["comparisons"]["complete"]["queries"], b["planned"])
+        full = rehearse("android", "missing-rival")["views"]["full"]
+        a, b = (full["methods"][k] for k in ("C4", "C4M"))
+        self.assertEqual(a["cases"].keys(), b["cases"].keys())
+        self.assertEqual(a["comparisons"]["complete"]["queries"], 15)
+        self.assertEqual(b["comparisons"]["reduced"]["queries"], 13)
+        self.assertEqual(b["comparisons"]["complete"]["queries"], 0)
+        self.assertEqual(full["changes"]["C4-C4M"]["unavailable"], ["B01-P", "B05-P"])
+        for p in ("B01-P", "B05-P"):
+            self.assertEqual(b["cases"][p]["reason"], "missing_rival_major")
+            self.assertEqual(b["cases"][p]["comparison"], "unavailable")
+
+    def test_three_invented_symbols_leave_two_new_removal_errors(self):
+        from collections import Counter
+        from ops.v6.rehearsal import rehearse, sample
+        rows = sample("android", "three-symbol")
+        symbols = {p: row["observation"]["fields"]["androidMajor"]["token"] for p, row in rows.items()}
+        self.assertEqual(len(set(symbols.values())), 3)
+        self.assertEqual(sorted(Counter(s for p, s in symbols.items() if p.endswith("-S")).values()), [5]*3)
+        data = rehearse("android", "three-symbol")
+        self.assertEqual(data["enrollment"]["C4M"]["collisions"], [["B26", "B29"]])
+        full = data["views"]["full"]["methods"]
+        self.assertEqual([full[m]["comparisons"]["complete"]["correct"] for m in ("C4", "C4M")], [3, 13])
+        decision = data["decision"]
+        self.assertEqual(decision["wrong_counts"]["remove_own"],
+                         dict(c4=8, new_wrong=2, wrong_avoided=8, both_wrong=0, residual_wrong=2))
+        self.assertEqual(decision["new_wrong"]["remove_own"], ["B26-P", "B29-P"])
+        self.assertEqual(decision["illustration"], "do_not_advance")
+        self.assertEqual(decision["reasons"], ["new_wrong"])
+
+    def test_repeat_errors_stay_visible_beside_a_favorable_illustration(self):
+        from ops.v6.rehearsal import rehearse, sample
+        data = rehearse("android", "retained-errors")
+        expected = {"B10-H": "B09", "B13-H": "B02", "B04-H": "B03"}
+        for result in data["views"]["withheld"]["methods"].values():
+            self.assertEqual({p: c["selected"] for p, c in result["cases"].items()}, expected)
+            self.assertEqual(result["comparisons"]["complete"]["wrong"], 3)
+        decision = data["decision"]
+        self.assertEqual(decision["wrong_counts"]["withheld"],
+                         dict(c4=3, new_wrong=0, wrong_avoided=0, both_wrong=3, residual_wrong=3))
+        self.assertEqual(decision["residual_wrong"]["withheld"], sorted(expected))
+        self.assertEqual(decision["illustration"], "replicate_feature")
+        self.assertEqual(decision["recommendation"], "simulation_only")
+        for panel in ("safari-normal", "safari-private"):
+            for scenario in ("three-symbol", "reduced-gallery", "retained-errors"):
+                with self.subTest(panel=panel, scenario=scenario), self.assertRaises(ValueError):
+                    sample(panel, scenario)
+
+
 class PanelTests(unittest.TestCase):
     def test_attempt_denominators_exclude_withdrawals_and_propagate_unknowns(self):
         from ops.v6.rehearsal import rehearse, sample, run
