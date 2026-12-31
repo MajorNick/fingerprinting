@@ -1,0 +1,3 @@
+slot,outcome,setup,chrome_verified,persistence,first_read,write_readback,same_tab_reload,stop_verified,removal_check,removal_reload,launch_request_utc,first_read_logged_utc,stop_request_utc,catalog_confirmed_utc
+E01,seed,direct_chrome,yes,off,absent,present,present,yes,,,2026-12-31T09:18:59Z,2026-12-31T09:20:36Z,2026-12-31T09:21:24Z,2026-12-31T09:21:29Z
+E02,present_on_entry,direct_chrome,yes,off,present,,,yes,absent,absent,2026-12-31T09:21:40Z,2026-12-31T09:22:42Z,2026-12-31T09:23:30Z,2026-12-31T09:23:35Z

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Fieldbook · Direct Chrome session isolation</title>
+<style>
+:root{color-scheme:light;--ink:#123e34;--secondary:#45645a;--rule:#cedcd1;--paper:#fffefa;--mint:#e2f2e9;--rust:#8c3415;--peach:#fbe8d9;--serif:Georgia,"Times New Roman",serif}
+*{box-sizing:border-box}
+body{background:#f6f5ef;color:var(--ink);margin:0;font:16px/1.48 system-ui,sans-serif}
+.wrap{width:min(1056px,92%);margin:auto}
+header{background:var(--paper);border-bottom:1px solid var(--rule)}
+header div,footer div,dl div,.row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+header div{padding:15px 0}
+.brand{font:bold 27px var(--serif);letter-spacing:-.045em}
+small,footer,article p,details p{color:var(--secondary);font-size:14px}
+h1,h2,h3,p,dd,dl{margin:0}
+h1,h2,h3{font:normal 32px/1.08 var(--serif);letter-spacing:-.035em;text-wrap:balance}
+h1{font-size:clamp(36px,4.6vw,59px);max-width:22ch;margin:9px 0 14px}
+h3{font-size:27px;margin:10px 0 14px}
+.eyebrow,.flag{display:inline-block;font-size:12px;font-weight:730;text-transform:uppercase;letter-spacing:.095em}
+.eyebrow{color:var(--secondary)}
+.flag,dd{padding:4px 9px;border-radius:5px}
+.flag,.alert{background:var(--peach);color:var(--rust)}
+.intro{display:grid;grid-template-columns:1.85fr 1fr;align-items:center;gap:36px;margin:31px 0}
+.intro>div p{max-width:66ch;font-size:17px}
+aside{background:var(--ink);color:var(--paper);padding:23px 24px;border-radius:16px}
+aside .eyebrow{color:#ffdb99}
+aside h2{font-size:34px;margin:9px 0}
+aside p{font-size:15px;color:#e4f1e9}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:17px;margin:15px 0}
+article{border:1px solid var(--rule);border-radius:15px;background:var(--paper);padding:20px 22px}
+article:last-child{border-color:#cf8d6b}
+time{font-variant-numeric:tabular-nums}
+dl{font-size:15px}
+dl div{border-top:1px solid var(--rule);padding:8px 0}
+dd{background:var(--mint);font-weight:670}
+article p{margin-top:8px}
+.note{border-left:4px solid #b95022;padding:13px 18px;background:#fcf0e4;color:#72341c;border-radius:0 9px 9px 0;margin:15px 0 22px}
+details{border-top:1px solid var(--rule);padding:13px 0}
+summary{cursor:pointer;font-weight:680}
+summary:focus-visible{outline:3px solid #ba6536;outline-offset:3px}
+details p{margin-top:7px;font-size:15px;max-width:95ch}
+footer div{border-top:1px solid var(--rule);padding:16px 0 25px}
+a{color:var(--ink);text-underline-offset:3px}
+@media(max-width:820px){.intro,.pair{grid-template-columns:1fr;gap:14px}.intro{margin:19px 0 24px}aside,article{padding:17px}.intro>div p{font-size:16px}aside h2,h2{font-size:29px}h1{max-width:100%}header .wrap{gap:0 12px}}
+@media screen and (max-width:440px){article .row{align-items:start;flex-direction:column;gap:1px}}
+@media print{
+@page{size:A4;margin:12mm}
+body{background:#fff;font-size:11pt;line-height:1.35}
+.wrap{width:100%}
+header div{padding:0 0 8px}
+.intro,.pair{grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.intro{grid-template-columns:1.6fr 1fr}
+aside,article,.note{border:1px solid var(--rule);padding:11px;break-inside:avoid}
+aside,aside .eyebrow,aside p{background:white;color:var(--ink)}
+article .row{align-items:start;flex-direction:column;gap:1px}
+summary{display:block}
+summary:focus-visible{outline:0}
+h1{font-size:27pt}aside h2,h2,h3{font-size:18pt}
+.intro>div p,dl,article p,small,aside p,details p,footer{font-size:10pt}
+dl div{padding:5px 0}
+details{padding:8px 0}
+details::details-content{display:block;content-visibility:visible}
+.note{margin:9px 0}
+footer div{padding:10px 0 0}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap"><span class="brand">Fieldbook</span><small>BrowserStack Live · 31 December 2026 · UTC</small></div></header>
+<main class="wrap">
+<section class="intro" aria-labelledby="title">
+<div>
+<span class="eyebrow">Direct Chrome launches · Cookie isolation</span>
+<h1 id="title">The cookie was present before a new write.</h1>
+<p>We stopped the first booking and launched Chrome directly again. The second booking already showed the marker on its first check. Cookie persistence was off both times.</p>
+</div>
+<aside aria-label="Decision">
+<span class="eyebrow">Isolation check failed</span>
+<h2>Keep the benchmark on hold.</h2>
+<p>A new booking alone cannot certify a fresh browser profile. The 50-configuration study needs a reliable way to verify that starting condition.</p>
+</aside>
+</section>
+<section aria-labelledby="path">
+<div class="row"><h2 id="path">Two bookings, one boundary</h2><small>Galaxy S25 · Android 15.0 · Normal Chrome · No SIM</small></div>
+<div class="pair">
+<article id="E01">
+<div class="row"><span class="eyebrow">E01 · First booking</span><small>Launch request <time datetime="2026-12-31T09:18:59Z">09:18:59</time></small></div>
+<h3>Seed and reload</h3>
+<dl>
+<div><dt>Before writing</dt><dd>Absent</dd></div>
+<div><dt>After writing</dt><dd>Present</dd></div>
+<div><dt>After reloading</dt><dd>Present</dd></div>
+</dl>
+<p>We left the marker in place through Stop Session. The device catalog returned by <time datetime="2026-12-31T09:21:29Z">09:21:29</time>.</p>
+</article>
+<article id="E02">
+<div class="row"><span class="eyebrow">E02 · Second booking</span><small>Launch request <time datetime="2026-12-31T09:21:40Z">09:21:40</time></small></div>
+<h3>Stop on the first read</h3>
+<dl>
+<div><dt>Before writing</dt><dd class="alert">Present</dd></div>
+<div><dt>After removal</dt><dd>Absent</dd></div>
+<div><dt>After cleanup reload</dt><dd>Absent</dd></div>
+</dl>
+<p>No new marker was set. We verified removal in the active context and confirmed the catalog again by <time datetime="2026-12-31T09:23:35Z">09:23:35</time>.</p>
+</article>
+</div>
+<p class="note"><strong>No browser switch was required.</strong> The earlier Galaxy S25 pair opened Samsung Internet before Chrome and also showed a marker on return. This direct pair used a different cookie name. Neither run establishes the cause or how often this happens.</p>
+</section>
+<details open>
+<summary>What this means for the study</summary>
+<p>Use these bookings to check compatibility. A catalog selection cannot establish who returned, whether the same phone was assigned or whether a profile was new. This run adds no recognition trials or false-link measurements.</p>
+</details>
+<details>
+<summary>Method and cleanup limits</summary>
+<p>We checked one fixed session cookie on the same first-party HTTPS stylesheet. Both launches used the same Live tab and the same device selection. The next launch request was logged 11 seconds after the catalog check. These are operator times. The provider’s reset time is unknown.</p>
+<p>We verified deletion only in the last active browser. Released devices and provider storage were outside the check. No settings changed and no fingerprint was collected.</p>
+</details>
+</main>
+<footer><div class="wrap"><span>Supervised observation · One planned boundary observed</span><a href="cookie-isolation.html">Earlier switched-browser run</a></div></footer>
+</body>
+</html>
