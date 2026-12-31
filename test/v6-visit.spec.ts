@@ -4,6 +4,7 @@ import { release } from "../ops/bundle-v6.mjs";
 import { headers } from "../worker/policy.mjs";
 import { code as validCode, valid as validVisit } from "../worker/v6/validate";
 import { observeReads } from "./observe-reads";
+import { marker } from "../web/v6/preflight";
 
 const host = "fieldbook-v6.example.workers.dev";
 const origin = "https://" + host;
@@ -145,17 +146,27 @@ for(const stage of ["before","during"]){
     let release!:()=>void;
     const gate=new Promise<void>(resolve=>{release=resolve;});
     const {log,unexpected}=await harness(page,{},{waitForCheck:stage==="before"?gate:undefined});
-    if(stage==="during") await page.evaluate(()=>Object.defineProperty(indexedDB,"databases",{
-      value:()=>new Promise(resolve=>Reflect.set(window,"finishCheck",()=>resolve([]))),
-    }));
+    if(stage==="during") await page.evaluate(()=>{
+      const finish: (()=>void)[]=[];
+      Reflect.set(window,"pendingLists",finish);
+      const delay=(name:string)=>()=>new Promise(resolve=>finish.push(()=>resolve(new Proxy([],{
+        get(target,key){
+          if(key==="length") Reflect.get(window,"reads").push(name);
+          return Reflect.get(target,key);
+        },
+      }))));
+      Object.defineProperty(indexedDB,"databases",{value:delay("indexedDB")});
+      Object.defineProperty(caches,"keys",{value:delay("cache")});
+      Object.defineProperty(navigator.serviceWorker,"getRegistrations",{value:delay("serviceWorker")});
+    });
     await send(page);
     await expect.poll(()=>log).toContain("check");
-    if(stage==="during") await page.waitForFunction(()=>Reflect.has(window,"finishCheck"));
+    if(stage==="during") await page.waitForFunction(()=>Reflect.get(window,"pendingLists").length===3);
     const before=await page.evaluate(()=>Reflect.get(window,"reads"));
     expect(before).toEqual(stage==="before"?[]:["cookie"]);
     await page.locator("#cancel").click();
     release();
-    if(stage==="during") await page.evaluate(()=>Reflect.get(window,"finishCheck")());
+    if(stage==="during") await page.evaluate(()=>{for(const finish of Reflect.get(window,"pendingLists")) finish();});
     await page.waitForLoadState("networkidle");
     expect(await page.evaluate(()=>Reflect.get(window,"reads"))).toEqual(before);
     expect(await page.context().cookies()).toEqual([]);
@@ -207,28 +218,41 @@ for(const major of majorCases){
   });
 }
 
-test("missing reload marker and unavailable IndexedDB both appear in the storage stop",async({page})=>{
-  await page.setViewportSize({width:320,height:780});
-  const {log,unexpected}=await harness(page,{marker:"reload",limited:true});
-  await page.evaluate(()=>Object.defineProperty(indexedDB,"databases",{value:async()=>{
-    throw new DOMException("private-canary","SecurityError");
-  }}));
-  await send(page);
-  await expect(page.locator("#result")).toContainText(/storage check stopped/i);
-  expect(log).toEqual(["check"]);
-  expect(await page.evaluate(()=>Reflect.get(window,"reads"))).toEqual(["cookie"]);
-  expect(await page.context().cookies()).toEqual([]);
-  await expect(page.locator("#cleanup")).toBeHidden();
-  await expect(page.locator("#confirm")).toBeHidden();
-  const message=await page.locator("#message").innerText();
-  expect(message).toMatch(/marker/i);
-  expect(message).toMatch(/cookies/i);
-  expect(message).toMatch(/IndexedDB/i);
-  expect(message).toMatch(/unavailable/i);
-  expect(message).not.toMatch(/private-canary|SecurityError|fieldbook_v6_control/i);
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  expect(unexpected).toEqual([]);
-});
+for(const stage of ["first","second"]) for(const occupied of [false,true]){
+  test("missing reload marker and unavailable IndexedDB at "+stage+" inspection, occupied="+occupied,async({page})=>{
+    await page.setViewportSize({width:320,height:780});
+    const {log,unexpected}=await harness(page,{marker:"reload",limited:true});
+    await page.evaluate(()=>Object.defineProperty(indexedDB,"databases",{configurable:true,value:async()=>{
+      throw new DOMException("private-canary","SecurityError");
+    }}));
+    if(stage==="second") await page.evaluate(value=>{document.cookie=value;},marker);
+    const occupy=()=>page.evaluate(()=>localStorage.setItem("other","private-canary"));
+    if(occupied && stage==="first") await occupy();
+    await send(page);
+    if(stage==="second"){
+      await expect(page.locator("#confirm")).toBeVisible();
+      await page.context().clearCookies();
+      await page.evaluate(()=>Object.defineProperty(indexedDB,"databases",{value:async()=>[]}));
+      if(occupied) await occupy();
+      await page.locator("#confirm").click();
+    }
+    await expect(page.locator("#result")).toContainText(/storage check stopped/i);
+    expect(log).toEqual(["check"]);
+    expect(await page.evaluate(()=>Reflect.get(window,"reads"))).toEqual(stage==="first"?["cookie"]:["cookie","cookie"]);
+    expect(await page.context().cookies()).toEqual([]);
+    await expect(page.locator("#cleanup")).toBeHidden();
+    await expect(page.locator("#confirm")).toBeHidden();
+    const message=await page.locator("#message").innerText();
+    expect(message).toMatch(/marker/i);
+    expect(message).toMatch(/cookies/i);
+    expect(message).toMatch(/IndexedDB/i);
+    expect(message).toMatch(/unavailable/i);
+    expect(/unexpected.*local storage/i.test(message)).toBe(occupied);
+    expect(message).not.toMatch(/private-canary|SecurityError|fieldbook_v6_control/i);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    expect(unexpected).toEqual([]);
+  });
+}
 
 test("pre-existing state is untouched and never reclassified as clean",async({page})=>{
   const {log,unexpected}=await harness(page);

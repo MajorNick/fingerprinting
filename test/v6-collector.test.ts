@@ -170,6 +170,27 @@ test("missing reload marker and unavailable IndexedDB stop before measurement or
   expect(hint).not.toHaveBeenCalled();
 });
 
+test.each(["first","second"])("marker and occupied storage on the %s inspection stop together",async stage=>{
+  vi.stubGlobal("indexedDB",{});
+  if(stage==="first") vi.stubGlobal("localStorage",{length:1});
+  else cookies=marker;
+  const requests=server({marker:"reload",limited:true});
+  const confirmLimited=vi.fn(async()=>{
+    cookies="";
+    vi.stubGlobal("localStorage",{length:1});
+    vi.stubGlobal("indexedDB",{databases:async()=>[]});
+    return true;
+  });
+  await expect(visit(ticket,consent,options({confirmLimited}))).rejects.toMatchObject({
+    reason:"marker",checks:{cookies:"empty",local:"unexpected",indexedDB:"unavailable"},
+  });
+  expect(confirmLimited).toHaveBeenCalledTimes(stage==="first"?0:1);
+  expect(requests.map(r=>r.path)).toEqual(["/v6/check"]);
+  expect(reads).toEqual(stage==="first"?["cookie"]:["cookie","cookie"]);
+  expect(writes).toEqual([]);
+  expect(hint).not.toHaveBeenCalled();
+});
+
 test("reload requires a sole, exact marker and never replaces it",async()=>{
   const requests=server({marker:"reload"});
   for(const existing of ["",marker+"2","other=1; "+marker,marker+"; "+marker]){
@@ -254,6 +275,30 @@ test("deadline covers import, preserves completed fields and freezes late promis
   expect(result.observation.fields.androidMajor).toEqual({status:"timeout"});
 });
 
+test.each(["indexedDB","cache","serviceWorker"])("cancellation prevents reading the late %s list",async name=>{
+  const abort=controller();
+  const requests=server();
+  const late=deferred<unknown[]>();
+  const pendingList=vi.fn(()=>late.promise);
+  if(name==="indexedDB") vi.stubGlobal("indexedDB",{databases:pendingList});
+  if(name==="cache") vi.stubGlobal("caches",{keys:pendingList});
+  if(name==="serviceWorker") api.serviceWorker={controller:null,getRegistrations:pendingList};
+  const pending=visit(ticket,consent,options({signal:abort.signal}));
+  await vi.waitFor(()=>expect(pendingList).toHaveBeenCalledOnce());
+  abort.abort();
+  await expect(pending).rejects.toThrow();
+  const lengthRead=vi.fn();
+  late.resolve(new Proxy([], {get(target,key){
+    if(key==="length") lengthRead();
+    return Reflect.get(target,key);
+  }}));
+  await new Promise(resolve=>realTimeout(resolve,0));
+  expect(lengthRead).not.toHaveBeenCalled();
+  expect(requests.map(r=>r.path)).toEqual(["/v6/check"]);
+  expect(reads).toEqual(["cookie"]);
+  expect(writes).toEqual([]);
+});
+
 test("cancellation prevents reading a late Android hint or delivering an observation",async()=>{
   const abort=controller();
   const requests=server();
@@ -303,6 +348,21 @@ test("limited confirmation cannot cover newly occupied storage or upgrade missin
   }}));
   expect(requests.map(r=>r.path)).toEqual(["/v6/check","/v6/check","/v6/visits"]);
   expect(requests[2].body.quality.storage.indexedDB).toBe("unavailable");
+});
+
+test("a previously unavailable store becoming occupied must still block confirmation", async()=>{
+  vi.stubGlobal("indexedDB",{});
+  const requests=server({limited:true});
+  const confirmLimited=async()=>{
+    vi.stubGlobal("indexedDB",{databases:async()=>[{}]});
+    return true;
+  };
+  await expect(visit(ticket,consent,options({confirmLimited}))).rejects.toMatchObject({
+    reason:"unexpected",checks:{indexedDB:"unexpected"},
+  });
+  expect(reads).toEqual(["cookie","cookie"]);
+  expect(writes).toEqual([]);
+  expect(requests.map(r=>r.path)).toEqual(["/v6/check"]);
 });
 
 test("an approval after expiry leaves no marker, optional hint or delivery", async () => {

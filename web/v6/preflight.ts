@@ -9,7 +9,8 @@ function cookieState(): State {
   return raw === "" ? "empty" : raw === marker ? "expected_marker_only" : "unexpected";
 }
 
-function listState(value: unknown): State {
+function listState(value: unknown, signal: AbortSignal): State {
+  signal.throwIfAborted();
   if (!Array.isArray(value)) return "unavailable";
   return value.length === 0 ? "empty" : "unexpected";
 }
@@ -25,13 +26,13 @@ async function inspect(signal: AbortSignal): Promise<StorageChecks> {
     cookies: cookieState,
     local: () => storageState(localStorage),
     session: () => storageState(sessionStorage),
-    indexedDB: async () => listState(await indexedDB.databases()),
-    cache: async () => listState(await caches.keys()),
+    indexedDB: async () => listState(await indexedDB.databases(), signal),
+    cache: async () => listState(await caches.keys(), signal),
     serviceWorker: async (): Promise<State> => {
       const sw = navigator.serviceWorker;
       const controller = sw.controller;
       if (controller) return "unexpected";
-      const result = listState(await sw.getRegistrations());
+      const result = listState(await sw.getRegistrations(), signal);
       return controller !== null && result === "empty" ? "unavailable" : result;
     },
   };
@@ -69,19 +70,23 @@ export async function preflight(profile: Profile, signal: AbortSignal, check: ()
   const result = await inspect(signal);
   check();
   const initial = profile.marker === "fresh" ? "empty" : "expected_marker_only";
-  if (Object.values(result).includes("unexpected")) throw new StorageStop(result, "unexpected");
-  if (result.cookies !== initial) throw new StorageStop(result, "marker");
+  function verifyStorage() {
+    // A missing reload marker can look empty even when another store is occupied.
+    if (result.cookies !== initial) throw new StorageStop(result, "marker");
+    if (Object.values(result).includes("unexpected")) throw new StorageStop(result, "unexpected");
+  }
+  verifyStorage();
   if (Object.values(result).includes("unavailable")) {
     if (!profile.limited || !await confirm()) throw new StorageStop(result, "unavailable");
     check();
-    // A manual confirmation is unbounded. Keep the less certain of the two inspections.
+    // Recheck after confirmation. A new conflict must stop the visit, and a clean
+    // second check cannot erase an earlier unavailable category.
     const current = await inspect(signal);
     check();
-    if (Object.values(current).includes("unexpected")) throw new StorageStop(current, "unexpected");
-    if (current.cookies !== initial) throw new StorageStop(current, "marker");
     for (const name of stores) {
-      if (current[name] === "unavailable") result[name] = "unavailable";
+      if (result[name] !== "unavailable" || current[name] === "unexpected") result[name] = current[name];
     }
+    verifyStorage();
   }
   check();
   try {
