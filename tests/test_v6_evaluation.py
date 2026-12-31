@@ -10,6 +10,75 @@ from unittest.mock import patch
 
 
 class PanelTests(unittest.TestCase):
+    def test_attempt_denominators_exclude_withdrawals_and_propagate_unknowns(self):
+        from ops.v6.rehearsal import rehearse, sample, run
+        interrupted = rehearse("android", "interrupted")
+        self.assertEqual(interrupted["coverage"]["attempted"], 5)
+        self.assertEqual(interrupted["coverage"]["issued"], 6)
+        self.assertEqual(interrupted["coverage"]["attempts_unknown"], 1)
+        rows = sample("android", "complete")
+        for step in "SRP":
+            rows["B02-"+step] = dict(status="withdrawn")
+        rows["B05-P"] = dict(status="cancelled", issued=True, attempted=None)
+        report = run("android", rows)
+        coverage = report["coverage"]
+        self.assertEqual(coverage["dispositions"]["withdrawn"], 3)
+        self.assertEqual(coverage["issued"], 45)
+        self.assertEqual(coverage["attempted"], 44)
+        self.assertEqual(coverage["attempts_unknown"], 1)
+        full = report["views"]["full"]["methods"]["C4M"]
+        self.assertEqual(full["issued"], 14)
+        self.assertEqual(full["attempted"], 13)
+        self.assertEqual(full["attempts_unknown"], 1)
+        self.assertGreater(full["selected"], 0)
+        self.assertIsNone(full["selected_per_attempt"])
+        for source in (report["positions"], full["cases"]):
+            self.assertIsNone(source["B02-P"]["issued"])
+            self.assertIsNone(source["B02-P"]["attempted"])
+            self.assertIs(source["B05-P"]["issued"], True)
+            self.assertIsNone(source["B05-P"]["attempted"])
+        rows["B05-P"]["attempted"] = False
+        resolved = run("android", rows)["views"]["full"]["methods"]["C4M"]
+        self.assertEqual(resolved["attempts_unknown"], 0)
+        self.assertEqual(resolved["selected_per_attempt"], full["selected"]/13)
+
+    def test_attempt_stages_require_explicit_consistent_evidence(self):
+        from ops.v6.rehearsal import sample, run
+        rows = sample("android", "complete")
+        accepted = rows["B01-P"]
+        absent = dict(status="interrupted", issued=True, attempted=None)
+        bad = [{k: v for k, v in row.items() if k != field}
+               for row in (accepted, absent) for field in ("issued", "attempted")]
+        bad.extend([dict(accepted, attempted=False), dict(accepted, issued=False),
+                    dict(accepted, attempted=None), dict(accepted, attempted=1),
+                    dict(absent, issued=1), dict(absent, attempted="unknown"),
+                    dict(absent, issued=False), dict(absent, issued=False, attempted=True),
+                    dict(absent, status="storage_rejected", attempted=False),
+                    dict(absent, status="collection_failed"), dict(absent, hidden=True),
+                    dict(absent, status="declined", attempted=True),
+                    dict(absent, status="not_attempted", attempted=True),
+                    dict(absent, status="missed_window", attempted=False),
+                    dict(absent, status="withdrawn")])
+        for i, row in enumerate(bad):
+            rows["B01-P"] = row
+            with self.subTest(index=i), self.assertRaises(ValueError):
+                run("android", rows)
+
+    def test_malformed_query_stage_cannot_restore_an_unresolved_rate(self):
+        from ops.v6.rehearsal import rehearse
+        from study.v6.metrics import summarize
+        cases = rehearse("android", "interrupted")["views"]["full"]["methods"]["C4M"]["cases"]
+        unknown = cases["B05-P"]
+        for key in ("issued", "attempted"):
+            cases["B05-P"] = {k: v for k, v in unknown.items() if k != key}
+            with self.subTest(omitted=key), self.assertRaises(ValueError):
+                summarize(cases)
+        for extra in (dict(issued=False), dict(issued=None), dict(attempted="unknown"),
+                      dict(attempted=0), dict(issued=1), dict(reason="storage_rejected", attempted=False)):
+            cases["B05-P"] = dict(unknown, **extra)
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                summarize(cases)
+
     def test_complete_android_does_not_claim_real_evidence(self):
         result = subprocess.run([sys.executable, "-m", "ops.v6", "rehearse", "--panel", "android",
                                  "--scenario", "complete"], capture_output=True, text=True)
@@ -97,9 +166,9 @@ class PanelTests(unittest.TestCase):
         self.assertFalse(data["complete"])
         self.assertEqual(data["decision"]["illustration"], "inconclusive")
         rows = sample("android", "complete")
-        rows["B01-R"] = dict(status="collection_failed")
-        rows["B05-P"] = dict(status="collection_failed")
-        rows["B03-S"] = dict(status="private_unavailable")
+        rows["B01-R"] = dict(status="collection_failed", issued=True, attempted=True)
+        rows["B05-P"] = dict(status="collection_failed", issued=True, attempted=True)
+        rows["B03-S"] = dict(status="private_unavailable", issued=False, attempted=False)
         data = run("android", rows)
         self.assertFalse(data["complete"])
         self.assertFalse(data["baseline_complete"])
@@ -111,7 +180,7 @@ class PanelTests(unittest.TestCase):
         self.assertFalse(full["complete_gallery"])
         self.assertEqual(full["correct"] + full["wrong"] + full["unknown"], full["eligible"])
         self.assertFalse(data["folds"]["B"]["available"])
-        empty = run("android", {p: dict(status="not_attempted") for p in rows})
+        empty = run("android", {p: dict(status="not_attempted", issued=False, attempted=False) for p in rows})
         self.assertIsNone(empty["views"]["full"]["methods"]["C4"]["correct_rate"])
         self.assertEqual(empty["stability"]["P"]["C4"]["unavailable"], 15)
         self.assertIsNone(empty["stability"]["P"]["C4"]["same_comparable"])
@@ -308,7 +377,7 @@ class PanelTests(unittest.TestCase):
     def test_private_bands_keep_all_rivals_and_unbanded_positions(self):
         from ops.v6.rehearsal import sample, run
         rows = sample("android", "complete")
-        rows["B05-P"] = dict(status="interrupted")
+        rows["B05-P"] = dict(status="interrupted", issued=True, attempted=None)
         rows["B02-P"]["at"] = rows["B02-S"]["at"] + 601
         rows["B01-P"]["consent"]["androidMajor"] = False
         rows["B01-P"]["observation"]["fields"]["androidMajor"] = dict(status="skipped")

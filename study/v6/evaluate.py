@@ -65,7 +65,7 @@ def _method(method, visits, pools, model):
         else:
             readable = sum(bool(x.key(method)) for x in candidates.values())
         cases[p] = dict(actual=len(candidates), intended=intended, readable=readable,
-                        gallery_complete=readable == intended, attempted=visit.attempted,
+                        gallery_complete=readable == intended, issued=visit.issued, attempted=visit.attempted,
                         selected=None, reason=visit.status, outcome="excluded")
         if not visit.eligible:
             continue

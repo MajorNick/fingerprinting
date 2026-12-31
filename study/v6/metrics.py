@@ -3,6 +3,7 @@ from collections import Counter
 from itertools import combinations
 from math import comb
 
+from ops.v6.adjudicate import check_stage
 from .types import check
 
 
@@ -55,23 +56,36 @@ def transitions(before, after):
     return dict(changes, matrix=dict(matrix), counts={k: len(v) for k, v in changes.items()})
 
 
+def _activity(rows):
+    """Count positions once. A withdrawal has no stage and contributes to none of these counts."""
+    return dict(issued=sum(row["issued"] is True for row in rows),
+                attempted=sum(row["attempted"] is True for row in rows),
+                attempts_unknown=sum(row["issued"] is True and row["attempted"] is None for row in rows))
+
+
 def summarize(cases):
+    for case in cases.values():
+        check("issued" in case and "attempted" in case)
+        check_stage(case["reason"], case["issued"], case["attempted"])
+        check(case["attempted"] is True or case["outcome"] == "excluded")
     counts = Counter(c["outcome"] for c in cases.values())
     reasons = Counter(c["reason"] for c in cases.values() if c["outcome"] == "unknown")
     correct, wrong, unknown = (counts[k] for k in ("correct", "wrong", "unknown"))
     planned, selected = len(cases), correct+wrong
     eligible = planned-counts["excluded"]
-    attempted = sum(c["attempted"] for c in cases.values())
+    activity = _activity(cases.values())
     comparable = sum(c["reason"] in ("unique", "tie", "no_match", "threshold", "margin")
                      and c["outcome"] != "excluded" for c in cases.values())
-    check(selected+unknown == eligible <= attempted <= planned and selected <= comparable)
-    return dict(planned=planned, attempted=attempted, eligible=eligible, comparable=comparable,
+    check(selected+unknown == eligible <= activity["attempted"] <= activity["issued"] <= planned
+          and selected <= comparable)
+    per_attempt = None if activity["attempts_unknown"] else rate(selected, activity["attempted"])
+    return dict(planned=planned, **activity, eligible=eligible, comparable=comparable,
                 missing=planned-comparable, excluded=planned-eligible,
                 unresolved=sum(c["reason"] == "clock_unresolved" for c in cases.values()),
                 correct=correct, wrong=wrong, unknown=unknown, reasons=dict(reasons),
                 selected=selected, correct_rate=rate(correct, eligible), wrong_rate=rate(wrong, eligible),
                 unknown_rate=rate(unknown, eligible), wrong_per_selected=rate(wrong, selected),
-                selected_per_attempt=rate(selected, attempted), selected_per_comparable=rate(selected, comparable),
+                selected_per_attempt=per_attempt, selected_per_comparable=rate(selected, comparable),
                 coverage=rate(comparable, planned), complete_gallery=bool(cases) and
                 all(c["gallery_complete"] for c in cases.values()), cases=cases)
 
@@ -121,7 +135,7 @@ def coverage(visits, android):
     statuses = Counter(v.status for v in visits.values())
     comparable = sum(v.reading is not None and v.reading.complete for v in visits.values())
     eligible = sum(v.eligible for v in visits.values())
-    result = dict(planned=len(visits), attempted=sum(v.attempted for v in visits.values()),
+    result = dict(planned=len(visits), **_activity(positions.values()),
                   eligible=eligible, comparable=comparable, excluded=len(visits)-eligible,
                   missing=len(visits)-comparable, unresolved=statuses["clock_unresolved"],
                   limited=sum(v.limited for v in visits.values()), dispositions=dict(statuses))

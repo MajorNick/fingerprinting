@@ -75,6 +75,7 @@ class ReturnWindow(unittest.TestCase):
         self.assertIsNone(self.op("status")["return_window"])
         visit = self.finish()
         self.assertEqual(visit["status"], "missed_window")
+        self.assertIs(visit["issued"], False)
         self.assertFalse(visit["attempted"])
 
     def test_handoff_estimates_and_three_independent_clocks(self):
@@ -348,7 +349,7 @@ class ReturnWindow(unittest.TestCase):
         self.demo.sql("revoke")
         with self.assertRaises(ValueError):
             self.op("reconcile", snapshot=self.demo.snapshot(), status="missed_window")
-        self.op("reconcile", snapshot=self.demo.snapshot(), status="cancelled")
+        self.op("reconcile", snapshot=self.demo.snapshot(), status="cancelled", attempted=False)
         self.assertEqual(self.finish()["status"], "cancelled")
 
     def test_ticket_expires_mid_visit_without_erasing_a_signed_return(self):
@@ -428,6 +429,7 @@ class ReturnWindow(unittest.TestCase):
             self.op("issue")
         visit = self.finish()
         self.assertEqual(visit["status"], "expired")
+        self.assertIs(visit["issued"], True)
         self.assertFalse(visit["attempted"])
 
     def test_expired_ticket_is_not_transferred(self):

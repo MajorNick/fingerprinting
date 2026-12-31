@@ -7,6 +7,7 @@ import tty
 from ops import require
 from ops.v5.storage import MAX_REQUEST, decode
 from . import storage
+from .adjudicate import AMBIGUOUS
 
 
 def question(label, hidden=False):
@@ -82,7 +83,7 @@ def form(home, action, ask=question):
     if action in ("verify-intake", "verify-issue", "verify-cleanup", "check-window"):
         return dict(snapshot=proof())
     if action == "reconcile":
-        status = ask("Disposition (accepted, expired_unused or reason for non-use)")
+        status = ask("Disposition (accepted, expired_unused or reason for non-delivery)")
         packet = dict(status=status)
         if status == "accepted":
             with storage.locked(home):
@@ -97,7 +98,15 @@ def form(home, action, ask=question):
                            teardown=confirm("Required private teardown verified or inapplicable"))
             packet.update(delivery=delivery, receipt=receipt, context=context)
         elif status == "expired_unused":
-            packet.update(not_started=confirm("No measurement attempt began"))
+            packet.update(not_started=confirm("Neither consented storage checks nor measurement began"))
+        elif status in AMBIGUOUS:
+            with storage.locked(home):
+                state = storage.load(home)
+                require(state and state["phase"] in ("issued", "ready", "uncertain"))
+            if state["phase"] != "issued":
+                answer = ask("Did consented storage checks or measurement begin (yes/no/unknown)")
+                require(answer in ("yes", "no", "unknown"))
+                packet.update(attempted=None if answer == "unknown" else answer == "yes")
         elif status == "storage_rejected":
             reason = ask("Storage failure (unexpected, unavailable, marker or unverified)")
             checks = ask("Flagged categories only (cookies local session indexedDB cache serviceWorker)").split()

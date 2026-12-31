@@ -8,7 +8,8 @@ from .protocol import positions
 ABSENT = ("collection_failed", "private_unavailable", "storage_rejected", "continuity_lost",
           "declined", "withdrawn", "unavailable_configuration", "not_attempted", "cancelled",
           "launch_failed", "expired", "interrupted", "missed_window")
-ATTEMPTED = ("accepted", "collection_failed", "storage_rejected", "continuity_lost", "cancelled")
+PROCEDURE_STARTED = ("accepted", "collection_failed", "storage_rejected")
+AMBIGUOUS = ("continuity_lost", "cancelled", "interrupted", "expired")
 MIN_GAP, MAX_GAP = 30, 600
 
 
@@ -19,7 +20,8 @@ def preflight(endpoint):
 @dataclass(frozen=True, slots=True)
 class Visit:
     status: str
-    attempted: bool
+    issued: bool | None
+    attempted: bool | None
     at: int | None = None
     reading: Reading | None = None
     limited: bool = False
@@ -36,7 +38,7 @@ class Visit:
         band = None
         if self.elapsed is not None and MIN_GAP <= self.elapsed <= MAX_GAP:
             band = "30–299" if self.elapsed < 300 else "300–600"
-        return dict(status=self.status, attempted=self.attempted, eligible=self.eligible,
+        return dict(status=self.status, issued=self.issued, attempted=self.attempted, eligible=self.eligible,
                     comparable=bool(self.reading and self.reading.complete), band=band,
                     visibility="limited" if self.limited else "strict" if self.states else None,
                     phase=self.phase, unavailable_storage=list(self.unavailable_storage),
@@ -97,6 +99,29 @@ def strictly_ordered(visits):
     return all(a < b for a, b in zip(times, times[1:]))
 
 
+def check_stage(status, issued, attempted):
+    """An unknown start is possible only after issue. Withdrawal erases both fields."""
+    if status == "withdrawn":
+        check(issued is None and attempted is None)
+        return
+    check(type(issued) is bool and (type(attempted) is bool or attempted is None))
+    # Adjudicated exclusions and comparison outcomes also require a delivered visit.
+    if status not in ABSENT or status in PROCEDURE_STARTED:
+        check(issued and attempted is True)
+    elif not issued or status not in AMBIGUOUS:
+        check(attempted is False)
+    if status == "missed_window":
+        check(not issued)
+    if status == "expired":
+        check(issued)
+
+
+def disposition(status, *, issued, attempted):
+    check(status == "accepted" or status in ABSENT and status != "withdrawn")
+    check_stage(status, issued, attempted)
+    return dict(status=status, issued=issued, attempted=attempted)
+
+
 def adjudicate(panel, rows, build, scope, *, diagnostic=False):
     planned = positions(panel)
     closed(rows, planned)
@@ -105,11 +130,19 @@ def adjudicate(panel, rows, build, scope, *, diagnostic=False):
     for p, (plan, step) in planned.items():
         row = rows[p]
         check(type(row) is dict)
-        if row.get("status") in ABSENT:
+        if row.get("status") == "withdrawn":
             closed(row, ("status",))
-            visits[p] = Visit(row["status"], row["status"] in ATTEMPTED)
+            visits[p] = Visit("withdrawn", None, None)
             continue
-        closed(row, ("status", "at", "build", "scope", "context", "consent", "quality", "observation"))
+        keys = ("status", "issued", "attempted")
+        if row.get("status") == "accepted":
+            keys += ("at", "build", "scope", "context", "consent", "quality", "observation")
+        closed(row, keys)
+        check_stage(row["status"], row["issued"], row["attempted"])
+        if row["status"] in ABSENT:
+            check(row["status"] != "missed_window" or step == "P")
+            visits[p] = Visit(**row)
+            continue
         check(row["status"] == "accepted" and row["build"] == build and row["scope"] == scope)
         at, context, consent = row["at"], row["context"], row["consent"]
         check(type(at) is int and at > 0)
@@ -126,7 +159,8 @@ def adjudicate(panel, rows, build, scope, *, diagnostic=False):
             status = "collection_failed"
         start = visits.get(plan["slot"]+"-S")
         gap = at - start.at if step == "P" and start and start.at else None
-        visits[p] = Visit(status, True, at, reading if status == "accepted" else None, limited, gap,
+        visits[p] = Visit(status, row["issued"], row["attempted"], at,
+                          reading if status == "accepted" else None, limited, gap,
                           tuple(fields[k]["status"] for k in FIELDS), quality["phase"],
                           tuple(k for k in sorted(quality["storage"]) if quality["storage"][k] == "unavailable"))
     return visits

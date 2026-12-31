@@ -12,7 +12,8 @@ from ops.v5.storage import decode, publish
 from study.v6 import limits
 from study.v6.types import STORAGE, closed
 from . import intake, storage, timing
-from .adjudicate import ABSENT, adjudicate, check_context, matches_device_version, strictly_ordered
+from .adjudicate import (AMBIGUOUS, PROCEDURE_STARTED, adjudicate, check_context, disposition,
+                         matches_device_version, strictly_ordered)
 from .protocol import digest, manifest, policy
 
 ACTIONS = ("prepare", "verify-intake", "begin", "unavailable", "issue", "sql", "verify-issue", "reveal", "bindings",
@@ -108,7 +109,7 @@ def _checkpoint_status(state, now):
     # counts as finalized, including skips and whole unavailable bookings.
     planned = state["planned"]
     finalized = sum(len(r["visits"]) for r in state["schedule"][:state["cursor"]])
-    rows = {p: state["records"][p] if i < finalized else dict(status="not_attempted")
+    rows = {p: state["records"][p] if i < finalized else disposition("not_attempted", issued=False, attempted=False)
             for i, p in enumerate(planned)}
     args = (state["panel"], rows, state["release"]["build"], state["binding"])
     if checkpoint is None:
@@ -266,7 +267,7 @@ def _start(state, packet, now, unavailable):
             require(all(type(v) is str and 0 < len(v) <= 80 for v in actual.values()))
         state["bookings"][slot] = dict(packet, at=now)
         for step in plan["visits"]:
-            state["records"][slot+"-"+step] = dict(status=reason)
+            state["records"][slot+"-"+step] = disposition(reason, issued=False, attempted=False)
         state["cursor"] += 1
         _pause_on_restriction(state)
         return
@@ -305,6 +306,37 @@ def _audit_booking(state, snapshot, now):
     return verified
 
 
+def _non_delivery(state, packet, item):
+    """Revocation establishes non-delivery. Only the operator can resolve an ambiguous start."""
+    status, snapshot = packet["status"], packet["snapshot"]
+    verified = state["phase"] != "issued"
+    if status == "expired_unused":
+        closed(packet, ("status", "snapshot", "not_started"))
+        require(packet["not_started"] is True and snapshot["at"] >= item["ticket"]["valid_until"]
+                and state["phase"] != "uncertain")
+        return False
+    if status == "expired":
+        require(snapshot["at"] >= item["ticket"]["valid_until"])
+    if verified and status in AMBIGUOUS:
+        closed(packet, ("status", "snapshot", "attempted"))
+        return packet["attempted"]
+    require(verified or status not in PROCEDURE_STARTED)
+    if status == "storage_rejected" and "storage_stop" in packet:
+        closed(packet, ("status", "snapshot", "storage_stop"))
+        stop = packet["storage_stop"]
+        closed(stop, ("reason", "checks"))
+        labels = stop["checks"]
+        require(stop["reason"] in ("unavailable", "unexpected", "marker", "unverified")
+                and type(labels) is list and all(label in STORAGE for label in labels)
+                and len(set(labels)) == len(labels) and (labels or stop["reason"] == "unverified"))
+        p = item["position"]
+        booking = state["bookings"][p.split("-")[0]]
+        booking.setdefault("storage_stops", {})[p] = stop
+    else:
+        closed(packet, ("status", "snapshot"))
+    return status in PROCEDURE_STARTED
+
+
 def _reconcile(state, packet, now):
     require(state["phase"] in ("issued", "ready", "uncertain"))
     item = state["issues"][-1]
@@ -316,6 +348,7 @@ def _reconcile(state, packet, now):
     if item.get("receipt_mismatch"):
         require(status == "accepted" and packet.get("delivery") == "confirmed")
     if status == "accepted":
+        attempted = True
         closed(packet, ("status", "snapshot", "context", "receipt", "delivery"))
         require("record" in match and state["phase"] in ("ready", "uncertain"))
         context = packet["context"]
@@ -338,23 +371,7 @@ def _reconcile(state, packet, now):
                     context=context, delivery=packet["delivery"])
     else:
         require("record" not in match and match["revoked_at"] is not None)
-        if status == "expired_unused":
-            closed(packet, ("status", "snapshot", "not_started"))
-            require(packet["not_started"] is True and snapshot["at"] >= ticket["valid_until"]
-                    and state["phase"] != "uncertain")
-        elif status == "storage_rejected" and "storage_stop" in packet:
-            closed(packet, ("status", "snapshot", "storage_stop"))
-            stop = packet["storage_stop"]
-            closed(stop, ("reason", "checks"))
-            labels = stop["checks"]
-            require(stop["reason"] in ("unavailable", "unexpected", "marker", "unverified")
-                    and type(labels) is list and all(label in STORAGE for label in labels)
-                    and len(set(labels)) == len(labels) and (labels or stop["reason"] == "unverified"))
-            booking = state["bookings"][p.split("-")[0]]
-            booking.setdefault("storage_stops", {})[p] = stop
-        else:
-            closed(packet, ("status", "snapshot"))
-            require(status in ABSENT and status not in ("withdrawn", "missed_window"))
+        attempted = _non_delivery(state, packet, item)
         item.update(state="expired_unused" if status == "expired_unused" else "revoked",
                     revoked_at=match["revoked_at"])
     if p.endswith("-P"):
@@ -363,7 +380,7 @@ def _reconcile(state, packet, now):
         if status == "expired_unused":
             status = "expired"
     if status != "expired_unused":
-        state["records"][p] = dict(status=status)
+        state["records"][p] = disposition(status, issued=True, attempted=attempted)
     item.pop("revoking", None)
     state.update(phase="booking", code=None, deletion_due=True)
 
@@ -381,7 +398,7 @@ def _import(state, packet, now):
         require(p.startswith(slot+"-") and item["state"] in ("accepted", "expired_unused", "revoked"))
         if item["state"] == "accepted":
             record = source[item["ticket"]["digest"]]["record"]
-            state["records"][p] = dict(intake.remask(state, record), context=item["context"])
+            state["records"][p].update(intake.remask(state, record), context=item["context"])
     booking = state["bookings"][slot]
     booking.update(catalog=True, contexts_closed=True, marker_cleanup=packet["marker_cleanup"],
                    imported=digest({s:state["records"][slot+"-"+s] for s in plan["visits"]}))
@@ -411,7 +428,7 @@ def _close(state, packet):
     require(state["phase"] == "idle" and type(packet["incomplete"]) is bool and not intake.pending(state))
     require(packet["incomplete"] or (not state["interrupted"] and _current(state) is None))
     for p in state["planned"]:
-        state["records"].setdefault(p, dict(status="not_attempted"))
+        state["records"].setdefault(p, disposition("not_attempted", issued=False, attempted=False))
     if state["gallery"] and not state["interrupted"]:
         require(state["gallery"] == _gallery(state))
     require(not _marker_unknown(state))
@@ -589,14 +606,15 @@ def operate(home, action, packet, *, now=None, mock_release=None):
             elif action == "skip":
                 closed(packet, ("status",))
                 position = _next(state)
-                require(state["phase"] == "booking" and position and packet["status"] in ABSENT
-                        and packet["status"] not in ("withdrawn", "collection_failed"))
+                require(state["phase"] == "booking" and position)
+                prior = [i for i in intake.pending(state) if i["position"] == position]
+                require(all(i["state"] == "expired_unused" for i in prior))
                 if packet["status"] == "missed_window":
                     require(position.endswith("-P") and "return_clock" in state
                             and timing.window(state, now)["state"] == "closed")
                 if position.endswith("-P"):
                     state.pop("return_clock", None)
-                state["records"][position] = packet
+                state["records"][position] = disposition(packet["status"], issued=bool(prior), attempted=False)
             elif action == "import-booking":
                 _import(state, packet, now)
             elif action == "checkpoint":

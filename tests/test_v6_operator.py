@@ -597,6 +597,11 @@ class Operator(unittest.TestCase):
         report = json.loads((self.home/"analysis.json").read_text())
         self.assertEqual(report["coverage"]["dispositions"]["withdrawn"], 3)
         self.assertEqual(report["coverage"]["eligible"], 0)
+        self.assertEqual(report["coverage"]["issued"], 0)
+        self.assertEqual(report["coverage"]["attempted"], 0)
+        self.assertEqual(report["coverage"]["attempts_unknown"], 0)
+        self.assertIsNone(report["positions"]["B01-S"]["issued"])
+        self.assertIsNone(report["positions"]["B01-S"]["attempted"])
 
     def test_prior_withdrawal_preserves_current_import_barrier_at_each_handoff(self):
         from contextlib import closing
@@ -624,7 +629,8 @@ class Operator(unittest.TestCase):
                     self.assertBlocked(demo.sql, "cleanup")
                     if phase in ("issued", "ready"):
                         demo.sql("revoke")
-                        demo.op("reconcile", status="interrupted", snapshot=demo.snapshot())
+                        stage = dict(attempted=None) if phase == "ready" else {}
+                        demo.op("reconcile", status="interrupted", snapshot=demo.snapshot(), **stage)
                     while demo.op("status")["next"]:
                         demo.op("skip", status="not_attempted")
                     demo.import_booking()
@@ -1084,7 +1090,8 @@ class Operator(unittest.TestCase):
         key = self.read()["issues"][-1]["ticket"]["digest"]
         self.db.execute("DELETE FROM tickets WHERE digest=?", (key,))
         self.sql("revoke")
-        self.assertBlocked(self.run_op, "reconcile", status="interrupted", snapshot=self.demo.snapshot())
+        self.assertBlocked(self.run_op, "reconcile", status="interrupted", attempted=None,
+                           snapshot=self.demo.snapshot())
         self.assertEqual(self.run_op("status")["phase"], "uncertain")
         self.assertBlocked(self.run_op, "issue")
 
@@ -1110,5 +1117,8 @@ class Operator(unittest.TestCase):
         report = json.loads((self.home/"analysis.json").read_text())
         self.assertEqual(report["booking_review"]["B01"]["storage_stops"], {"B01-S": detail})
         self.assertEqual(report["positions"]["B01-S"]["status"], "storage_rejected")
+        self.assertIs(report["positions"]["B01-S"]["attempted"], True)
+        self.assertEqual(report["coverage"]["issued"], 1)
+        self.assertEqual(report["coverage"]["attempted"], 1)
         self.assertNotIn("private-canary", json.dumps(report))
         self.assertEqual(report["coverage"]["eligible"], 0)

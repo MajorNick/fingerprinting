@@ -84,6 +84,6 @@ def verify(home, state, packet, now):
         for p in state["planned"]:
             row = state["records"].get(p)
             if row and row["status"] == "accepted" and "observation" not in row:
-                state["records"][p] = dict(status="interrupted")
+                row["status"] = "interrupted"
     state["phase"] = "idle"
     return False

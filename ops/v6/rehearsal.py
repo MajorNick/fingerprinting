@@ -22,7 +22,8 @@ def sample(panel, scenario):
     for p, (plan, step) in positions(panel).items():
         i, slot = plan["order"], plan["slot"]
         if scenario == "interrupted" and (i > 2 or i == 2 and step == "P"):
-            rows[p] = dict(status="continuity_lost" if i == 2 else "not_attempted")
+            rows[p] = (dict(status="continuity_lost", issued=True, attempted=None) if i == 2
+                       else dict(status="not_attempted", issued=False, attempted=False))
             continue
         cluster = next((g[0] for g in COLLISION_CLASSES if slot in g), slot) if android else slot
         other = cluster if android else plan["pair"]
@@ -44,7 +45,8 @@ def sample(panel, scenario):
         if step == "R":
             storage["cookies"] = "expected_marker_only"
         rows[p] = dict(
-            status="accepted", at=1000*i+dict(S=0, R=15, P=60 if i%2 else 330, H=0)[step],
+            status="accepted", issued=True, attempted=True,
+            at=1000*i+dict(S=0, R=15, P=60 if i%2 else 330, H=0)[step],
             context=dict(mode=plan["start"] if step in "SR" else "private", continuity=True,
                          teardown=True, model=plan["model"], browser=plan["browser"], version=plan["major"]+".0"),
             build=BUILD, scope=SCOPE, consent=dict(accepted=True, revision="study-v6", androidMajor=android),
