@@ -1,0 +1,7 @@
+slot,manufacturer,model,android,sim,browser,mode,role
+F01,Samsung,Galaxy S25,15.0,none,Chrome,normal,first_after_clear
+F02,Samsung,Galaxy S25,15.0,none,Chrome,normal,repeat_selection
+F03,Samsung,Galaxy S25,15.0,none,Chrome,normal,repeat_selection
+F04,Google,Pixel 9,15.0,none,Chrome,normal,cross_model
+F05,Google,Pixel 9,15.0,none,Chrome,normal,repeat_selection
+F06,Google,Pixel 9,15.0,none,Chrome,normal,final_selection
