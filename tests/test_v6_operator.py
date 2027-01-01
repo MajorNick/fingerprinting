@@ -289,6 +289,26 @@ class Operator(unittest.TestCase):
         self.demo.cleanup()
         self.assertAvailability(self.run_op("status"), 1, 5, 5, 47, False)
 
+    def test_two_cleared_starts_without_returns_cannot_open_booking_three(self):
+        for _ in range(2):
+            self.demo.begin()
+            self.demo.issue()
+            self.demo.submit()
+            self.demo.accept()
+            self.run_op("skip", status="not_attempted")
+            self.demo.now += 601
+            self.assertBlocked(self.run_op, "skip", status="missed_window")
+            self.run_op("check-window", snapshot=self.demo.snapshot())
+            self.run_op("skip", status="missed_window")
+            self.demo.import_booking()
+            self.demo.cleanup()
+
+        status = self.run_op("status")
+        self.assertEqual(status["outstanding"], 0)
+        self.assertAvailability(status, 0, 2, 2, 44, False)
+        self.assertBlocked(self.run_op, "checkpoint", verified=True, diagnostics_only=True)
+        self.assertBlocked(self.demo.begin)
+
     def test_checkpoint_late_return_and_reversed_or_tied_clocks(self):
         from ops.v6.ledger import _status
         self.checkpoint_pair()
