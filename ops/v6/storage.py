@@ -10,7 +10,8 @@ from ops.roster import ROOT
 from ops.v5.storage import publish, read, remove
 from .protocol import digest
 
-RESERVED = {"ledger.json", "guard.json", "operation.sql", "analysis.json"}
+REPORTS = ("analysis.json", "diagnostics.json")
+RESERVED = {"ledger.json", "guard.json", "operation.sql", *REPORTS}
 STAGING = {Path(p).with_suffix(".next").name for p in RESERVED}
 
 

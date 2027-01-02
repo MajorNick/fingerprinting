@@ -34,7 +34,9 @@ test("synthetic B01 and B05 cross HTTP and D1, clear the original intake and gat
   };
   const expectBlinded = async () => {
     expectBlocked("evaluate");
-    expect((await readdir(home)).includes("analysis.json")).toBe(false);
+    const files=await readdir(home);
+    expect(files).not.toContain("analysis.json");
+    expect(files).not.toContain("diagnostics.json");
   };
   const read = async (file:string) => JSON.parse(await readFile(join(home,file),"utf8"));
   let harness:Miniflare | undefined;
@@ -72,6 +74,7 @@ test("synthetic B01 and B05 cross HTTP and D1, clear the original intake and gat
       if(phase==="cleanup"){
         const live=await audit();
         expect(live.counts).toEqual([3,3,3,3,3]);
+        expect(live.rows).toEqual([]);
         expectBlocked("verify-cleanup",{snapshot:live});
       }
       await (await statement("cleanup")).run();
@@ -156,6 +159,15 @@ test("synthetic B01 and B05 cross HTTP and D1, clear the original intake and gat
     cli("close",{incomplete:true});
     expect(cli("evaluate").complete).toBe(false);
     const summary=await read("analysis.json");
+    const diagnostics=await read("diagnostics.json");
+    expect(diagnostics.procedure).toEqual(summary.procedure);
+    expect(diagnostics.procedure).toMatchObject({operation:"synthetic",choices:"synthetic",
+      digest:cli("status").procedure.digest});
+    expect(diagnostics).toMatchObject({revision:"android-diagnostics-1",complete:false,
+      qualification:"blocked",serving_enabled:false,lookalikes:{planned:4,distinct_queries:3}});
+    expect(diagnostics.language.scopes.full.available).toBe(0);
+    expect(diagnostics.language.scopes.chronological.available).toBe(2);
+    expect(diagnostics).not.toHaveProperty("decision");
     expect(/[0-9a-f]{32}/.test(JSON.stringify(summary))).toBe(false);
     expect(summary.source).toBe("synthetic");
     expect(summary.live).toBe("not_run");

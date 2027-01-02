@@ -16,6 +16,21 @@ def _prune_classes(state):
                                  if label in surviving.get(name, set())}
 
 
+def browser_cleanup(state, packet):
+    """Resolve the single outstanding browser check without restoring a withdrawn booking."""
+    require(state["interrupted"] and state["phase"] in ("withdrawing", "restoring", "idle")
+            and state.get("withdrawal_cleanup") == "pending")
+    closed(packet, ("marker_cleanup", "contexts_closed", "catalog"))
+    marker = packet["marker_cleanup"]
+    require(marker in ("removed", "closed", "unverified"))
+    require(type(packet["contexts_closed"]) is bool and type(packet["catalog"]) is bool)
+    if marker == "unverified":
+        state["marker_cleanup_unverified"] = True
+    else:
+        require(packet["contexts_closed"] and packet["catalog"])
+    state["withdrawal_cleanup"] = marker
+
+
 def stop(home, state, action, packet):
     """Withdrawal closes collection. A backup or interrupted delivery cannot reopen the wave."""
     settle_other = False
@@ -28,18 +43,23 @@ def stop(home, state, action, packet):
         # but keep its audit scope and import barrier until that booking is cleared.
         settle_other = (state["phase"] in ("booking", "issued", "ready", "uncertain", "cleanup")
                         and state["schedule"][state["cursor"]]["slot"] != slot)
+        # A verified ticket can be in use before a receipt exists. After reconciliation,
+        # only a known non-attempt rules out a marker. Import already records the outcome.
+        if not settle_other and state["phase"] in ("booking", "issued", "ready", "uncertain"):
+            if state["phase"] in ("ready", "uncertain") or any(
+                    p in state["records"] and state["records"][p].get("attempted") is not False
+                    for p in positions):
+                state["withdrawal_cleanup"] = "pending"
         for p in positions:
             state["records"][p] = dict(status="withdrawn")
         state["bookings"][slot] = dict(withdrawn=True)
-        for item in state["issues"]:
-            if item["position"] in positions:
-                item["state"] = "withdrawn"
+        for index, item in enumerate(state["issues"]):
+            if item.get("position") in positions:
                 if settle_other:
                     require(item["cleaned"])
-                else:
-                    item["cleaned"] = False
-                for key in ("receipt", "context", "seal", "delivery"):
-                    item.pop(key, None)
+                # Keep only the deletion scope. Never retain the ticket's timing or position.
+                state["issues"][index] = dict(ticket=dict(digest=item["ticket"]["digest"]),
+                                              cleaned=settle_other)
         _prune_classes(state)
         if not settle_other:
             state["phase"] = "withdrawing"
@@ -56,10 +76,11 @@ def stop(home, state, action, packet):
         else:
             state["phase"] = "restoring"
     state.pop("return_clock", None)
-    remove(home/"analysis.json")
+    for name in storage.REPORTS:
+        remove(home/name)
     state.update(code=None, closed=None, interrupted=True, pause="interruption" if settle_other else None)
     if state["gallery"]:
-        state["gallery"]["invalidated"] = True
+        state["gallery"] = dict(invalidated=True)
 
 
 def verify(home, state, packet, now):

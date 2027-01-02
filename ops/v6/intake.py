@@ -92,11 +92,14 @@ def sql(state, kind):
     require(kind == "audit" and is_hex(state["proof"], 32))
     # One JSON cell, one source clock. Foreign rows affect counts but their values are never exported.
     counts = ",".join(f"(SELECT count(*) FROM {t})" for t in TABLES)
+    header = f"""SELECT json_object('proof','{state['proof']}','at',unixepoch(),
+ 'installation',{INSTALLATION},'cycle',{CYCLE},'counts',json_array({counts}), 'rows',"""
+    # A premature deletion audit must show nonzero counts without returning any evidence.
+    if phase in ("cleanup", "withdrawing", "restoring", "retiring"):
+        return header + "json_array()) AS snapshot;"
     keys = [f"'{k}',t.{k}" for k in (*TICKET, "revoked_at")]
     keys.extend(f"'{k}',{col}" for k, col in zip(PAYLOAD, COLUMNS, strict=True))
-    return f"""SELECT json_object('proof','{state['proof']}','at',unixepoch(),
- 'installation',{INSTALLATION},'cycle',{CYCLE},'counts',json_array({counts}),
- 'rows',json_group_array(json_object({','.join(keys)}))) AS snapshot
+    return header + f"""json_group_array(json_object({','.join(keys)}))) AS snapshot
 FROM (SELECT * FROM tickets WHERE {_scope(state, issues)}) AS t
 LEFT JOIN redemptions r ON r.digest=t.digest
 LEFT JOIN evidence e ON e.receipt=r.receipt

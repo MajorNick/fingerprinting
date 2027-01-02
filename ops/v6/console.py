@@ -58,11 +58,14 @@ def form(home, action, ask=question):
     if action == "prepare":
         panel = ask("Panel (android, safari-normal, safari-private)")
         origin = ask("Dedicated HTTPS origin without a path")
-        authorized = confirm("Separate hosting and supervised run authorization in hand")
+        operation = ask("Authorized operation (manual or assisted)")
+        choices = ask("Authorized tester choice procedure (fresh or standing, manual requires fresh)")
+        authorized = confirm("Separate authorization for hosting and this supervised procedure in hand")
         encrypted = confirm("Operator directory is on encrypted private media")
         dedicated = confirm("Dedicated V6 host and intake verified")
         deadline = ask("Earlier deletion deadline in Unix seconds (blank for 48 hours)")
-        return dict(panel=panel, origin=origin, authorized=authorized, encrypted=encrypted,
+        return dict(panel=panel, origin=origin, operation=operation, choices=choices,
+                    authorized=authorized, encrypted=encrypted,
                     dedicated=dedicated, deadline=int(deadline) if deadline else None)
     if action == "begin":
         slot = ask("Scheduled slot")
@@ -112,10 +115,12 @@ def form(home, action, ask=question):
             checks = ask("Flagged categories only (cookies local session indexedDB cache serviceWorker)").split()
             packet.update(storage_stop=dict(reason=reason, checks=checks))
         return dict(packet, snapshot=proof())
-    if action == "import-booking":
-        return dict(marker_cleanup=ask("Marker cleanup (removed, closed or unverified)"),
-                    contexts_closed=confirm("Test contexts closed"), catalog=confirm("Back at catalog"),
-                    snapshot=proof())
+    if action in ("import-booking", "browser-cleanup"):
+        packet = dict(marker_cleanup=ask("Marker cleanup (removed, closed or unverified)"),
+                      contexts_closed=confirm("Test contexts closed"), catalog=confirm("Back at catalog"))
+        if action == "import-booking":
+            packet["snapshot"] = proof()
+        return packet
     if action == "checkpoint":
         from .ledger import operate
         status = operate(home, "status", {})

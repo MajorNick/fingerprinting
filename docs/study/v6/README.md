@@ -1,6 +1,6 @@
 # Fieldbook V6 · One booking at a time
 
-[Android results and replication](results.md) · [Offline replay and simulations](../../../output/v6.html) · [Local readiness review](readiness.md) · [Previous verification](verification.md) · [Private console](#private-console) · [Recovery and rollback](#recovery-and-rollback)
+[Assisted Android results and replication](results.md) · [Offline Android diagnostics](android-diagnostics.md) · [Offline replay and simulations](../../../output/v6.html) · [Local readiness review](readiness.md) · [Previous verification](verification.md) · [Private console](#private-console) · [Recovery and rollback](#recovery-and-rollback)
 
 **1 January 2027 UTC · Assisted Android studies retired.** The first checkpoint failed. A separate diagnostic passed. The first full study met the criterion for replication with 48/48 eligible visits. The replication was inconclusive at 47/48. The [field results](results.md) explain the assisted procedure and its limits. Neither Safari panel has run.
 
@@ -21,6 +21,7 @@ python3 -m ops.v6 rehearse --panel android --scenario hidden-harm
 python3 -m ops.v6 rehearse --panel android --scenario three-symbol
 python3 -m ops.v6 rehearse --panel android --scenario reduced-gallery
 python3 -m ops.v6 rehearse --panel android --scenario retained-errors
+python3 -m ops.v6 diagnose --scenario hidden-harm
 python3 -m ops.v6 rehearse --panel android --scenario missing-rival
 python3 -m ops.v6 rehearse --panel android --scenario interrupted
 python3 -m ops.v6 rehearse --panel android --scenario unstable
@@ -33,6 +34,8 @@ python3 -m ops.v6 report | cmp output/v6.html -
 ```
 
 Open [the HTML file](../../../output/v6.html) directly in a browser. It contains all its data and makes no network requests. The walkthrough creates an isolated SQLite intake and a temporary operator ledger, imports three invented receipts, deliberately exits the child process, reopens the booking and verifies five zero counts. It retires that temporary ledger. The public commands do not search for a real operator directory.
+
+The historical HTML keeps the manual panels at `not_run`. Read the [separate assisted results](results.md) for field evidence. The `diagnose` command prints a separate report from invented observations. See the [fixed searches and interpretation rules](android-diagnostics.md#frozen-diagnostic-searches) before considering any new panel.
 
 ## Fixed protocol before any new collection
 
@@ -121,6 +124,8 @@ node ops/verify-v6.mjs "$V6_HOST"
 
 Resolve any failure before proceeding. Confirm the operator is ready for manual entry first. The following prompt requests an unused absolute directory. `prepare` asks separately for the HTTPS origin, including `https://` and without a trailing slash.
 
+**Register the procedure before the first visit.** Enter `manual` and `fresh` for this protocol. Software-operated controls are `assisted`. An assisted run must record `fresh` or `standing` according to its own separately authorized procedure. These labels describe how the run is conducted. They grant no permission to operate a phone, substitute a choice or collect readings. Stop if the actual procedure differs from the declaration.
+
 ```bash
 read -r -p 'New private folder on encrypted media > ' FIELDBOOK_V6_HOME
 export FIELDBOOK_V6_HOME
@@ -136,6 +141,8 @@ python3 -m ops.v6 bindings
 ```
 
 Avoid rebuilding over a staged release. Use `--stdout-only` for a disposable comparison. The focused `./ops/check-v6` uses this option and checks that the staged release remains unchanged. Keep the exact operator source and release unchanged through retirement. Save the build, schema, schedule and policy digests in the authorized local record. `prepare` checks the module and schema, freezes the schedule and analysis policy, and generates a random panel alias, secret and public nonce. The 48-hour clock starts now. Supply an earlier Unix deadline if needed. The folder must be mode 0700. The program owns its reserved 0600 files and rejects additional files and links.
+
+Check the generated run label, revision, procedure digest, operation and choice procedure in `status`. The [registration](../../../ops/v6/procedure.py) binds the planned positions and comparison definitions before intake. Keep the registration with both private reports and separate every run and procedure in any approved aggregate release. A missing or mismatched declaration blocks collection and scoring. Use the original operator release for any existing panel. Never retrofit a registration.
 
 In `setup`, check the database name and its binding in the dashboard. Execute the current file from the private folder in the [D1 console](https://developers.cloudflare.com/d1/get-started/). The initial audit must find all five study tables empty. A sixth table, `v6_intake`, holds a single installation identifier and a random value that changes on ticket deletion. The console pins both at `verify-intake` and advances to `idle`. It cannot switch databases mid-panel. If you stop before verification, `retire` discards the local preparation without a remote deletion.
 
@@ -272,7 +279,9 @@ python3 -m ops.v6 close
 python3 -m ops.v6 evaluate
 ```
 
-Review `analysis.json` only in the private operator folder. It includes all denominators, dispositions, context exceptions, elapsed seconds, component counts, paired changes, restricted-pool diagnostics and the decision. Compare every planned ID against the schedule and independently recount the main decision from the sealed start and return relationships. Never publish these records. The public `report` command cannot discover or incorporate this file. Delete all private material promptly after the authorized aggregate review.
+Review `analysis.json` only in the private operator folder. It includes all denominators, dispositions, context exceptions, elapsed seconds, component counts, paired changes, restricted-pool diagnostics and the decision. Compare every planned ID against the schedule and independently recount the main decision from the sealed start and return relationships.
+
+For Android, `evaluate` also writes [`diagnostics.json`](android-diagnostics.md#frozen-diagnostic-searches) from the same sealed inputs. Verify that the registrations agree across status and both reports. The diagnostic findings have no vote in the primary decision. Neither file is a publication artifact. The public `report` command reads neither file. Keep only approved, non-identifying aggregates and suppress any revealing cell. Delete all private material promptly after review and within the original deadline.
 
 ## Recovery and rollback
 
@@ -288,11 +297,15 @@ A panel deadline observed by the console stays in force even if a command failed
 | Lost context, idle timeout, clock problem, common failure or repeated private restriction | Run `python3 -m ops.v6 pause`, resolve outstanding delivery, dispose of remaining positions with `skip`, and end, import and clear the booking. Use `resume` only after resolving the cause at an idle boundary. Continue with the next fixed booking. A restart on another allocation never continues a booking. If unresolved, close incomplete when safe or retire. |
 | Restart before or after import | If `booking` with no remaining positions, audit and import the reconciled booking. If `cleanup`, the durable import exists. Complete the [scoped deletion sequence](#import-and-remove-one-booking). After an interrupted delete, audit the original installation again and require the cycle check for verified tickets. Never measure again. |
 | Receipt, scope, release, generation, ownership or database conflict | Stop. Check the dedicated host and database, the current ledger and fresh audit. Keep secrets and old state private. Do not edit proof fields, fabricate missing observations, reuse a stale ledger or broaden deletion. Escalate unresolved source discrepancies to the authorized custodian. |
-| Withdrawal | Run `python3 -m ops.v6 withdraw` and enter the assigned slot. This stops collection, removes affected local readings, drops the report and invalidates the seal. Follow the withdrawal steps below. Incomplete review of reconciled survivors requires verified cleanup and no panel-wide stop. Remove affected external transfers and prior private copies too. |
+| Withdrawal | Run `python3 -m ops.v6 withdraw` and enter the assigned slot. This stops collection, removes affected local readings, drops both reports and invalidates the seal. Follow the withdrawal steps below. Incomplete review of reconciled survivors requires verified cleanup and no panel-wide stop. Remove affected external transfers and prior private copies too. |
 | Provider backup restored | Quarantine the V6 intake. With an intact unretired local ledger and an idle, imported or closed panel, run `python3 -m ops.v6 recover`. This invalidates results, stops collection and reopens all known issued digests for cleanup. Verify five zeros again. If restored during an unresolved visit, reconcile first if possible, otherwise retire. Never resume collection from a backup. |
 | Expiry, unverifiable marker cleanup or permanent abort | Stop. Use `retire` and verify scoped deletion. No score can be released. If the release or database is unavailable, record unresolved deletion and keep the route disabled until the custodian verifies removal. |
 
 **Withdrawal during an active booking.** Check `status` immediately. In phase `withdrawing`, use the [scoped deletion sequence](#import-and-remove-one-booking) to remove the withdrawn booking, including any pending delivery for that booking. If a previously cleared booking withdraws while a different booking is open, the console removes the earlier local evidence and pauses the active booking. Resolve any outstanding receipt for the active booking, revoke and reconcile unused tickets, skip remaining positions with no outstanding ticket and import that booking before deleting its rows. If it is already in `cleanup`, finish the scoped deletion. In either case verify five zeros. Never resume collection after a withdrawal.
+
+**Browser cleanup after withdrawal.** When `withdrawal_cleanup` is `pending`, run `python3 -m ops.v6 browser-cleanup` once, before or after the scoped deletion. Record only the marker disposition, closure of the test contexts and return to the catalog. Use `removed` for observed marker removal or `closed` for confirmed context closure alone. Both require confirmed closure and catalog return. If any required check cannot be verified, record `unverified` and retire without analysis. Never reopen a withdrawn booking to obtain proof.
+
+The pending requirement survives restart, recovery and five zero counts. A deletion audit returns counts and proof details only, even when rows remain. When both checks are settled, an incomplete review may include reconciled survivors. A withdrawal before issue or after a confirmed non-attempt needs no new marker confirmation if there was no earlier possible exposure. An imported `unverified` finding remains final.
 
 For a rejected preflight, record only the displayed category of failure and the affected checks (`cookies`, `local`, `session`, `indexedDB`, `cache` or `serviceWorker`). For a failed marker control select `marker` and include `cookies` plus every other affected check. For example, a missing reload marker and unavailable IndexedDB require both `cookies` and `indexedDB`. If the screen is lost use `unverified` with a blank list. Never enter a cookie name, storage content, count, screenshot or exception text.
 

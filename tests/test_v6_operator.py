@@ -612,6 +612,8 @@ class Operator(unittest.TestCase):
         self.assertIsNone(self.read()["code"])
         self.demo.cleanup()
         self.assertEqual(self.db.execute("SELECT count(*) FROM tickets").fetchone()[0], 0)
+        self.assertBlocked(self.run_op, "close", incomplete=True)
+        self.run_op("browser-cleanup", marker_cleanup="removed", contexts_closed=True, catalog=True)
         self.run_op("close", incomplete=True)
         self.run_op("evaluate")
         report = json.loads((self.home/"analysis.json").read_text())
@@ -622,6 +624,136 @@ class Operator(unittest.TestCase):
         self.assertEqual(report["coverage"]["attempts_unknown"], 0)
         self.assertIsNone(report["positions"]["B01-S"]["issued"])
         self.assertIsNone(report["positions"]["B01-S"]["attempted"])
+
+    def test_withdrawal_after_delivery_needs_separate_browser_proof_even_after_restore(self):
+        from ops.v6.console import form
+        self.demo.booking()
+        self.demo.cleanup()
+        self.demo.booking(imported=False)
+        self.run_op("withdraw", slot="B05")
+        state = self.read()
+        self.assertEqual(state["bookings"]["B05"], {"withdrawn": True})
+        for step in "SRP":
+            self.assertEqual(state["records"]["B05-"+step], {"status": "withdrawn"})
+        self.assertNotIn(self.demo.receipt, json.dumps(state))
+        premature = self.demo.snapshot()
+        self.assertEqual(premature["counts"], [3]*5)
+        self.assertFalse(premature["rows"], "A deletion audit must not retransmit withdrawn evidence")
+        self.assertBlocked(self.run_op, "verify-cleanup", snapshot=premature)
+        self.demo.cleanup()
+        self.assertEqual(self.demo.snapshot()["counts"], [0]*5)
+        self.assertBlocked(self.run_op, "close", incomplete=True)
+        self.assertBlocked(self.run_op, "evaluate")
+        self.assertFalse((self.home/"analysis.json").exists())
+        restarted = subprocess.run([sys.executable, "-m", "ops.v6", "status"],
+                                   env=dict(os.environ, FIELDBOOK_V6_HOME=str(self.home)),
+                                   capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(restarted.stdout)["withdrawal_cleanup"], "pending")
+        self.run_op("recover")
+        self.demo.cleanup()
+        self.run_op("withdraw", slot="B05")
+        self.demo.cleanup()
+        status = self.run_op("status")
+        self.assertIn("browser-cleanup", " ".join(status["recovery"]))
+        self.assertNotIn("Close incomplete", " ".join(status["recovery"]))
+        self.assertBlocked(self.run_op, "close", incomplete=True)
+        self.assertBlocked(self.run_op, "evaluate")
+        self.assertFalse((self.home/"analysis.json").exists())
+        answers = iter(("closed", "yes", "yes"))
+        confirmation = form(self.home, "browser-cleanup", lambda prompt: next(answers))
+        for change in (dict(slot="B05"), dict(contexts_closed=False), dict(catalog=False),
+                       dict(catalog=1), dict(marker_cleanup="unknown")):
+            self.assertBlocked(self.run_op, "browser-cleanup", **dict(confirmation, **change))
+        self.assertBlocked(self.run_op, "close", incomplete=True)
+        self.run_op("browser-cleanup", **confirmation)
+        self.assertBlocked(self.run_op, "browser-cleanup", **dict(confirmation, marker_cleanup="removed"))
+        self.assertBlocked(self.demo.begin)
+        self.assertBlocked(self.run_op, "resume", resolved=True)
+        self.assertBlocked(self.run_op, "close", incomplete=False)
+        self.run_op("close", incomplete=True)
+        self.assertFalse(self.run_op("evaluate")["complete"])
+        report = json.loads((self.home/"analysis.json").read_text())
+        self.assertEqual(report["withdrawal_cleanup"], "closed")
+        self.assertEqual(report["coverage"]["eligible"], 3)
+        self.assertEqual(report["coverage"]["dispositions"]["withdrawn"], 3)
+
+    def test_uncertain_withdrawal_can_record_removal_before_scoped_deletion(self):
+        self.demo.booking()
+        self.demo.cleanup()
+        self.demo.begin()
+        self.demo.issue()
+        self.demo.submit()
+        self.run_op("uncertain")
+        self.run_op("withdraw", slot="B05")
+        self.assertEqual(self.run_op("status")["withdrawal_cleanup"], "pending")
+        self.assertBlocked(self.run_op, "close", incomplete=True)
+        self.run_op("browser-cleanup", marker_cleanup="removed", contexts_closed=True, catalog=True)
+        self.assertBlocked(self.run_op, "close", incomplete=True)
+        self.demo.cleanup()
+        self.assertBlocked(self.demo.begin)
+        self.run_op("close", incomplete=True)
+        self.run_op("evaluate")
+        report = json.loads((self.home/"analysis.json").read_text())
+        self.assertEqual(report["withdrawal_cleanup"], "removed")
+        self.assertEqual(report["coverage"]["eligible"], 3)
+
+    def test_withdrawal_after_revocation_distinguishes_unknown_attempt_from_non_attempt(self):
+        from contextlib import closing
+        from ops.v6.demo import Demo
+        for attempted in (None, True, False):
+            with self.subTest(attempted=attempted), tempfile.TemporaryDirectory() as tmp, closing(Demo(Path(tmp))) as d:
+                d.prepare()
+                d.booking()
+                d.cleanup()
+                d.begin()
+                d.issue()
+                d.op("uncertain")
+                d.sql("revoke")
+                d.op("reconcile", status="interrupted", attempted=attempted, snapshot=d.snapshot())
+                d.op("withdraw", slot="B05")
+                d.cleanup()
+                pending = attempted is not False
+                self.assertEqual(d.op("status")["withdrawal_cleanup"], "pending" if pending else "not_required")
+                if pending:
+                    self.assertBlocked(d.op, "close", incomplete=True)
+                    self.assertBlocked(d.op, "evaluate")
+                    self.assertFalse((d.home/"analysis.json").exists())
+                    d.op("browser-cleanup", marker_cleanup="closed", contexts_closed=True, catalog=True)
+                d.op("close", incomplete=True)
+                self.assertFalse(d.op("evaluate")["complete"])
+
+    def test_unverified_preimport_withdrawal_cannot_be_upgraded(self):
+        self.demo.booking()
+        self.demo.cleanup()
+        self.demo.begin()
+        self.demo.issue()
+        self.run_op("withdraw", slot="B05")
+        self.demo.cleanup()
+        self.assertBlocked(self.run_op, "close", incomplete=True)
+        self.run_op("browser-cleanup", marker_cleanup="unverified", contexts_closed=False, catalog=False)
+        self.assertBlocked(self.run_op, "browser-cleanup", marker_cleanup="removed",
+                           contexts_closed=True, catalog=True)
+        self.run_op("recover")
+        self.demo.cleanup()
+        self.assertMarkerStop(self.run_op("status"))
+        self.run_op("retire")
+        self.demo.cleanup()
+        self.assertTrue(self.run_op("status")["retired"])
+
+    def test_withdrawal_before_issue_needs_no_marker_proof(self):
+        self.demo.booking()
+        self.demo.cleanup()
+        self.demo.begin()
+        self.run_op("withdraw", slot="B05")
+        self.demo.cleanup()
+        self.assertBlocked(self.demo.begin)
+        self.assertBlocked(self.run_op, "browser-cleanup", marker_cleanup="removed",
+                           contexts_closed=True, catalog=True)
+        self.run_op("close", incomplete=True)
+        self.assertFalse(self.run_op("evaluate")["complete"])
+        report = json.loads((self.home/"analysis.json").read_text())
+        self.assertEqual(report["coverage"]["eligible"], 3)
+        self.assertEqual(report["withdrawal_cleanup"], "not_required")
 
     def test_prior_withdrawal_preserves_current_import_barrier_at_each_handoff(self):
         from contextlib import closing
@@ -1059,9 +1191,13 @@ class Operator(unittest.TestCase):
             meta = dict(host=fake_host, schema=schema_id, build=stamp, sha256=sha256(module.read_bytes()).hexdigest())
             (root/"dist-v6/release.json").write_text(json.dumps(meta))
             packet = dict(authorized=True, dedicated=True, encrypted=True, origin="https://"+fake_host,
-                          panel="android", deadline=None)
+                          panel="android", deadline=None, operation="manual", choices="fresh")
             with patch("ops.v6.ledger.ROOT", root):
+                legacy = {k:v for k,v in packet.items() if k not in ("operation", "choices")}
+                self.assertBlocked(operate, home, "prepare", legacy)
                 for changes in (dict(authorized=False), dict(dedicated=False), dict(encrypted=False),
+                                dict(operation="synthetic"), dict(choices="standing"), dict(choices="synthetic"),
+                                dict(operation="custom"), dict(choices="unspecified"), dict(run_label="user input"),
                                 dict(origin="https://fieldbook-v6.example.workers.dev"),
                                 dict(origin="https://fieldbook-q7.nika-tchighladze.workers.dev"),
                                 dict(origin="https://other.example.workers.dev"), dict(deadline=self.demo.now+172801)):
@@ -1075,6 +1211,8 @@ class Operator(unittest.TestCase):
                 module.write_bytes(original)
                 state = operate(home, "prepare", packet)
                 self.assertEqual(state["planned"], 48)
+                self.assertEqual(state["procedure"]["operation"], "manual")
+                self.assertEqual(state["procedure"]["choices"], "fresh")
                 self.assertTrue(state["blocked"])
                 self.assertBlocked(operate, home, "issue", {})
                 self.assertFalse(state["serving_enabled"])

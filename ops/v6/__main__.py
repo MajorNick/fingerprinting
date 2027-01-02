@@ -20,6 +20,8 @@ def main():
     commands.add_parser("replay", help="Recount the released Android and Safari CSVs")
     commands.add_parser("report", help="Print the standalone historical and synthetic report")
     commands.add_parser("walkthrough", help="Rehearse a crash and scoped cleanup on disposable SQLite")
+    diagnostic = commands.add_parser("diagnose", help="Run separate Android diagnostics on fabricated data")
+    diagnostic.add_argument("--scenario", required=True)
     for cmd in ("schedule", "manifest", "rehearse", "packet"):
         sub = commands.add_parser(cmd, help={"packet":"Print blank HTML run sheets", "schedule":"Print the fixed booking CSV",
             "manifest":"Print the panel definition", "rehearse":"Evaluate fabricated readings"}[cmd])
@@ -48,6 +50,11 @@ def main():
     elif cmd == "rehearse":
         from .rehearsal import rehearse
         data = rehearse(args.panel, args.scenario)
+    elif cmd == "diagnose":
+        from study.v6.diagnostics import definition, diagnose
+        from .rehearsal import BUILD, SCOPE, sample
+        data = diagnose(sample("android", args.scenario), BUILD, SCOPE, source="synthetic")
+        data.update(scenario=args.scenario, definition=definition())
     elif cmd == "replay":
         from study.v6.history import replay
         data = replay()

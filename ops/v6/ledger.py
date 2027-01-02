@@ -11,14 +11,15 @@ from ops.roster import ROOT
 from ops.v5.storage import decode, publish
 from study.v6 import limits
 from study.v6.types import STORAGE, closed
-from . import intake, storage, timing
+from . import intake, procedure, storage, timing
 from .adjudicate import (AMBIGUOUS, PROCEDURE_STARTED, adjudicate, check_context, disposition,
                          matches_device_version, strictly_ordered)
 from .protocol import digest, manifest, policy
 
 ACTIONS = ("prepare", "verify-intake", "begin", "unavailable", "issue", "sql", "verify-issue", "reveal", "bindings",
            "uncertain", "reconcile", "check-window", "skip", "import-booking", "verify-cleanup", "status",
-           "checkpoint", "freeze-gallery", "close", "evaluate", "withdraw", "recover", "retire", "pause", "resume")
+           "checkpoint", "freeze-gallery", "close", "evaluate", "withdraw", "browser-cleanup", "recover",
+           "retire", "pause", "resume")
 TERMINATING = ("retiring", "withdrawing", "restoring")
 EXAMPLE = "fieldbook-v6.example.workers.dev"
 
@@ -43,7 +44,8 @@ def _release(host):
 
 
 def _prepare(packet, now, mock_release):
-    closed(packet, ("panel", "origin", "authorized", "encrypted", "dedicated", "deadline"))
+    fields = ("panel", "origin", "authorized", "encrypted", "dedicated", "deadline")
+    closed(packet, fields if mock_release is not None else (*fields, "operation", "choices"))
     panel = packet["panel"]
     require(packet["encrypted"] is True and packet["dedicated"] is True)
     require(type(packet["origin"]) is str and packet["origin"].startswith("https://"))
@@ -57,13 +59,17 @@ def _prepare(packet, now, mock_release):
     deadline = packet["deadline"] if packet["deadline"] is not None else now+172800
     require(type(deadline) is int and now < deadline <= now+172800)
     plan = manifest(panel)
-    state = dict(panel=panel, source="synthetic" if mock_release else "supervised",
+    source = "synthetic" if mock_release is not None else "supervised"
+    proc = procedure.register(plan, "v6-"+secrets.token_hex(8), source,
+                              packet.get("operation", "synthetic"), packet.get("choices", "synthetic"))
+    state = dict(panel=panel, source=source, procedure=proc, registration=proc["digest"],
                  wave=secrets.token_hex(16), key=secrets.token_hex(32), nonce=secrets.token_hex(16),
                  release=release, policy=policy(panel), schedule=plan["schedule"], planned=plan["positions"],
                  started=now, deadline=deadline, phase="setup", cursor=0, bookings={}, issues=[], records={},
                  classes={}, code=None, gallery=None, closed=None, pause=None, interrupted=False,
                  checkpoint=None, declared_incomplete=False, installation=None, binding=None,
-                 cycle=None, deletion_due=False, marker_cleanup_unverified=False)
+                 cycle=None, deletion_due=False, marker_cleanup_unverified=False,
+                 withdrawal_cleanup="not_required")
     return state
 
 
@@ -82,12 +88,12 @@ def _next(state):
 def _policy_matches(state):
     # A missing or malformed schedule must block collection but still allow status and removal.
     try:
-        return state["policy"] == policy(state["panel"])
+        return state["policy"] == policy(state["panel"]) and procedure.matches(state)
     except (OSError, ValueError, KeyError, TypeError):
         return False
 
 
-def _checkpoint_status(state, now):
+def _checkpoint_status(state, now, *, valid=None):
     """Only disclose aggregate availability at settled Android booking boundaries."""
     if state["panel"] != "android":
         return dict(checkpoint_due=False, checkpoint_bookings=None)
@@ -102,7 +108,7 @@ def _checkpoint_status(state, now):
         return dict(summary, availability="stopped", primary_still_possible=False)
     if state["cursor"] < 2:
         return summary
-    if not _policy_matches(state):
+    if not (valid if valid is not None else _policy_matches(state)):
         return dict(summary, availability="policy_changed")
 
     # Pad the fixed suffix solely for the adjudicator. Only the settled prefix
@@ -150,7 +156,8 @@ def _checkpoint(state, packet, now):
 
 def _marker_unknown(state):
     # Older policies lack this panel-wide proof. Keep deletion and retirement available.
-    return state.get("marker_cleanup_unverified") is not False
+    return (state.get("marker_cleanup_unverified") is not False
+            or state.get("withdrawal_cleanup") not in ("not_required", "removed", "closed"))
 
 
 def _observe(home, state, now, *, track_booking=True):
@@ -182,8 +189,9 @@ def _status(state, now):
         ticket_remaining = max(0, state["issues"][-1]["ticket"]["valid_until"] - as_of)
     recovery = []
     marker_unknown = _marker_unknown(state)
-    checkpoint = _checkpoint_status(state, as_of)
-    if phase == "setup" and not expired and not marker_unknown:
+    valid = _policy_matches(state)
+    checkpoint = _checkpoint_status(state, as_of, valid=valid)
+    if phase == "setup" and valid and not expired and not marker_unknown:
         recovery.append("Audit the empty dedicated intake and run verify-intake before starting.")
     if phase in ("cleanup", *TERMINATING):
         recovery.append("Run scoped sql --kind cleanup, then a fresh audit and verify-cleanup for five zeros.")
@@ -197,15 +205,18 @@ def _status(state, now):
             recovery.append("Stop measurement. Audit and reconcile the redemption, or revoke and audit non-use.")
     if expired:
         recovery.append("Expired. Stop, retire and verify scoped removal. Never resume.")
-    if marker_unknown:
+    if state.get("withdrawal_cleanup") == "pending" and not expired and phase != "retiring":
+        recovery.append("After withdrawal, record marker cleanup, context closure and catalog return "
+                        "with browser-cleanup. If unverifiable, retire without analysis.")
+    elif marker_unknown:
         if phase != "retiring":
             recovery.append("Unverified marker cleanup. Stop collection and retire without analysis.")
     elif state["pause"] and state["interrupted"]:
         recovery.append("Withdrawal. Settle the active booking, skip remaining visits, import and clear. Do not resume.")
     elif state["pause"]:
         recovery.append("Paused. Reconcile, skip remaining visits, import and clear before resume or incomplete close.")
-    if checkpoint.get("availability") == "policy_changed":
-        recovery.append("The study policy changed. Stop and retire.")
+    if not valid:
+        recovery.append("The study policy or registered procedure changed. Stop and retire.")
     if checkpoint["checkpoint_due"]:
         if not checkpoint["checkpoint_bookings"]:
             recovery.append("Neither booking demonstrated the full visit flow. Close incomplete or retire.")
@@ -214,9 +225,9 @@ def _status(state, now):
                             "for diagnostics only. Keep all 48 positions. Never repeat a measurement.")
         else:
             recovery.append("Verify consent, storage, native mode, receipts, cleanup and catalog return. Run checkpoint.")
-    if state["interrupted"] and phase == "idle" and not marker_unknown and not expired:
+    if state["interrupted"] and phase == "idle" and valid and not marker_unknown and not expired:
         recovery.append("Collection ended. Close incomplete for a partial review or retire.")
-    stopped = marker_unknown or expired or checkpoint.get("availability") in ("stopped", "policy_changed")
+    stopped = not valid or marker_unknown or expired or checkpoint.get("availability") == "stopped"
     position = None if stopped else _next(state)
     blocked = bool(recovery) or ticket_remaining == 0
     if not expired and ticket_remaining == 0:
@@ -233,6 +244,8 @@ def _status(state, now):
         elif not blocked and phase == "ready":
             recovery.append("After entry, audit then reconcile. Use uncertain immediately for any lost delivery.")
     return dict(panel=state["panel"], source=state["source"], phase=phase, next=position,
+                procedure=procedure.summary(state["procedure"]) if valid else None,
+                withdrawal_cleanup=state.get("withdrawal_cleanup"),
                 return_window=window, ticket_remaining_seconds=ticket_remaining,
                 retention_remaining_seconds=max(0, state["deadline"]-as_of),
                 planned=len(state["planned"]), reconciled=len(state["records"]),
@@ -420,8 +433,10 @@ def _gallery(state):
 
 def _seal(state):
     return digest({k: state[k] for k in ("wave", "source", "policy", "release", "schedule", "planned",
+                                         "procedure", "registration",
                                          "gallery", "issues", "bookings", "records", "binding", "installation",
-                                         "checkpoint", "declared_incomplete", "marker_cleanup_unverified")})
+                                         "checkpoint", "declared_incomplete", "marker_cleanup_unverified",
+                                         "withdrawal_cleanup")})
 
 
 def _close(state, packet):
@@ -439,11 +454,12 @@ def _close(state, packet):
 
 
 def _report(home, state):
+    from study.v6.diagnostics import diagnose
     from study.v6.evaluate import evaluate
-    require(not _marker_unknown(state))
+    require(not _marker_unknown(state) and _policy_matches(state))
     require(state["phase"] in ("closed", "evaluated") and _seal(state) == state["closed"])
-    result = evaluate(state["panel"], state["records"], state["release"]["build"],
-                      state["binding"], source=state["source"])
+    inputs = state["records"], state["release"]["build"], state["binding"]
+    result = evaluate(state["panel"], *inputs, source=state["source"])
     # Operator-only context is joined after scoring. Never copy tag maps, receipts or timestamps.
     review = {}
     for slot, booking in state["bookings"].items():
@@ -456,13 +472,21 @@ def _report(home, state):
                             launch_failures=booking.get("launch_failures", []),
                             elapsed_seconds=end-start if end and start else None)
     result["booking_review"] = review
-    if state["interrupted"] or state["declared_incomplete"]:
+    result["procedure"] = state["procedure"]
+    result["withdrawal_cleanup"] = state["withdrawal_cleanup"]
+    incomplete = state["interrupted"] or state["declared_incomplete"]
+    if incomplete:
         recommendation = "inconclusive" if state["source"] == "supervised" else result["recommendation"]
         result.update(complete=False, recommendation=recommendation)
         if "decision" in result:
             result["decision"].update(recommendation=recommendation,
                                       illustration="inconclusive" if state["source"] == "synthetic" else None)
             result["decision"]["reasons"].append("interrupted" if state["interrupted"] else "declared_incomplete")
+    # The primary decision is final. Reuse the same sealed input for a separate private report.
+    if state["panel"] == "android":
+        extra = diagnose(*inputs, source=state["source"], incomplete=incomplete)
+        extra["procedure"] = state["procedure"]
+        publish(home/"diagnostics.json", extra)
     publish(home/"analysis.json", result)
     state["phase"] = "evaluated"
     return dict(complete=result["complete"], recommendation=result["recommendation"])
@@ -524,7 +548,7 @@ def operate(home, action, packet, *, now=None, mock_release=None):
                     storage.discard(home)
                     return dict(retired=True, **limits())
                 require(action == "verify-intake" or action == "sql" and packet.get("kind") == "audit")
-            removing = action in ("retire", "withdraw", "recover", "verify-cleanup") or (
+            removing = action in ("retire", "withdraw", "recover", "verify-cleanup", "browser-cleanup") or (
                 action == "sql" and packet.get("kind") in ("cleanup", "audit", "revoke"))
             if not removing:
                 require(state["deadline"] > max(now, timing.latest(state)) and _policy_matches(state))
@@ -577,6 +601,8 @@ def operate(home, action, packet, *, now=None, mock_release=None):
                 # Use the corrected clock for the new proof without extending retention.
                 if now < timing.latest(state) and not state.get("deadline_reached"):
                     state["retention_floor"] = timing.latest(state)
+            elif action == "browser-cleanup":
+                cleanup.browser_cleanup(state, packet)
             elif action == "verify-cleanup":
                 if cleanup.verify(home, state, packet, now):
                     return dict(retired=True, **limits())

@@ -1,0 +1,11 @@
+run,source,operation,choices,search,eligible,gained_correct,lost_correct,wrong_avoided,new_wrong,residual_wrong,changed_wrong
+first_study,supervised,assisted,standing,full,15,7,0,0,0,0,0
+first_study,supervised,assisted,standing,remove_own,15,0,0,7,0,2,0
+first_study,supervised,assisted,standing,withheld,3,0,0,0,0,0,0
+first_study,supervised,assisted,standing,chronological,15,3,0,0,0,0,0
+first_study,supervised,assisted,standing,enrollment_removal,15,0,0,8,0,2,0
+replication,supervised,assisted,standing,full,14,4,0,0,0,0,0
+replication,supervised,assisted,standing,remove_own,14,0,0,4,0,0,0
+replication,supervised,assisted,standing,withheld,3,0,0,0,0,0,0
+replication,supervised,assisted,standing,chronological,14,2,0,0,0,0,0
+replication,supervised,assisted,standing,enrollment_removal,15,0,0,6,0,0,0

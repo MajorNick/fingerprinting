@@ -1,0 +1,7 @@
+run,source,operation,choices,search,c4_zero,c4_one,c4_two_or_more,tie_to_wrong,tie_to_wrong_rate
+first_study,supervised,assisted,standing,remove_own,6,9,0,0,no opportunities
+first_study,supervised,assisted,standing,withheld,3,0,0,0,no opportunities
+first_study,supervised,assisted,standing,enrollment_removal,5,10,0,0,no opportunities
+replication,supervised,assisted,standing,remove_own,10,4,0,0,no opportunities
+replication,supervised,assisted,standing,withheld,3,0,0,0,no opportunities
+replication,supervised,assisted,standing,enrollment_removal,9,6,0,0,no opportunities
