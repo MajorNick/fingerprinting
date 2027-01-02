@@ -1,8 +1,10 @@
 # Fieldbook V6 · One booking at a time
 
-[Offline report](../../../output/v6.html) · [Local readiness review](readiness.md) · [Previous verification](verification.md) · [Private console](#private-console) · [Recovery and rollback](#recovery-and-rollback)
+[Android results and replication](results.md) · [Offline replay and simulations](../../../output/v6.html) · [Local readiness review](readiness.md) · [Previous verification](verification.md) · [Private console](#private-console) · [Recovery and rollback](#recovery-and-rollback)
 
-**1 January 2027 · All three panels are `not_run`.** The Android checkpoint still has 0/2 bookings and 0/6 visits. The [previous hosted checks](verification.md#checkpoint-review) cover an earlier build. These corrections are local. Verify the new source, staged module and hosted assets together before a separately authorized run. Start with a fresh policy and never switch policy during a study. Every result keeps `qualification="blocked"` and `serving_enabled=false`.
+**1 January 2027 UTC · Assisted Android studies retired.** The first checkpoint failed. A separate diagnostic passed. The first full study met the criterion for replication with 48/48 eligible visits. The replication was inconclusive at 47/48. The [field results](results.md) explain the assisted procedure and its limits. Neither Safari panel has run.
+
+The offline report uses historical data and synthetic examples. Its `not_run` entries describe the original manual panels. Assisted results stay separate. Before any separately authorized run, verify the source, staged module and hosted assets together. Start with a fresh policy and never switch policy during a study. Every result keeps `qualification="blocked"` and `serving_enabled=false`.
 
 ## Run locally
 

@@ -1,8 +1,8 @@
 # V6 readiness review · 1 January 2027
 
-[Operator guide](README.md) · [Historical staging record](verification.md#checkpoint-review) · [Offline report](../../../output/v6.html#synthetic)
+[Operator guide](README.md) · [Historical staging record](verification.md#checkpoint-review) · [Offline report](../../../output/v6.html#synthetic) · [Subsequent assisted Android results](results.md)
 
-**Local corrections only.** The previous [staging record](verification.md) belongs to [225e805](https://github.com/MajorNick/fingerprinting/commit/225e8058da76ed3f703a2c7104e377a3db81c281). This review used released CSVs, invented observations, disposable local databases and local browsers. No hosted check, provider change, booking, live ticket or supervised observation occurred. The supervised record remains 0/48 Android, 0/18 Safari normal and 0/18 Safari private. Qualification stays blocked and serving stays disabled.
+**Local corrections only.** The previous [staging record](verification.md) belongs to [225e805](https://github.com/MajorNick/fingerprinting/commit/225e8058da76ed3f703a2c7104e377a3db81c281). This review used released CSVs, invented observations, disposable local databases and local browsers. No hosted check, provider change, booking, live ticket or supervised observation occurred during the review. At that point the supervised record was 0/48 Android, 0/18 Safari normal and 0/18 Safari private. Qualification stays blocked and serving stays disabled.
 
 ## Decision
 

@@ -1,6 +1,6 @@
 # Fieldbook V6 · Local verification and decision record
 
-> **Historical record for [225e805](https://github.com/MajorNick/fingerprinting/commit/225e8058da76ed3f703a2c7104e377a3db81c281).** The [local readiness review](readiness.md) records the subsequent corrections, new build identifiers and required checks before supervised use.
+> **Historical record for [225e805](https://github.com/MajorNick/fingerprinting/commit/225e8058da76ed3f703a2c7104e377a3db81c281).** The [local readiness review](readiness.md) records the subsequent corrections, new build identifiers and required checks before supervised use. See the [assisted Android results](results.md) for the later field studies.
 
 31 December 2026 UTC · [Offline report](../../../output/v6.html) · [Protocol, schedules and recovery](README.md) · [Reproduction commands](#reproduce)
 

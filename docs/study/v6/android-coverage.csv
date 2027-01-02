@@ -1,0 +1,5 @@
+run,cleared_bookings,planned_visits,attempted,confirmed,strict_core,strict_with_major,normal_starts,reloads,private_returns,withheld,missing,complete_sequences,decision
+checkpoint,2,6,2,2,2,2,2,0,0,0,4,0,failed
+diagnostic,2,6,6,6,6,6,2,2,2,0,0,2,procedure_passed
+first_study,18,48,48,48,48,48,15,15,15,3,0,15,replicate_feature
+replication,18,48,47,47,47,47,15,15,14,3,1,14,inconclusive

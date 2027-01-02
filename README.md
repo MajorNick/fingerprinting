@@ -4,7 +4,9 @@
 
 **Working on this project?** Follow the [feedback loop](AGENTS.md) and check the [lessons from earlier work](docs/feedback.md). Run `./check` for a quick baseline or `./check --full` for the full local suite.
 
-**V6 · Shared lab bookings** · [Historical replay](output/v6.html#history) · [Synthetic rehearsal](output/v6.html#synthetic) · [BrowserStack procedure and blank schedules](docs/study/v6/README.md) · [Local readiness review](docs/study/v6/readiness.md). Run `python3 -m ops.v6 walkthrough` for a disposable booking. The corrected build needs separate verification before supervised use. All three panels remain unrun and recognition stays offline.
+**V6 · Shared lab bookings** · [Android results and replication](docs/study/v6/results.md) · [BrowserStack procedure and blank schedules](docs/study/v6/README.md) · [Historical replay](output/v6.html#history) · [Synthetic rehearsal](output/v6.html#synthetic) · [Local readiness review](docs/study/v6/readiness.md)
+
+Adding Android major raised correct private returns from 4/15 to 11/15 in the first assisted study and from 8/14 to 12/14 in the replication. **The replication was inconclusive.** One return missed its window, leaving 47 of 48 required visits. Both Safari panels remain unrun. Recognition stays offline. Run `python3 -m ops.v6 walkthrough` for a disposable booking.
 
 **V4 Safari challenge** · [Open the offline rehearsal](output/v4.html) · [Operator guide](docs/study/v4.md) · [28-visit schedule](docs/study/v4-schedule.csv) · [Printable sheet](output/pdf/v4-run-sheet.pdf)
 
